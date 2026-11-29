@@ -1,4 +1,3 @@
-
 # API Documentation
 
 The OpenAPI 3.0.3 specification is available in
