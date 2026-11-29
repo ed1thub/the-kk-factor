@@ -42,7 +42,7 @@ Every merge to `main` that passes CI is deployed automatically to the Azure stag
 ```
 client/     React (Vite) front end
 server/     Express API
-docs/       Test plan, Definition of Done checklist and staging environment
+docs/       Test plan, Definition of Done checklist, staging environment and architecture diagrams
 .github/    Pull request template, code owners, and the CI and deployment workflows
 ```
 
