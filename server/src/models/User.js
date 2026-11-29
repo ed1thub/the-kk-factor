@@ -1,4 +1,3 @@
-
 const mongoose = require('mongoose')
 const bcrypt = require('bcrypt')
 
@@ -69,3 +68,4 @@ userSchema.methods.toPublicJSON = function () {
 }
 
 module.exports = mongoose.model('User', userSchema)
+module.exports.SALT_ROUNDS = SALT_ROUNDS

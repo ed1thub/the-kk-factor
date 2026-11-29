@@ -1,9 +1,11 @@
-
 const User = require('../models/User')
 const bcrypt = require('bcrypt')
 
 // Used to reduce timing differences when an email does not exist.
-const dummyHash = bcrypt.hashSync('dummy-password-for-timing', 12)
+const dummyHash = bcrypt.hashSync(
+  'dummy-password-for-timing',
+  User.SALT_ROUNDS,
+)
 
 // POST /api/auth/register
 async function register(req, res, next) {

@@ -1,4 +1,3 @@
-
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function isValidBody(body, allowedFields) {
