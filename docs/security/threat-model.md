@@ -61,7 +61,7 @@ Run only against local development or authorised staging with synthetic accounts
 - Trusted proxy hops and real client IP handling remain open architecture points; verify that forwarded headers cannot bypass throttling.
 - Duplicate-email 409 is required by the current API contract and remains an enumeration risk. Registration rate limiting and generic responses are recommendations, not completed controls.
 - The JSON request body limit of 100 KB is already implemented in app.js (T1.03). Audit logging remains a recommendation pending team confirmation. CMS sanitisation, media access and streaming proxy risks require future-sprint assessment.
-- T1.08 static review [5] found no blocking issues within its scope; tests were not independently executed. T1.09 and T1.11 controls are not assumed complete.
+- T1.08 is merged [5]; its 14 automated tests (registration, login, validation, duplicate emails, generic errors) pass in CI. ST01 to ST05 are still to be run and recorded under T1.12 and T1.24. T1.09 and T1.11 controls are not assumed complete.
 
 ## 5. References
 
