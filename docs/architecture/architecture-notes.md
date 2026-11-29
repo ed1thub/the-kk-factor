@@ -41,7 +41,7 @@ The client asked for one new feature in T1.04: Readers can save news articles. I
 | HTTPS only and TLS 1.2 minimum on App Service and Storage; FTP and basic-auth publishing off | Encrypts all traffic and removes password-based deployment |
 | Atlas IP access list holds only the App Service outbound addresses; database user has `readWrite` on `kkfactor` only | The database is not reachable from the internet, and the API account cannot administer the cluster |
 | Secrets only in App Service settings and GitHub environment secrets | No secrets in the repository; Gitleaks and push protection check every change |
-| Deployments sign in with OpenID Connect as a managed identity with Website Contributor rights on the API only | No stored Azure password; the identity can only deploy the API web app, and only from this repository's staging environment |
+| Deployments sign in with OpenID Connect as a managed identity with Website Contributor rights on the API only | No stored Azure password; the identity can manage only the API web app, and only from this repository's staging environment |
 | Private media container with time-limited SAS URLs | Files cannot be listed or downloaded without a link issued by the API |
 | Article HTML sanitised on the server when saved | Stops stored cross-site scripting (US-07) |
 | HTTP-only radio streams proxied over HTTPS | Avoids mixed-content blocking and warnings (US-05) |
