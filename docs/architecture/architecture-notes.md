@@ -1,26 +1,57 @@
-# The KK Factor — Architecture Notes
+# Architecture design notes (T1.05)
 
-## Scope and evidence
-Prepared from the uploaded repository ZIP, especially `README.md`, `docker-compose.yml`,
-`docs/staging.md`, the GitHub Actions workflows, and the current `client/` and `server/` source.
+Task T1.05 (US-02). These notes explain the four diagrams in this folder: the target system architecture, the network and deployment topology of staging, the CMS editorial workflow and the CI/CD pipeline. The design covers all six proposal objectives and follows the requirements confirmed with the client in T1.04.
 
-## Implemented in the inspected snapshot
-- **Frontend:** React 19 application built with Vite and served by Azure Static Web Apps Standard.
-- **API:** Node.js 22 / Express 5 on Azure App Service (Linux B1).
-- **Routing:** Static Web Apps forwards same-site `/api/*` requests to the linked App Service.
-- **Current endpoint:** `GET /api/health`, returning API status and MongoDB connection status.
-- **Database:** MongoDB Atlas M0 in AWS Sydney, accessed via Mongoose. Local development uses MongoDB 8 in Docker Compose.
-- **API middleware:** Helmet, CORS allowlist with credentials, JSON body limit, 404 and centralized error handling.
-- **CI:** GitHub Actions runs lint/test/build and a separate Gitleaks scan on pull requests and pushes to `main`.
-- **Deployment:** After successful CI on a push to `main`, GitHub Actions deploys the client to Static Web Apps and the API to App Service. Azure sign-in uses OIDC / Microsoft Entra ID. A post-deployment HTTPS smoke test checks `/api/health` and database connectivity.
+| Diagram | Shows |
+| --- | --- |
+| `system-architecture.png` | Components of the full product, what is in place on staging and what is planned in which sprint |
+| `network-topology.png` | Where each component runs, the trust boundaries and how traffic and deployments flow between them |
+| `cms-editorial-workflow.png` | How Editors and Admins create, publish, schedule and unpublish articles, and how breaking news reaches readers |
+| `ci-cd-pipeline.png` | How a change goes from a feature branch to staging |
 
-## Planned / documented but not implemented in the inspected source
-- Authentication, cookie sessions and role-based access (Admin, Editor, Reader): described in planning/config comments, but no auth routes or implementation were present in the inspected route tree.
-- Article/news routes and full page shell: the current client is explicitly a scaffold; `App.jsx` only displays API health.
-- Azure Blob Storage private `media` container: documented as a staging resource for Sprint 2 media upload (T2.12); no current application integration was present in the inspected source.
+Each `.png` is exported from the `.drawio` file of the same name. To change a diagram, open the `.drawio` file in [diagrams.net](https://app.diagrams.net/), edit it, then export it again with File > Export as > PNG so the image and the source stay the same.
 
-## Important distinction
-The staging document describes the intended overall deployment and lists Azure resources, while the current source tree only exposes the health endpoint. The diagrams therefore use dashed boxes/arrows for planned integrations and features.
+## 1. Components
 
-## Security handling
-The uploaded ZIP contained `server/.env`. Its values were intentionally not read into the diagrams or copied into these deliverables. Keep `.env` files out of shared archives and version control; rotate any real credential that may have been shared.
+| Component | Technology | Responsibility | Story (sprint) |
+| --- | --- | --- | --- |
+| Client | React (Vite) on Azure Static Web Apps | Public site (home, six categories, articles, breaking news, live updates, schedule), radio and music players, CMS screens | US-04 (S1), US-05 and US-06 (S2), US-07 (S2), US-11 (S3) |
+| API | Node.js and Express on Azure App Service (Linux B1) | REST endpoints from the OpenAPI contract (`server/docs/openapi.yaml`) | US-03 and US-04 (S1), later stories |
+| Authentication and roles | bcrypt, JWT access and refresh tokens in httpOnly cookies, login throttling, role checks | Login for Readers, Editors and Admins; Readers refused (403) on admin APIs | US-03 (S1) |
+| Real-time updates | Socket.IO over WSS | Breaking-news ticker and live updates page | US-11 (S3) |
+| Database | MongoDB Atlas (M0, AWS Sydney) through Mongoose | Users, articles, categories, playlists, saved articles, schedules, live updates | S1 onwards |
+| Media storage | Azure Blob Storage, private container `media` | Article images and music tracks, shared through time-limited SAS URLs | US-08 (S2) |
+| Radio sources | Radio Browser API; Icecast and SHOUTcast streams | Station directory and live audio | US-05 (S2) |
+
+The client asked for one new feature in T1.04: Readers can save news articles. It is in the Product Backlog and is shown in the architecture under "Music and saved items".
+
+## 2. Main data flows
+
+1. **Reading news.** The browser loads the client from Static Web Apps. Calls to `/api/*` go to the same site and are forwarded to the linked App Service, which reads articles and categories from Atlas. No login is needed.
+2. **Logging in.** Login returns httpOnly cookies. Because the API is linked to Static Web Apps, every `/api` call is same-site, so the cookies work in all browsers, including Safari on iPhone.
+3. **Publishing.** An Editor writes a draft, previews it and either publishes it at once or sets a publish time; a scheduler publishes scheduled articles within one minute. If the article is marked as breaking, or an Editor posts a short live update, the API pushes it to browsers through Socket.IO, and the ticker updates within two seconds. An Admin can unpublish any article, which hides it and returns it to editing (see `cms-editorial-workflow.png`).
+4. **Radio.** Stations come from the Radio Browser API, plus featured stations picked by an Admin. HTTPS streams play directly in the browser. HTTP-only streams go through an HTTPS proxy in the API, so the page never loads insecure content.
+5. **Media.** The API checks the type and size of each upload, stores it in the private container and gives the browser a time-limited SAS URL to read it.
+
+## 3. Security decisions
+
+| Decision | Reason |
+| --- | --- |
+| API linked to Static Web Apps; direct requests to the API return 401 | Same-site cookies for login, and only one public entry point |
+| HTTPS only and TLS 1.2 minimum on App Service and Storage; FTP and basic-auth publishing off | Encrypts all traffic and removes password-based deployment |
+| Atlas IP access list holds only the App Service outbound addresses; database user has `readWrite` on `kkfactor` only | The database is not reachable from the internet, and the API account cannot administer the cluster |
+| Secrets only in App Service settings and GitHub environment secrets | No secrets in the repository; Gitleaks and push protection check every change |
+| Deployments sign in with OpenID Connect as a managed identity with Website Contributor rights on the API only | No stored Azure password; the identity can only deploy the API web app, and only from this repository's staging environment |
+| Private media container with time-limited SAS URLs | Files cannot be listed or downloaded without a link issued by the API |
+| Article HTML sanitised on the server when saved | Stops stored cross-site scripting (US-07) |
+| HTTP-only radio streams proxied over HTTPS | Avoids mixed-content blocking and warnings (US-05) |
+
+The network and security settings are recorded and verified in `docs/staging.md`.
+
+## 4. Open design points
+
+| Point | Settled by |
+| --- | --- |
+| Whether WebSocket traffic goes through Static Web Apps or straight to App Service | Spike T1.17 (Socket.IO over WSS on App Service) |
+| How the HTTPS stream proxy handles the Icecast and SHOUTcast formats and CORS | Spike T1.16 (Radio Browser API, Icecast formats, CORS and mixed content) |
+| How many proxy hops sit in front of the API, so login throttling sees the real client IP | T1.09 (tokens, cookies and throttling) |
