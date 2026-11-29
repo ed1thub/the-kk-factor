@@ -16,7 +16,8 @@ info:
 servers:
   - url: http://localhost:4000/api
     description: Local development server
-
+  - url: https://blue-plant-05f65f500.4.azurestaticapps.net/api
+    description: Azure staging server
 tags:
   - name: Health
     description: API and database status
@@ -113,11 +114,19 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
-          description: Too many login attempts
+          description: Too many login attempts after five failed attempts
+          headers:
+            Retry-After:
+              description: Number of seconds before another login attempt is allowed
+              schema:
+                type: integer
+                minimum: 0
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+              example:
+                error: Too many login attempts. Please try again later.
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -182,7 +191,37 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
-
+  /admin/access:
+    get:
+      tags:
+        - Authentication
+      summary: Verify Admin or Editor access
+      description: |
+        Protected endpoint for verifying role-based access control.
+        Only authenticated Admin and Editor users may access this
+        endpoint. Reader users receive HTTP 403 Forbidden.
+        Planned implementation in T1.11.
+      operationId: checkAdminAccess
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      responses:
+        '200':
+          description: Access granted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Access granted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /articles:
     get:
       tags:
@@ -307,6 +346,9 @@ components:
           example: ok
         database:
           type: string
+          enum:
+            - connected
+            - disconnected
           example: connected
 
     RegisterRequest:
@@ -330,6 +372,7 @@ components:
           type: string
           format: password
           minLength: 8
+          maxLength: 72
           writeOnly: true
           description: Must not exceed bcrypt's 72-byte password limit.
 
@@ -347,7 +390,9 @@ components:
         password:
           type: string
           format: password
+          maxLength: 72
           writeOnly: true
+          description: Must not exceed bcrypt's 72-byte password limit.
 
     User:
       type: object
@@ -406,6 +451,10 @@ components:
 
     Category:
       type: object
+      required:
+        - id
+        - name
+        - slug
       properties:
         id:
           type: string
@@ -419,6 +468,14 @@ components:
 
     Article:
       type: object
+      required:
+        - id
+        - title
+        - summary
+        - content
+        - category
+        - author
+        - publishedAt
       properties:
         id:
           type: string
