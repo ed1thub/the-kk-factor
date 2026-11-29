@@ -1,6 +1,6 @@
 # Architecture design notes (T1.05)
 
-Task T1.05 (US-02). These notes explain the four diagrams in this folder: the target system architecture, the network and deployment topology of staging, the CMS editorial workflow and the CI/CD pipeline. The design covers all six proposal objectives and follows the requirements confirmed with the client in T1.04.
+Task T1.05 (US-02). These notes explain the four diagrams in this folder: the target system architecture, the network and deployment topology of staging, the CMS editorial workflow and the CI/CD pipeline. The design covers all six proposal objectives and follows the requirements confirmed with the client in T1.04 ([docs/requirements.md](../requirements.md)).
 
 | Diagram | Shows |
 | --- | --- |
