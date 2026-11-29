@@ -11,14 +11,15 @@
 # /client/                                      @GH_DAKSH
 
 # API
-# /server/                                      @GH_GAGAN
+/server/                                      @Shryzen
 
 # Authentication, tokens and RBAC: backend lead plus security reviewer
-# /server/src/controllers/authController.js     @GH_GAGAN @GH_ANAS
-# /server/src/routes/authRoutes.js              @GH_GAGAN @GH_ANAS
-# /server/src/middleware/authMiddleware.js      @GH_GAGAN @GH_ANAS
-# /server/src/middleware/roleMiddleware.js      @GH_GAGAN @GH_ANAS
-# /server/src/models/User.js                    @GH_GAGAN @GH_ANAS
+/server/src/controllers/authController.js     @Shryzen @AnasDelowar21
+/server/src/routes/authRoutes.js              @Shryzen @AnasDelowar21
+/server/src/middleware/validateAuth.js        @Shryzen @AnasDelowar21
+# /server/src/middleware/authMiddleware.js      @Shryzen @AnasDelowar21   (uncomment when T1.09 adds it)
+# /server/src/middleware/roleMiddleware.js      @Shryzen @AnasDelowar21   (uncomment when T1.11 adds it)
+/server/src/models/User.js                    @Shryzen @AnasDelowar21
 
 # Data model and seed script
 # /server/src/models/Article.js                 @GH_NAVDEEP
