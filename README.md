@@ -97,7 +97,6 @@ Each app has a `.env.example` listing every variable it needs. Copy it to `.env`
 ### API layout
 
 ```
-
 server/
   src/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
@@ -110,7 +109,7 @@ server/
   scripts/          One-off scripts such as the database seed
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
-
+```
 
 Each folder that is still empty has a short README saying which task fills it.
 
