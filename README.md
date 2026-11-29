@@ -97,19 +97,20 @@ Each app has a `.env.example` listing every variable it needs. Copy it to `.env`
 ### API layout
 
 ```
+
 server/
   src/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (healthRoutes.js; auth and article routes to come)
-    controllers/    Request handlers called by the routes (healthController.js; more to come)
-    middleware/     Shared middleware (errorMiddleware.js; auth and role middleware to come)
-    models/         Mongoose schemas
+    routes/         Route files, mounted under /api (healthRoutes.js and authRoutes.js; article routes to come)
+    controllers/    Request handlers (healthController.js and authController.js; more to come)
+    middleware/     Shared middleware (errorMiddleware.js and validateAuth.js; JWT and role middleware to come)
+    models/         Mongoose schemas (User.js; more to come)
   scripts/          One-off scripts such as the database seed
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
-```
+
 
 Each folder that is still empty has a short README saying which task fills it.
 
