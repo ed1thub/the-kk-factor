@@ -60,7 +60,7 @@ Tests TC-01-01 to TC-01-03 are run from a team member's account, because the rep
 **Test data rules:**
 
 - Only seed data and test accounts. No real personal data.
-- One test account per role (Admin, Editor, Reader) is created by the seed script. Test passwords are kept in local `.env` files and GitHub Actions secrets, never in the repository.
+- One test account per role (Admin, Editor, Reader) is created by a setup script, never through public registration, because registration only creates Readers (OpenAPI contract, T1.22). Test passwords are kept in local `.env` files and GitHub Actions secrets, never in the repository.
 - Staging must run with `NODE_ENV=production`, so the tests in Section 5.3 see the same error handling as production.
 
 ## 4. Entry and exit criteria
@@ -119,11 +119,11 @@ Acceptance criteria: passwords hashed with bcrypt; tokens in httpOnly cookies; l
 | TC-03-02 | Log in with valid credentials | Success response; tokens set as cookies, not returned in the response body | Integration | T1.12 |
 | TC-03-03 | Inspect the `Set-Cookie` headers after login (WSTG-SESS-02 [3]) | Cookies have `HttpOnly`, `Secure` and `SameSite` set | Integration / security | T1.24 |
 | TC-03-04 | Log in with a wrong password | Generic error that does not reveal whether the account exists | Integration | T1.12 |
-| TC-03-05 | Send six failed logins in a row for one account (WSTG-ATHN-03 [3]) | Sixth attempt is refused by throttling | Security | T1.24 |
+| TC-03-05 | Send six failed logins in a row for one account (WSTG-ATHN-03 [3]) | Sixth attempt is refused with HTTP 429 and a `Retry-After` header, as in the OpenAPI contract | Security | T1.24 |
 | TC-03-06 | Use an expired access token, then refresh | Expired token refused; refresh issues a new token | Security | T1.24 |
-| TC-03-07 | Call an admin API as a Reader (WSTG-ATHZ-02, WSTG-ATHZ-03 [3]) | HTTP 403 | Unit / security | T1.11, T1.24 |
-| TC-03-08 | Call a protected API with no token | HTTP 401 | Integration | T1.11 |
-| TC-03-09 | Call admin and editor APIs as Admin and as Editor | Access matches the role rules agreed in the OpenAPI contract | Unit | T1.11 |
+| TC-03-07 | Call the role-protected endpoint `GET /api/admin/access` as a Reader (WSTG-ATHZ-02, WSTG-ATHZ-03 [3]) | HTTP 403 | Unit / security | T1.11, T1.24 |
+| TC-03-08 | Call `GET /api/admin/access` and `GET /api/auth/me` with no token | HTTP 401 | Integration | T1.11 |
+| TC-03-09 | Call `GET /api/admin/access` as Admin and as Editor | HTTP 200 for both, as agreed in the OpenAPI contract | Unit | T1.11 |
 | TC-03-10 | Trigger a server error on staging (WSTG-ERRH-02 [3]) | Generic error message; no stack trace in the response | Security | T1.24 |
 
 These tests target the OWASP Top 10:2025 categories A01 Broken Access Control and A07 Authentication Failures [2].
@@ -150,8 +150,8 @@ Run as part of TC-04-06:
 1. Home page loads over HTTPS and shows articles.
 2. A category page shows only that category's articles.
 3. An article page opens from a list.
-4. Registration and login work for each role's test account.
-5. A Reader cannot open admin pages or call admin APIs.
+4. Registration creates a Reader account, and login works for each role's test account.
+5. A Reader gets HTTP 403 from `/api/admin/access`.
 6. `/api/health` reports `"database": "connected"`.
 
 ## 6. Defect management
@@ -184,9 +184,9 @@ Owners follow the current Sprint 1 plan.
 
 | Week | Dates | Testing activities |
 | --- | --- | --- |
-| Week 1 | 23/11 to 29/11 | Branch protection and CI in place (TC-01-01 to TC-01-04); test plan baselined |
-| Week 2 | 30/11 to 06/12 | Design reviews (5.2); unit and integration tests written alongside features; secret scanning in CI; deployment tests once staging exists |
-| Week 3 | 07/12 to 13/12 | Security tests (TC-03-03 to TC-03-10); responsive, Lighthouse and axe checks; regression suite; security test summary |
+| Week 1 | 23/11 to 29/11 | Branch protection, CI and secret scanning in place; staging deployment tests TC-01-05 and TC-01-06 passed (docs/staging.md, Section 4); test plan baselined |
+| Week 2 | 30/11 to 06/12 | Design reviews (5.2); branch protection tests TC-01-01 to TC-01-03 from a team member's account; unit and integration tests written alongside features; cookie, throttling and token refresh tests (TC-03-03, TC-03-05, TC-03-06) once T1.09 is merged |
+| Week 3 | 07/12 to 13/12 | Role tests (TC-03-07 to TC-03-09) once T1.11 is merged; TC-03-10; responsive, Lighthouse and axe checks; regression suite; security test summary |
 | Sprint Review | 14/12 | Live demo of each acceptance criterion to the Product Owner |
 
 Progress against this plan is checked at the Monday workshops on 30/11 and 07/12.

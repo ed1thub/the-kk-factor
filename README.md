@@ -13,7 +13,7 @@ BN304 Industry Based Project 2, Group G1_Mel. Client, Product Owner and Supervis
 | Gagan Shrestha | Backend & API Lead |
 | Miraj Adhikari | Media & Streaming Lead |
 | Navdeep Arora | Data, CMS & QA Lead |
-| Anas Delowar | Floating Role, extra hand for all members |
+| Anas Delowar | Floating role (extra hand for all members); security reviewer and Sprint 1 security testing |
 
 ## Project objectives
 
@@ -31,7 +31,7 @@ From the project proposal:
 - Front end: React, built with Vite
 - Back end: Node.js and Express, with Socket.IO for real-time updates over WebSockets
 - Database: MongoDB Atlas (a local MongoDB in Docker for development)
-- Streaming: Icecast/SHOUTcast radio streams played through the HTML5 Audio API
+- Streaming: radio stations from the Radio Browser API; Icecast/SHOUTcast streams played through the HTML5 Audio API
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
 - Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build and a Gitleaks secret scan on every pull request; merges to `main` deploy to Azure staging)
 
@@ -45,6 +45,16 @@ server/     Express API
 docs/       Test plan, Definition of Done checklist and staging environment
 .github/    Pull request template, code owners, and the CI and deployment workflows
 ```
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
+| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the Sprint 1 API (T1.22) |
+| [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
+| [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
+| [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 
 ## Local setup
 
