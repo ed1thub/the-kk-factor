@@ -41,9 +41,17 @@ Mongoose schemas for The KK Factor API.
 - TTL index on expiresAt for automatic expiry cleanup.
 - Creation and update timestamps.
 
-## Planned models
+### Category.js (T1.13)
 
-- `Category.js` (T1.13).
-- `Article.js` (T1.13).
+- Name and slug, both unique; slugs are lowercase letters, digits and hyphens.
+- `sortOrder` sets the navigation order.
+
+### Article.js (T1.13)
+
+- The seven content fields agreed with the client (title, summary, content, image, category, author, publish date).
+- Workflow fields: `status` (draft, scheduled, published or unpublished), `scheduledFor` and `isBreaking`.
+- `publishedAt` is required when published; `scheduledFor` is required when scheduled.
+- Indexes for category pages, latest news, the scheduler and breaking news.
+- The public API returns only published articles, with the author's name only.
 
 Every model, implemented or planned, is specified in [docs/architecture/data-model.md](../../../docs/architecture/data-model.md) (T1.06). Each task builds the models it needs from there.

@@ -107,10 +107,10 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (healthRoutes.js and authRoutes.js; article routes to come)
-    controllers/    Request handlers (healthController.js and authController.js; more to come)
-    middleware/     Error handling, JWT authentication, input validation and Origin validation
-    models/         Mongoose schemas (User.js, RefreshSession.js and LoginAttempt.js)
+    routes/         Route files, mounted under /api (health, auth, and news: articles and categories)
+    controllers/    Request handlers (health, auth and news)
+    middleware/     Error handling, JWT authentication, input validation (auth and news queries) and Origin validation
+    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category and Article)
     utils/          JWT tokens, cookies, refresh sessions and login throttling
   scripts/          One-off scripts such as the database seed
   docs/             API documentation, including the OpenAPI contract
@@ -148,6 +148,16 @@ Never commit or share real signing secrets.
 | POST | `/api/auth/refresh` | Rotate authentication tokens |
 | POST | `/api/auth/logout` | Revoke refresh session and clear cookies |
 | GET | `/api/auth/me` | Retrieve the authenticated user |
+
+### News endpoints (T1.13)
+
+Public and read-only; no login needed. Only published articles are returned.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/categories` | List categories in navigation order |
+| GET | `/api/articles?category=&page=&limit=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10) |
+| GET | `/api/articles/{id}` | Read one published article (404 if missing or not published) |
 
 ### Security features
 
