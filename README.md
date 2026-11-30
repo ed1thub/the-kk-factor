@@ -52,6 +52,7 @@ docs/       Test plan, Definition of Done checklist, staging environment and arc
 | --- | --- |
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
+| [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
 | [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the Sprint 1 API (T1.22) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
