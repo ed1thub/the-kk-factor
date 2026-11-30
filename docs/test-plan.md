@@ -185,7 +185,7 @@ Owners follow the current Sprint 1 plan.
 | Week | Dates | Testing activities |
 | --- | --- | --- |
 | Week 1 | 23/11 to 29/11 | Branch protection, CI and secret scanning in place; staging deployment tests TC-01-05 and TC-01-06 passed (docs/staging.md, Section 4); test plan baselined |
-| Week 2 | 30/11 to 06/12 | Design reviews (5.2); branch protection tests TC-01-01 to TC-01-03 from a team member's account; unit and integration tests written alongside features; cookie, throttling and token refresh tests (TC-03-03, TC-03-05, TC-03-06) once T1.09 is merged |
+| Week 2 | 30/11 to 06/12 | Design reviews (5.2); branch protection tests TC-01-01 to TC-01-03 from a team member's account; unit and integration tests written alongside features; cookie, throttling and token refresh tests (TC-03-03, TC-03-05, TC-03-06) once T1.09 is merged; news API tests TC-04-01 and TC-04-02 on seeded staging once T1.13 and T1.14 are merged |
 | Week 3 | 07/12 to 13/12 | Role tests (TC-03-07 to TC-03-09) once T1.11 is merged; TC-03-10; responsive, Lighthouse and axe checks; regression suite; security test summary |
 | Sprint Review | 14/12 | Live demo of each acceptance criterion to the Product Owner |
 
