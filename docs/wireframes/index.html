@@ -1,0 +1,594 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>THE KK FACTOR | T1.07 Wireframes</title>
+
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: #e8e8e8;
+            color: #222;
+            font: 14px Arial, sans-serif
+        }
+
+        a {
+            color: inherit
+        }
+
+        button,
+        input {
+            font: inherit
+        }
+
+        button {
+            cursor: pointer;
+            background: white;
+            border: 1px solid #888;
+            padding: 8px 12px
+        }
+
+        button:hover,
+        a:hover {
+            background: #eee
+        }
+
+        a:focus-visible,
+        button:focus-visible,
+        input:focus-visible {
+            outline: 3px solid #555;
+            outline-offset: 3px
+        }
+
+        .prototype {
+            padding: 10px;
+            background: #f6f6f6;
+            border-bottom: 1px solid #aaa;
+            font-size: 12px
+        }
+
+        .prototype nav {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px
+        }
+
+        .paper {
+            max-width: 1100px;
+            margin: 20px auto;
+            background: white;
+            padding: 24px;
+            min-height: 650px
+        }
+
+        .utility {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid;
+            padding-bottom: 8px;
+            flex-wrap: wrap
+        }
+
+        .search {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap
+        }
+
+        .search input {
+            min-width: 0;
+            width: 180px;
+            padding: 7px;
+            border: 1px solid #999
+        }
+
+        .masthead {
+            text-align: center;
+            font: bold clamp(30px, 7vw, 72px) Georgia, serif;
+            letter-spacing: -2px;
+            margin: 22px 0
+        }
+
+        .masthead a {
+            text-decoration: none
+        }
+
+        .categories {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            border-top: 3px double;
+            border-bottom: 1px solid;
+            padding: 10px;
+            font-family: Georgia, serif
+        }
+
+        .categories a {
+            text-decoration: none
+        }
+
+        .drawer {
+            border: 1px solid;
+            padding: 15px;
+            margin: 10px 0;
+            background: #fafafa
+        }
+
+        .drawer nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 12px
+        }
+
+        .section {
+            font-size: 12px;
+            letter-spacing: 2px;
+            border-bottom: 3px double;
+            padding-bottom: 8px;
+            margin: 22px 0 14px
+        }
+
+        .ticker {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            border: 1px solid #999;
+            padding: 10px;
+            margin-top: 15px;
+            background: #f4f4f4
+        }
+
+        .ticker strong {
+            white-space: nowrap
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 20px
+        }
+
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px
+        }
+
+        .image {
+            display: grid;
+            place-items: center;
+            min-height: 130px;
+            background: #eee;
+            border: 1px solid #aaa;
+            color: #777;
+            font-size: 11px;
+            margin: 12px 0
+        }
+
+        .headline {
+            display: block;
+            font: bold 30px/1.1 Georgia, serif;
+            text-decoration: none;
+            margin: 8px 0
+        }
+
+        .small {
+            font-size: 22px
+        }
+
+        .lines {
+            height: 45px;
+            margin: 12px 0;
+            background: repeating-linear-gradient(
+                #ccc 0 2px,
+                transparent 2px 10px
+            )
+        }
+
+        .meta {
+            font-size: 11px;
+            color: #666
+        }
+
+        .media {
+            border: 1px solid #999;
+            padding: 12px;
+            margin-bottom: 15px
+        }
+
+        .media h3 {
+            font: 22px Georgia;
+            margin: 0 0 10px
+        }
+
+        .article {
+            max-width: 700px;
+            margin: auto
+        }
+
+        .article h2 {
+            font: bold 40px Georgia
+        }
+
+        .article .image {
+            min-height: 220px
+        }
+
+        .auth {
+            max-width: 380px;
+            margin: 40px auto;
+            padding: 25px;
+            border: 1px solid #aaa
+        }
+
+        .auth h2 {
+            font: 32px Georgia;
+            margin-top: 0
+        }
+
+        .auth label {
+            display: block;
+            margin: 15px 0 5px
+        }
+
+        .auth input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #999
+        }
+
+        .primary {
+            width: 100%;
+            background: #333;
+            color: white;
+            margin: 20px 0 10px
+        }
+
+        .primary:hover {
+            background: #555
+        }
+
+        .feedback {
+            font-size: 12px
+        }
+
+        footer {
+            border-top: 3px double;
+            margin-top: 35px;
+            padding-top: 12px;
+            font-size: 11px
+        }
+
+        @media(max-width:650px) {
+            .paper {
+                margin: 0;
+                padding: 15px
+            }
+
+            .grid,
+            .category-grid {
+                grid-template-columns: 1fr
+            }
+
+            .ticker {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 5px
+            }
+
+            .search input {
+                width: 140px
+            }
+
+            .article h2 {
+                font-size: 30px
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="prototype">
+        <strong>T1.07 | Low-fidelity clickable wireframes</strong>
+
+        <nav aria-label="Prototype screens">
+            <a href="#home">Home</a>
+            <a href="#category/sports">Category</a>
+            <a href="#article/sports/1">Article</a>
+            <a href="#login">Login</a>
+            <a href="#register">Registration</a>
+        </nav>
+    </div>
+
+    <div class="paper">
+
+        <header>
+
+            <div class="utility">
+
+                <button id="menuButton" aria-expanded="false" aria-controls="drawer">
+                    ☰ MENU
+                </button>
+
+                <span class="meta">DATE / DIGITAL EDITION</span>
+
+                <form class="search" id="searchForm" role="search">
+                    <input
+                        type="search"
+                        aria-label="Search news"
+                        placeholder="Search news"
+                        required
+                    >
+
+                    <button>Search</button>
+                </form>
+
+            </div>
+
+            <p id="searchFeedback" class="feedback" role="status"></p>
+
+            <div id="drawer" class="drawer" hidden>
+
+                <button id="closeMenu">Close menu</button>
+
+                <nav id="drawerLinks" aria-label="Menu"></nav>
+
+            </div>
+
+            <h1 class="masthead">
+                <a href="#home">THE KK FACTOR</a>
+            </h1>
+
+            <nav class="categories" id="categories" aria-label="News categories"></nav>
+
+        </header>
+
+        <main id="screen"></main>
+
+        <footer>
+            THE KK FACTOR | T1.07 Design Prototype
+        </footer>
+
+    </div>
+
+    <script>
+        const cats = {
+            sports: 'Sports',
+            business: 'Business',
+            health: 'Health',
+            technology: 'Technology',
+            entertainment: 'Entertainment',
+            travel: 'Travel'
+        };
+
+        const screen = document.getElementById('screen'),
+            drawer = document.getElementById('drawer'),
+            menu = document.getElementById('menuButton');
+
+        const links = Object.entries(cats)
+            .map(([key, name]) => `<a href="#category/${key}">${name}</a>`)
+            .join('');
+
+        document.getElementById('categories').innerHTML =
+            `<a href="#home">Latest</a>${links}<a href="#home/radio">Radio</a><a href="#home/music">Music</a>`;
+
+        document.getElementById('drawerLinks').innerHTML =
+            `<a href="#home">Home</a>${links}<a href="#login">Login</a><a href="#register">Create account</a>`;
+
+        function toggle(open) {
+            drawer.hidden = !open;
+            menu.setAttribute('aria-expanded', String(open));
+        }
+
+        menu.onclick = () => toggle(drawer.hidden);
+
+        document.getElementById('closeMenu').onclick = () => toggle(false);
+
+        document.getElementById('searchForm').onsubmit = e => {
+            e.preventDefault();
+
+            document.getElementById('searchFeedback').textContent =
+                'Search results placeholder. Search is not connected in this wireframe.';
+        };
+
+        const image = () => '<div class="image">IMAGE PLACEHOLDER</div>',
+            lines = () => '<div class="lines" aria-hidden="true"></div>',
+            section = t => `<h2 class="section">${t}</h2>`;
+
+        function story(c, n, small = false) {
+            return `<article>
+                ${image()}
+                <span class="meta">${cats[c].toUpperCase()}</span>
+                <a class="headline ${small ? 'small' : ''}" href="#article/${c}/${n}">
+                    ${n === 1 ? 'Lead' : 'Secondary'} story headline
+                </a>
+                ${lines()}
+                <span class="meta">AUTHOR / DATE</span>
+            </article>`;
+        }
+
+        function home() {
+            return `
+                <div class="ticker">
+                    <strong>BREAKING NEWS</strong>
+                    <span>Breaking-news ticker placeholder</span>
+                </div>
+
+                ${section('LATEST NEWS')}
+
+                <div class="grid">
+                    <div>
+                        ${story('sports', 1)}
+                    </div>
+
+                    <div>
+                        ${story('technology', 2, true)}
+                        ${story('business', 3, true)}
+                    </div>
+
+                    <aside>
+                        <div class="media" id="radio">
+                            <h3>Live Radio</h3>
+                            ${image()}
+                            <p>Public station stream placeholder</p>
+                        </div>
+
+                        <div class="media" id="music">
+                            <h3>Music</h3>
+                            <p>Playlist and playback placeholder</p>
+                        </div>
+                    </aside>
+                </div>
+            `;
+        }
+
+        function category(c) {
+            return `
+                ${section(cats[c].toUpperCase() + ' NEWS')}
+
+                <div class="category-grid">
+                    ${[1, 2, 3].map(n => story(c, n, true)).join('')}
+                </div>
+            `;
+        }
+
+        function article(c, n) {
+            return `
+                ${section(cats[c].toUpperCase())}
+
+                <article class="article">
+
+                    <a href="#category/${c}">← Back to category</a>
+
+                    <h2>
+                        ${n === 1 ? 'Lead' : 'Secondary'} story headline
+                    </h2>
+
+                    <p class="meta">AUTHOR / PUBLICATION DATE</p>
+
+                    <button id="save">Save article</button>
+
+                    <p id="saveFeedback" class="feedback" role="status"></p>
+
+                    ${image()}
+
+                    ${lines()}
+                    ${lines()}
+                    ${lines()}
+
+                    ${section('RELATED STORIES')}
+
+                    <a href="#article/${c}/${n === 1 ? 2 : 1}">
+                        Related story headline
+                    </a>
+
+                </article>
+            `;
+        }
+
+        function auth(reg) {
+            return `
+                <div class="auth">
+
+                    <h2>${reg ? 'Create account' : 'Login'}</h2>
+
+                    <form id="authForm">
+
+                        ${reg ? '<label for="name">Full name</label><input id="name" autocomplete="name" required>' : ''}
+
+                        <label for="email">Email</label>
+                        <input
+                            id="email"
+                            type="email"
+                            autocomplete="email"
+                            required
+                        >
+
+                        <label for="password">Password</label>
+                        <input
+                            id="password"
+                            type="password"
+                            autocomplete="${reg ? 'new-password' : 'current-password'}"
+                            ${reg ? 'minlength="8" aria-describedby="passwordHint"' : ''}
+                            required
+                        >
+
+                        ${reg ? '<p class="meta" id="passwordHint">Min 8 characters</p>' : ''}
+
+                        <button class="primary">
+                            ${reg ? 'Register' : 'Login'}
+                        </button>
+
+                        <p id="authFeedback" class="feedback" role="status"></p>
+
+                    </form>
+
+                    <a href="#${reg ? 'login' : 'register'}">
+                        ${reg ? 'Already have an account? Login' : 'Create an account'}
+                    </a>
+
+                </div>
+            `;
+        }
+
+        function render() {
+            const [page, v, id] = location.hash.slice(1).split('/'),
+                c = Object.hasOwn(cats, v) ? v : 'sports',
+                n = [1, 2, 3].includes(Number(id)) ? Number(id) : 1;
+
+            toggle(false);
+
+            document.getElementById('searchFeedback').textContent = '';
+
+            screen.innerHTML =
+                page === 'category' ? category(c) :
+                page === 'article' ? article(c, n) :
+                page === 'login' ? auth(false) :
+                page === 'register' ? auth(true) :
+                home();
+
+            const form = document.getElementById('authForm');
+
+            if (form) {
+                form.onsubmit = e => {
+                    e.preventDefault();
+
+                    document.getElementById('authFeedback').textContent =
+                        'Prototype only. No account request was sent.';
+                };
+            }
+
+            const save = document.getElementById('save');
+
+            if (save) {
+                save.onclick = () =>
+                    document.getElementById('saveFeedback').textContent =
+                    'Save article placeholder. No article was saved.';
+            }
+
+            if (page === 'home' && ['radio', 'music'].includes(v)) {
+                document.getElementById(v)?.scrollIntoView();
+            } else {
+                window.scrollTo(0, 0);
+            }
+        }
+
+        window.addEventListener('hashchange', render);
+        render();
+    </script>
+
+</body>
+</html>
