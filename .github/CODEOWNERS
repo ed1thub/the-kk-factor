@@ -27,6 +27,7 @@
 /server/src/models/LoginAttempt.js            @Shryzen @AnasDelowar21
 
 # Data model and seed script
-# /server/src/models/Article.js                 @GH_NAVDEEP
-# /server/src/models/Category.js                @GH_NAVDEEP
-# /server/scripts/                              @GH_NAVDEEP
+/docs/architecture/data-model*                @raghav235119
+/server/src/models/Article.js                 @raghav235119
+/server/src/models/Category.js                @raghav235119
+/server/scripts/                              @raghav235119
