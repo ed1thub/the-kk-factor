@@ -57,6 +57,7 @@ docs/       Test plan, Definition of Done checklist, staging environment and arc
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
+| [Clickable wireframes](docs/wireframes/index.html) | Wireframes (T1.07) |
 
 ## Local setup
 
