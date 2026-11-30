@@ -47,7 +47,7 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 - Accepts only traffic proxied through the linked static web app (direct requests return 401)
 - Always On, HTTP/2
 - Startup command `node src/server.js`; `SCM_DO_BUILD_DURING_DEPLOYMENT=false` (the deployment package already contains the production dependencies)
-- App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret)
+- App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret), and since T1.09 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (secrets, generated separately for staging, at least 64 characters and different from each other; the API refuses to start without them)
 
 **Storage**
 
@@ -92,6 +92,17 @@ az webapp show -g rg-kkfactor-staging -n kkfactor-api-stg-32326 --query possible
 | Client response headers | `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` present |
 | API response headers | Helmet `Content-Security-Policy` present; no `X-Powered-By` |
 | Deployment workflow smoke test | Passed |
+
+**After the T1.09 deployment (30/11/2026):** PR #20 merged at 09:20:00 UTC and the deployment run, including its smoke test, finished at 09:22:57 UTC ([run](https://github.com/ed1thub/the-kk-factor/actions/runs/46389571526)).
+
+| Check | Result |
+| --- | --- |
+| `/api/health` through the static web app | `{"status":"ok","database":"connected"}`, so the API started with both JWT secrets set |
+| `GET /api/auth/me` without cookies | 401 |
+| `POST /api/auth/refresh` without cookies | 401 |
+| `POST /api/auth/logout` without a session | 200 |
+| Six failed logins for one email (TC-03-05) | Attempts 1 to 5 returned 401; attempt 6 returned 429 with `Retry-After: 900` |
+| Trusted proxy hop count | Not yet verified: the API does not expose the client IP it sees (open point, T1.09) |
 
 ## 5. Cost control
 
