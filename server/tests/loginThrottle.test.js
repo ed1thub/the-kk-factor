@@ -7,7 +7,8 @@ const LoginAttempt = require('../src/models/LoginAttempt')
 const RefreshSession = require('../src/models/RefreshSession')
 
 const {
-  MAX_FAILURES,
+  MAX_EMAIL_FAILURES,
+  MAX_IP_FAILURES,
   COOLDOWN_SECONDS,
   getRetryAfter,
   recordFailedLogin,
@@ -54,8 +55,9 @@ afterEach(() => {
 })
 
 describe('Login throttling utilities', () => {
-  it('uses five failures and a 15-minute cooldown', () => {
-    expect(MAX_FAILURES).toBe(5)
+  it('uses five email failures, twenty IP failures and a 15-minute cooldown', () => {
+    expect(MAX_EMAIL_FAILURES).toBe(5)
+    expect(MAX_IP_FAILURES).toBe(20)
     expect(COOLDOWN_SECONDS).toBe(900)
   })
 
@@ -139,6 +141,53 @@ describe('Login throttling utilities', () => {
         expectedKey('ip', ip),
       ]),
     )
+  })
+  it('applies the five-failure threshold to the email counter', async () => {
+    await recordFailedLogin(email, ip)
+
+    const emailCall = LoginAttempt.updateOne.mock.calls.find(
+      call => call[0].key === expectedKey('email', email),
+    )
+
+    expect(emailCall).toBeDefined()
+
+    const pipeline = emailCall[1]
+
+    expect(
+      pipeline[1].$set.blockedUntil.$cond[2].$cond[0],
+    ).toEqual({
+      $gte: ['$failures', 5],
+    })
+
+    expect(
+      pipeline[1].$set.expiresAt.$cond[2].$cond[0],
+    ).toEqual({
+      $gte: ['$failures', 5],
+    })
+  })
+
+  it('applies the twenty-failure threshold to the IP counter', async () => {
+    await recordFailedLogin(email, ip)
+
+    const ipCall = LoginAttempt.updateOne.mock.calls.find(
+      call => call[0].key === expectedKey('ip', ip),
+    )
+
+    expect(ipCall).toBeDefined()
+
+    const pipeline = ipCall[1]
+
+    expect(
+      pipeline[1].$set.blockedUntil.$cond[2].$cond[0],
+    ).toEqual({
+      $gte: ['$failures', 20],
+    })
+
+    expect(
+      pipeline[1].$set.expiresAt.$cond[2].$cond[0],
+    ).toEqual({
+      $gte: ['$failures', 20],
+    })
   })
 
   it('stores hashed counter keys instead of raw identifiers', async () => {

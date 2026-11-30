@@ -157,10 +157,12 @@ Never commit or share real signing secrets.
 - HttpOnly cookies with SameSite=Lax.
 - Secure cookies enabled in production.
 - Refresh token rotation and server-side session revocation.
+- Signed, stable session identifiers preserved during refresh token rotation.
 - SHA-256 hashed refresh tokens stored in MongoDB.
 - CSRF Origin allowlist validation.
 - Independent email and IP-based login throttling.
-- Five failed attempts trigger a 15-minute cooldown.
+- Five failed login attempts per email address trigger a 15-minute cooldown.
+- Twenty failed login attempts per IP address trigger a 15-minute cooldown.
 - HTTP 429 responses include a Retry-After header.
 - MongoDB unique and TTL indexes.
 
@@ -175,23 +177,42 @@ browser localStorage.
 
 ### Security considerations
 
-Previously issued access tokens may remain valid until expiry
-after logout.
+Previously issued access tokens may remain valid until their
+15-minute expiry after logout.
+
+Refresh tokens contain a signed, stable session identifier
+that is preserved during token rotation. Logout revokes the
+session by its identifier and associated user ID, preventing
+further refreshes even when logout and token rotation occur
+concurrently.
+
+A previously rotated but still valid refresh token can revoke
+its own session but cannot be used to obtain new tokens.
 
 Counter updates are atomic, but simultaneous login requests
-admitted before the threshold may exceed the sequential
-five-attempt limit.
+admitted before the threshold is reached may exceed the
+configured failure limits. Local testing confirmed that six
+simultaneous failed login requests returned HTTP 401, while
+the subsequent request returned HTTP 429 with a Retry-After
+value of 900 seconds.
 
 Production deployments require HTTPS, secured MongoDB access,
 separate JWT signing secrets and NODE_ENV=production.
 
-Azure trusted proxy configuration must be verified before merging.
+Azure trusted proxy configuration and secure cookie behaviour
+must be verified on the staging environment after deployment.
 
 ### Testing
 
-T1.09 local verification includes 63 passing automated tests
-across six test suites, manual API security testing, concurrent
-refresh testing and MongoDB verification.
+T1.09 local verification includes:
+
+- 72 passing automated tests across six test suites.
+- Manual authentication and API security testing.
+- Independent MongoDB email and IP throttling verification.
+- Simultaneous login request testing.
+- Refresh-before-logout and logout-before-refresh verification.
+- Five successful concurrent logout and refresh HTTP test rounds.
+- Zero lint warnings and errors.
 
 Run backend tests using:
 

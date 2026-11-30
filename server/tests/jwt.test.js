@@ -17,6 +17,7 @@ env.jwtAccessSecret = crypto.randomBytes(64).toString('hex')
 env.jwtRefreshSecret = crypto.randomBytes(64).toString('hex')
 
 const userId = '507f1f77bcf86cd799439011'
+const sessionId = '507f1f77bcf86cd799439012'
 
 const publicUser = {
   id: userId,
@@ -40,7 +41,7 @@ describe('JWT token utilities', () => {
   })
 
   it('generates a refresh token with a 7-day lifetime', () => {
-    const token = generateRefreshToken(userId)
+    const token = generateRefreshToken(userId, sessionId)
     const payload = verifyRefreshToken(token)
 
     expect(payload.sub).toBe(userId)
@@ -48,16 +49,57 @@ describe('JWT token utilities', () => {
     expect(payload.exp - payload.iat).toBe(604800)
   })
 
+  it('includes the stable session ID in refresh tokens', () => {
+    const token = generateRefreshToken(userId, sessionId)
+    const payload = verifyRefreshToken(token)
+
+    expect(payload.sid).toBe(sessionId)
+    expect(payload.sub).toBe(userId)
+  })
+
+  it('preserves the session ID across replacement tokens', () => {
+    const first = generateRefreshToken(userId, sessionId)
+    const second = generateRefreshToken(userId, sessionId)
+
+    expect(first).not.toBe(second)
+
+    expect(verifyRefreshToken(first).sid).toBe(sessionId)
+    expect(verifyRefreshToken(second).sid).toBe(sessionId)
+
+    expect(verifyRefreshToken(first).jti)
+      .not.toBe(verifyRefreshToken(second).jti)
+  })
+
+  it('rejects an invalid session ID during token generation', () => {
+    expect(() => generateRefreshToken(userId, 'invalid-id'))
+      .toThrow('Invalid refresh session ID')
+  })
+
+  it('rejects refresh tokens without a session ID', () => {
+    const token = jwt.sign(
+      { type: 'refresh' },
+      env.jwtRefreshSecret,
+      {
+        algorithm: 'HS256',
+        subject: userId,
+        expiresIn: 604800,
+      },
+    )
+
+    expect(() => verifyRefreshToken(token))
+      .toThrow('Invalid refresh token')
+  })
+
   it('generates unique tokens for the same user', () => {
     expect(generateAccessToken(userId))
       .not.toBe(generateAccessToken(userId))
 
-    expect(generateRefreshToken(userId))
-      .not.toBe(generateRefreshToken(userId))
+    expect(generateRefreshToken(userId, sessionId))
+      .not.toBe(generateRefreshToken(userId, sessionId))
   })
 
   it('rejects a refresh token used as an access token', () => {
-    const token = generateRefreshToken(userId)
+    const token = generateRefreshToken(userId, sessionId)
 
     expect(() => verifyAccessToken(token)).toThrow('invalid signature')
   })
@@ -69,7 +111,7 @@ describe('JWT token utilities', () => {
   })
 
   it('hashes refresh tokens using SHA-256', () => {
-    const token = generateRefreshToken(userId)
+    const token = generateRefreshToken(userId, sessionId)
     const hashed = hashToken(token)
 
     expect(hashed).toMatch(/^[a-f0-9]{64}$/)
@@ -149,7 +191,7 @@ describe('GET /api/auth/me', () => {
   })
 
   it('rejects a refresh token in the access cookie', async () => {
-    const token = generateRefreshToken(userId)
+    const token = generateRefreshToken(userId, sessionId)
 
     const res = await request(app)
       .get('/api/auth/me')

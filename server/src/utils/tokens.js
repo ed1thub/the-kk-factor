@@ -36,12 +36,17 @@ function generateAccessToken(userId) {
   )
 }
 
-function generateRefreshToken(userId) {
+function generateRefreshToken(userId, sessionId) {
   validateJwtSecrets()
+
+  if (!/^[a-fA-F0-9]{24}$/.test(String(sessionId))) {
+    throw new Error('Invalid refresh session ID')
+  }
 
   return jwt.sign(
     {
       type: 'refresh',
+      sid: String(sessionId),
     },
     env.jwtRefreshSecret,
     {
@@ -83,6 +88,8 @@ function verifyRefreshToken(token) {
     payload.type !== 'refresh' ||
     typeof payload.sub !== 'string' ||
     !/^[a-fA-F0-9]{24}$/.test(payload.sub) ||
+    typeof payload.sid !== 'string' ||
+    !/^[a-fA-F0-9]{24}$/.test(payload.sid) ||
     !Number.isInteger(payload.exp)
   ) {
     throw new Error('Invalid refresh token')
@@ -90,7 +97,6 @@ function verifyRefreshToken(token) {
 
   return payload
 }
-
 function hashToken(token) {
   return crypto
     .createHash('sha256')

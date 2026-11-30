@@ -1,5 +1,8 @@
+const mongoose = require('mongoose')
 const RefreshSession = require('../models/RefreshSession')
+
 const {
+  validateJwtSecrets,
   generateAccessToken,
   generateRefreshToken,
   verifyRefreshToken,
@@ -7,12 +10,15 @@ const {
 } = require('./tokens')
 
 async function createSession(userId) {
+  const sessionId = new mongoose.Types.ObjectId()
+
   const accessToken = generateAccessToken(userId)
-  const refreshToken = generateRefreshToken(userId)
+  const refreshToken = generateRefreshToken(userId, sessionId)
 
   const payload = verifyRefreshToken(refreshToken)
 
   await RefreshSession.create({
+    _id: sessionId,
     userId,
     tokenHash: hashToken(refreshToken),
     expiresAt: new Date(payload.exp * 1000),
@@ -22,13 +28,24 @@ async function createSession(userId) {
 }
 
 async function rotateSession(oldToken, userId) {
+  const oldPayload = verifyRefreshToken(oldToken)
+
+  if (oldPayload.sub !== String(userId)) {
+    return null
+  }
+
   const accessToken = generateAccessToken(userId)
-  const refreshToken = generateRefreshToken(userId)
+
+  const refreshToken = generateRefreshToken(
+    userId,
+    oldPayload.sid,
+  )
 
   const payload = verifyRefreshToken(refreshToken)
 
   const session = await RefreshSession.findOneAndUpdate(
     {
+      _id: oldPayload.sid,
       userId,
       tokenHash: hashToken(oldToken),
       revokedAt: null,
@@ -53,9 +70,22 @@ async function rotateSession(oldToken, userId) {
 }
 
 async function revokeSession(refreshToken) {
+  validateJwtSecrets()
+
+  let payload
+
+  try {
+    payload = verifyRefreshToken(refreshToken)
+  } catch {
+    // Invalid or expired tokens cannot revoke a session.
+    return
+  }
+
+  // Revoke the stable session rather than the rotating token hash.
   await RefreshSession.updateOne(
     {
-      tokenHash: hashToken(refreshToken),
+      _id: payload.sid,
+      userId: payload.sub,
       revokedAt: null,
     },
     {

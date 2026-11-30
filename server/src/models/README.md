@@ -17,6 +17,12 @@ Mongoose schemas for The KK Factor API.
 - References the associated User document.
 - Stores SHA-256 refresh token hashes instead of raw tokens.
 - Supports refresh token rotation and session revocation.
+- Uses the MongoDB document ID as a stable session identifier.
+- The signed refresh token contains the session identifier in its sid claim.
+- Token rotation updates the stored token hash while preserving
+  the session identifier.
+- Logout revokes the session using its identifier and associated
+  user ID, preventing further refreshes during concurrent rotation.
 - Refresh tokens have a seven-day lifetime.
 - Unique index on tokenHash.
 - TTL index on expiresAt for automatic expiry cleanup.
@@ -26,8 +32,11 @@ Mongoose schemas for The KK Factor API.
 
 - Tracks failed login attempts independently by email and IP.
 - Stores HMAC-SHA-256 counter identifiers.
-- Five failed attempts trigger a 15-minute cooldown.
+- Five failed attempts per email address trigger a 15-minute cooldown.
+- Twenty failed attempts per IP address trigger a 15-minute cooldown.
 - Supports atomic counter updates.
+- Simultaneous requests admitted before the threshold is reached
+  may exceed the configured failure limits.
 - Unique index on key.
 - TTL index on expiresAt for automatic expiry cleanup.
 - Creation and update timestamps.

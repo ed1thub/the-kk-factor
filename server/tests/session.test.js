@@ -19,12 +19,74 @@ const allowedOrigin = 'http://localhost:5173'
 env.clientOrigins = [allowedOrigin]
 
 const userId = '507f1f77bcf86cd799439011'
+const sessionId = '507f1f77bcf86cd799439012'
 
 afterEach(() => {
   jest.restoreAllMocks()
 })
 
 describe('POST /api/auth/refresh', () => {
+
+  it('revokes the same session using a previously rotated token', async () => {
+    const oldToken = generateRefreshToken(userId, sessionId)
+    const newToken = generateRefreshToken(userId, sessionId)
+
+    expect(oldToken).not.toBe(newToken)
+
+    const updateMock = jest
+      .spyOn(RefreshSession, 'updateOne')
+      .mockResolvedValue({
+        acknowledged: true,
+        modifiedCount: 1,
+      })
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', `refreshToken=${oldToken}`)
+
+    expect(res.status).toBe(200)
+
+    const [filter, update] = updateMock.mock.calls[0]
+
+    expect(filter._id).toBe(
+      verifyRefreshToken(newToken).sid,
+    )
+
+    expect(filter.userId).toBe(userId)
+    expect(filter.tokenHash).toBeUndefined()
+    expect(filter.revokedAt).toBeNull()
+    expect(update.$set.revokedAt).toBeInstanceOf(Date)
+  })
+
+  it('does not revoke sessions using an invalid refresh token', async () => {
+    const updateMock = jest
+      .spyOn(RefreshSession, 'updateOne')
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', 'refreshToken=invalid-token')
+
+    expect(res.status).toBe(200)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('does not revoke sessions using an access token', async () => {
+    const token = generateAccessToken(userId)
+
+    const updateMock = jest
+      .spyOn(RefreshSession, 'updateOne')
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', `refreshToken=${token}`)
+
+    expect(res.status).toBe(200)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
   it('rejects requests without a refresh token', async () => {
     const res = await request(app)
       .post('/api/auth/refresh')
@@ -57,7 +119,7 @@ describe('POST /api/auth/refresh', () => {
   })
 
   it('rotates refresh tokens and issues new cookies', async () => {
-    const oldToken = generateRefreshToken(userId)
+    const oldToken = generateRefreshToken(userId, sessionId)
 
     jest.spyOn(User, 'findById').mockResolvedValue({
       _id: userId,
@@ -110,11 +172,13 @@ describe('POST /api/auth/refresh', () => {
 
     expect(newToken).not.toBe(oldToken)
     expect(verifyRefreshToken(newToken).sub).toBe(userId)
+    expect(verifyRefreshToken(newToken).sid).toBe(sessionId)
 
     expect(updateMock).toHaveBeenCalledTimes(1)
 
     const [filter, update] = updateMock.mock.calls[0]
 
+    expect(filter._id).toBe(sessionId)
     expect(filter.userId).toBe(userId)
     expect(filter.tokenHash).toBe(hashToken(oldToken))
     expect(filter.revokedAt).toBeNull()
@@ -131,7 +195,7 @@ describe('POST /api/auth/refresh', () => {
   })
 
   it('rejects a refresh token without an active session', async () => {
-    const token = generateRefreshToken(userId)
+    const token = generateRefreshToken(userId, sessionId)
 
     jest.spyOn(User, 'findById').mockResolvedValue({
       _id: userId,
@@ -150,7 +214,7 @@ describe('POST /api/auth/refresh', () => {
   })
 
   it('rejects refresh when the user no longer exists', async () => {
-    const token = generateRefreshToken(userId)
+    const token = generateRefreshToken(userId, sessionId)
 
     jest.spyOn(User, 'findById').mockResolvedValue(null)
 
@@ -165,7 +229,7 @@ describe('POST /api/auth/refresh', () => {
 
 describe('POST /api/auth/logout', () => {
   it('revokes the refresh session and clears cookies', async () => {
-    const token = generateRefreshToken(userId)
+    const token = generateRefreshToken(userId, sessionId)
 
     const updateMock = jest
       .spyOn(RefreshSession, 'updateOne')
@@ -186,7 +250,9 @@ describe('POST /api/auth/logout', () => {
 
     const [filter, update] = updateMock.mock.calls[0]
 
-    expect(filter.tokenHash).toBe(hashToken(token))
+    expect(filter._id).toBe(sessionId)
+    expect(filter.userId).toBe(userId)
+    expect(filter.tokenHash).toBeUndefined()
     expect(filter.revokedAt).toBeNull()
     expect(update.$set.revokedAt).toBeInstanceOf(Date)
 

@@ -2,7 +2,8 @@ const crypto = require('node:crypto')
 const LoginAttempt = require('../models/LoginAttempt')
 const env = require('../config/env')
 
-const MAX_FAILURES = 5
+const MAX_EMAIL_FAILURES = 5
+const MAX_IP_FAILURES = 20
 const COOLDOWN_SECONDS = 15 * 60
 const COOLDOWN_MS = COOLDOWN_SECONDS * 1000
 
@@ -48,7 +49,7 @@ async function getRetryAfter(email, ip) {
 }
 
 // Atomically increment a failure counter.
-async function incrementFailure(key) {
+async function incrementFailure(key, maxFailures) {
   const now = new Date()
   const expiry = new Date(now.getTime() + COOLDOWN_MS)
 
@@ -98,7 +99,7 @@ async function incrementFailure(key) {
             '$blockedUntil',
             {
               $cond: [
-                { $gte: ['$failures', MAX_FAILURES] },
+                { $gte: ['$failures', maxFailures] },
                 expiry,
                 null,
               ],
@@ -111,7 +112,7 @@ async function incrementFailure(key) {
             '$expiresAt',
             {
               $cond: [
-                { $gte: ['$failures', MAX_FAILURES] },
+                { $gte: ['$failures', maxFailures] },
                 expiry,
                 {
                   $cond: [
@@ -158,8 +159,8 @@ async function recordFailedLogin(email, ip) {
   const { emailKey, ipKey } = getLoginKeys(email, ip)
 
   await Promise.all([
-    incrementFailure(emailKey),
-    incrementFailure(ipKey),
+    incrementFailure(emailKey, MAX_EMAIL_FAILURES),
+    incrementFailure(ipKey, MAX_IP_FAILURES),
   ])
 }
 
@@ -175,7 +176,8 @@ async function clearSuccessfulLogin(email, ip) {
 }
 
 module.exports = {
-  MAX_FAILURES,
+  MAX_EMAIL_FAILURES,
+  MAX_IP_FAILURES,
   COOLDOWN_SECONDS,
   getRetryAfter,
   recordFailedLogin,

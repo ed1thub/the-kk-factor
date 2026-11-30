@@ -96,10 +96,13 @@ paths:
         Access tokens expire after 15 minutes and refresh tokens after seven days.
         Cookies use SameSite=Lax and Secure in production.
         Login failures are tracked independently by email and IP.
-        Five failed attempts within the counting window trigger a 15-minute cooldown.
-        Concurrent requests admitted before the threshold may exceed five attempts.
+        Five failed attempts per email address or twenty failed attempts
+        per IP address within the counting window trigger a 15-minute cooldown.
+        Concurrent requests admitted before the threshold may exceed the
+        configured failure limits.
         Requests require an Origin header matching the configured allowlist.
       operationId: loginUser
+
       requestBody:
         required: true
         content:
@@ -125,7 +128,7 @@ paths:
         '403':
           $ref: '#/components/responses/ForbiddenOrigin'
         '429':
-          description: Too many login attempts after five failed attempts
+          description: Login cooldown active after five email failures or twenty IP failures
           headers:
             Retry-After:
               description: Number of seconds before another login attempt is allowed
@@ -148,8 +151,13 @@ paths:
       summary: Log out the current user
       description: |
         Clears both authentication cookies and revokes the associated refresh session.
-        Revoked refresh tokens cannot be reused. Previously issued access tokens
-        may remain valid until expiry. Logout succeeds even without a refresh session.
+        The session is identified using the verified signed session identifier
+        and associated user ID.
+        Logout prevents further refreshes even when token rotation occurs
+        concurrently.
+        A previously rotated but still valid refresh token can revoke its own session.
+        Previously issued access tokens may remain valid until expiry.
+        Logout succeeds even without an active refresh session.
         Requests require an Origin header matching the configured allowlist.
       operationId: logoutUser
       responses:
@@ -177,7 +185,9 @@ paths:
       description: |
         Validates the refresh token and its active MongoDB session.
         Rotates the refresh token and issues replacement authentication cookies.
-        Previously rotated or revoked refresh tokens are rejected.
+        The signed session identifier remains unchanged during rotation.
+        Previously rotated refresh tokens cannot obtain replacement tokens.
+        Refresh tokens associated with revoked sessions are rejected.
         Successful rotation renews the seven-day refresh lifetime.
         Requests require an Origin header matching the configured allowlist.
       operationId: refreshToken
@@ -364,8 +374,9 @@ components:
         JWT refresh token stored in an HttpOnly cookie.
         Expires after seven days.
         Uses SameSite=Lax, Path=/api/auth and Secure in production.
-        Rotated on successful refresh.
-        Only the SHA-256 token hash is stored in MongoDB.
+        Contains a signed, stable session identifier.
+        Rotated on successful refresh while preserving the session identifier.
+        Only the SHA-256 token hash, not the raw token, is stored in MongoDB.
 
   schemas:
 
