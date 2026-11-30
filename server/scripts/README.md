@@ -19,4 +19,4 @@ Every sample article is titled "Sample ..." and says in its text that it is not 
 npm run seed
 ```
 
-**On staging**, see [docs/staging.md](../../docs/staging.md), Section 7. With `NODE_ENV=production` the script refuses to run unless `--yes` is added. It prints the database host and name it is about to change, never the credentials.
+**On staging**, see [docs/staging.md](../../docs/staging.md), Section 7. With `NODE_ENV=production` the script refuses to run unless `--yes` is added, and `--app-service-env` reads the database settings from the running app (an SSH session may not inherit them). It prints the database host and name it is about to change, never the credentials.

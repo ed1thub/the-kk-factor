@@ -144,13 +144,15 @@ Workflow: `.github/workflows/deploy.yml`.
 
 The Atlas IP access list admits only the App Service, so the seed runs from the App Service itself. The deployment package includes `scripts/` for this.
 
-1. In the Azure portal, open `kkfactor-api-stg-32326`, then **Development Tools > SSH > Go**.
+1. In the Azure portal, open `kkfactor-api-stg-32326`, then **Development Tools > SSH**, and select **Go**.
 2. Run:
 
    ```bash
    cd /home/site/wwwroot
-   node scripts/seed.js --yes
+   node scripts/seed.js --yes --app-service-env
    ```
+
+   An SSH session does not always inherit the app settings, so `--app-service-env` copies `MONGODB_URI` and `NODE_ENV` (only those two) from the running app's environment when they are missing. No value is printed.
 
 3. The script prints the database host and name before it changes anything, then a summary such as `Done: 6 categories, 27 sample articles (24 published).`
 4. Check through the static web app: `/api/categories` returns the six categories, and `/api/articles` returns the published sample articles with `"total": 24`.

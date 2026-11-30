@@ -3,7 +3,10 @@ const Article = require('../src/models/Article')
 const Category = require('../src/models/Category')
 const User = require('../src/models/User')
 const { CATEGORIES, SEED_AUTHOR, PUBLISHED_PER_CATEGORY, buildArticles } = require('../scripts/seedData')
-const { seed, describeTarget } = require('../scripts/seed')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { seed, describeTarget, readAllowedSettings, loadAppServiceSettings } = require('../scripts/seed')
 
 // Tests for the database seed (T1.14). The data is checked against the real models,
 // and the database calls are mocked, like the other suites.
@@ -197,5 +200,44 @@ describe('describeTarget()', () => {
 
   it('does not echo an unreadable value', () => {
     expect(describeTarget('not a uri with password')).toBe('(unreadable MONGODB_URI)')
+  })
+})
+
+describe('App Service settings (--app-service-env)', () => {
+  const environ = [
+    'PATH=/usr/bin',
+    'MONGODB_URI=mongodb+srv://u:p@cluster0.example.net/kkfactor?retryWrites=true&w=majority',
+    'NODE_ENV=production',
+    'JWT_ACCESS_SECRET=never-copied',
+    '',
+  ].join('\0')
+
+  it('reads only MONGODB_URI and NODE_ENV, keeping values that contain = and &', () => {
+    expect(readAllowedSettings(environ)).toEqual({
+      MONGODB_URI: 'mongodb+srv://u:p@cluster0.example.net/kkfactor?retryWrites=true&w=majority',
+      NODE_ENV: 'production',
+    })
+  })
+
+  it('fills in missing settings without overwriting ones already set', () => {
+    const file = path.join(os.tmpdir(), `environ-${process.pid}`)
+    fs.writeFileSync(file, environ)
+
+    const saved = { MONGODB_URI: process.env.MONGODB_URI, NODE_ENV: process.env.NODE_ENV }
+    delete process.env.MONGODB_URI
+    process.env.NODE_ENV = 'test'
+
+    try {
+      loadAppServiceSettings(file)
+
+      expect(process.env.MONGODB_URI).toContain('cluster0.example.net/kkfactor')
+      expect(process.env.NODE_ENV).toBe('test')
+      expect(process.env.JWT_ACCESS_SECRET).not.toBe('never-copied')
+    } finally {
+      fs.rmSync(file)
+      if (saved.MONGODB_URI === undefined) delete process.env.MONGODB_URI
+      else process.env.MONGODB_URI = saved.MONGODB_URI
+      process.env.NODE_ENV = saved.NODE_ENV
+    }
   })
 })

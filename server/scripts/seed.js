@@ -4,15 +4,21 @@
 // have data to show. Run it from the repository root:
 //
 //   npm run seed                 local database (server/.env)
-//   node scripts/seed.js --yes   on Azure App Service, from the SSH console in /home/site/wwwroot
+//   node scripts/seed.js --yes --app-service-env
+//                                on Azure App Service, from the SSH console in /home/site/wwwroot
 //
 // Safe to run more than once:
 // - categories are created or updated by slug (other categories are left alone);
 // - only articles credited to the seed author are replaced; articles written by people are never touched;
 // - users other than the seed author are never touched.
 // With NODE_ENV=production (staging) it refuses to run without --yes.
+//
+// --app-service-env: an SSH session on App Service may not inherit the app settings, so this
+// flag copies MONGODB_URI and NODE_ENV (only those two) from the running app's environment
+// (/proc/1/environ) when they are missing. Values are never printed.
 
 const crypto = require('node:crypto')
+const fs = require('node:fs')
 const mongoose = require('mongoose')
 const Category = require('../src/models/Category')
 const Article = require('../src/models/Article')
@@ -82,6 +88,40 @@ async function seed({ now = new Date() } = {}) {
   }
 }
 
+// Settings the seed may copy from the running app's environment, and nothing else.
+const APP_SERVICE_KEYS = ['MONGODB_URI', 'NODE_ENV']
+
+// Parses a /proc/<pid>/environ file (NAME=value entries separated by NUL characters)
+// and returns only the allowed keys.
+function readAllowedSettings(environText, allowedKeys = APP_SERVICE_KEYS) {
+  const settings = {}
+
+  for (const entry of environText.split('\0')) {
+    const separator = entry.indexOf('=')
+
+    if (separator > 0) {
+      const key = entry.slice(0, separator)
+
+      if (allowedKeys.includes(key)) {
+        settings[key] = entry.slice(separator + 1)
+      }
+    }
+  }
+
+  return settings
+}
+
+// Fills in missing settings from the app's process. Settings already set are kept.
+function loadAppServiceSettings(environPath = '/proc/1/environ') {
+  const settings = readAllowedSettings(fs.readFileSync(environPath, 'utf8'))
+
+  for (const [key, value] of Object.entries(settings)) {
+    if (!process.env[key]) {
+      process.env[key] = value
+    }
+  }
+}
+
 // Shows which database will be changed, without the password or other credentials.
 function describeTarget(uri) {
   try {
@@ -93,6 +133,11 @@ function describeTarget(uri) {
 }
 
 async function main() {
+  if (process.argv.includes('--app-service-env')) {
+    loadAppServiceSettings()
+  }
+
+  // Loaded after the settings above, because env.js reads process.env once.
   const env = require('../src/config/env')
 
   if (!env.mongodbUri) {
@@ -126,4 +171,12 @@ if (require.main === module) {
   })
 }
 
-module.exports = { seed, seedCategories, seedAuthor, seedArticles, describeTarget }
+module.exports = {
+  seed,
+  seedCategories,
+  seedAuthor,
+  seedArticles,
+  describeTarget,
+  readAllowedSettings,
+  loadAppServiceSettings,
+}
