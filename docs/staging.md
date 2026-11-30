@@ -139,3 +139,22 @@ Workflow: `.github/workflows/deploy.yml`.
 - If the Static Web Apps deployment token is ever exposed, reset it in the Azure portal (Static Web App, Overview, Manage deployment token, Reset) and update the GitHub secret.
 
 **Client routing and headers** (`client/public/staticwebapp.config.json`): any path that is not under `/api` and is not a file is served `index.html`, so refreshing a page on a client-side route does not return 404. The static web app also sends `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` headers; the full content security policy is set in T2.15.
+
+## 7. Seeding the staging database (T1.14)
+
+The Atlas IP access list admits only the App Service, so the seed runs from the App Service itself. The deployment package includes `scripts/` for this.
+
+1. In the Azure portal, open `kkfactor-api-stg-32326`, then **Development Tools > SSH**, and select **Go**.
+2. Run:
+
+   ```bash
+   cd /home/site/wwwroot
+   node scripts/seed.js --yes --app-service-env
+   ```
+
+   An SSH session does not always inherit the app settings, so `--app-service-env` copies `MONGODB_URI` and `NODE_ENV` (only those two) from the running app's environment when they are missing. No value is printed.
+
+3. The script prints the database host and name before it changes anything, then a summary such as `Done: 6 categories, 27 sample articles (24 published).`
+4. Check through the static web app: `/api/categories` returns the six categories, and `/api/articles` returns the published sample articles with `"total": 24`.
+
+The script reads `MONGODB_URI` from the App Service settings, so no secret is typed or shown. Running it again replaces only the seed author's sample articles (see `server/scripts/README.md`).

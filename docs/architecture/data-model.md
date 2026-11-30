@@ -55,6 +55,8 @@ The radio directory itself is not stored. Visitors search the Radio Browser API 
 
 The API returns only `id`, `name`, `email` and `role` (the `User` schema in the contract).
 
+The seed script (T1.14) creates one Editor, `The KK Factor Newsroom` (`seed.newsroom@example.com`), that the sample articles are credited to. It cannot log in, because its password is random and never stored.
+
 ### 3.2 RefreshSession (implemented in T1.09)
 
 | Field | Type | Rules |
