@@ -9,6 +9,8 @@ Task T1.05 (US-02). These notes explain the four diagrams in this folder: the ta
 | `cms-editorial-workflow.png` | How Editors and Admins create, publish, schedule and unpublish articles, and how breaking news reaches readers |
 | `ci-cd-pipeline.png` | How a change goes from a feature branch to staging |
 
+The data model and ER diagram (T1.06) are in [data-model.md](data-model.md).
+
 Each `.png` is exported from the `.drawio` file of the same name. To change a diagram, open the `.drawio` file in [diagrams.net](https://app.diagrams.net/), edit it, then export it again with File > Export as > PNG so the image and the source stay the same.
 
 ## 1. Components

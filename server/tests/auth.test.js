@@ -1,7 +1,17 @@
 const request = require('supertest')
 const bcrypt = require('bcrypt')
+const crypto = require('node:crypto')
 const app = require('../src/app')
 const User = require('../src/models/User')
+const RefreshSession = require('../src/models/RefreshSession')
+const LoginAttempt = require('../src/models/LoginAttempt')
+const env = require('../src/config/env')
+
+env.jwtAccessSecret = crypto.randomBytes(64).toString('hex')
+env.jwtRefreshSecret = crypto.randomBytes(64).toString('hex')
+
+const allowedOrigin = 'http://localhost:5173'
+env.clientOrigins = [allowedOrigin]
 
 const testUser = {
   name: 'Test Reader',
@@ -15,6 +25,24 @@ const publicUser = {
   email: testUser.email,
   role: 'reader',
 }
+
+beforeEach(() => {
+  jest.spyOn(LoginAttempt, 'find').mockReturnValue({
+    lean: jest.fn().mockResolvedValue([]),
+  })
+
+  jest.spyOn(LoginAttempt, 'updateOne').mockResolvedValue({
+    acknowledged: true,
+    modifiedCount: 1,
+  })
+
+  jest.spyOn(LoginAttempt, 'deleteOne').mockResolvedValue({
+    acknowledged: true,
+    deletedCount: 1,
+  })
+
+  jest.spyOn(RefreshSession, 'create').mockResolvedValue({})
+})
 
 afterEach(() => {
   jest.restoreAllMocks()
@@ -31,7 +59,7 @@ describe('POST /api/auth/register', () => {
       })
 
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send(testUser)
 
     expect(res.status).toBe(201)
@@ -61,7 +89,7 @@ describe('POST /api/auth/register', () => {
     jest.spyOn(User, 'findOne').mockResolvedValue(publicUser)
 
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send(testUser)
 
     expect(res.status).toBe(409)
@@ -78,7 +106,7 @@ describe('POST /api/auth/register', () => {
     )
 
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send(testUser)
 
     expect(res.status).toBe(409)
@@ -87,7 +115,7 @@ describe('POST /api/auth/register', () => {
 
   it('rejects an invalid email address', async () => {
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send({
         ...testUser,
         email: 'invalid-email',
@@ -99,7 +127,7 @@ describe('POST /api/auth/register', () => {
 
   it('rejects passwords shorter than 8 characters', async () => {
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send({
         ...testUser,
         password: 'abc123',
@@ -110,7 +138,7 @@ describe('POST /api/auth/register', () => {
 
   it('rejects passwords exceeding 72 bytes', async () => {
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send({
         ...testUser,
         password: 'a'.repeat(73),
@@ -121,7 +149,7 @@ describe('POST /api/auth/register', () => {
 
   it('rejects multibyte passwords exceeding 72 bytes', async () => {
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send({
         ...testUser,
         password: 'é'.repeat(37),
@@ -132,7 +160,7 @@ describe('POST /api/auth/register', () => {
 
   it('rejects attempts to register as Admin', async () => {
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send({
         ...testUser,
         role: 'admin',
@@ -144,7 +172,7 @@ describe('POST /api/auth/register', () => {
 
   it('rejects missing required fields', async () => {
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send({
         email: testUser.email,
       })
@@ -154,7 +182,7 @@ describe('POST /api/auth/register', () => {
 
   it('rejects non-string email input', async () => {
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register').set('Origin', allowedOrigin)
       .send({
         ...testUser,
         email: { $ne: null },
@@ -185,7 +213,7 @@ describe('POST /api/auth/login', () => {
     })
 
     const res = await request(app)
-      .post('/api/auth/login')
+      .post('/api/auth/login').set('Origin', allowedOrigin)
       .send({
         email: testUser.email,
         password: testUser.password,
@@ -204,7 +232,7 @@ describe('POST /api/auth/login', () => {
     })
 
     const res = await request(app)
-      .post('/api/auth/login')
+      .post('/api/auth/login').set('Origin', allowedOrigin)
       .send({
         email: testUser.email,
         password: 'WrongPassword123',
@@ -220,7 +248,7 @@ describe('POST /api/auth/login', () => {
     })
 
     const res = await request(app)
-      .post('/api/auth/login')
+      .post('/api/auth/login').set('Origin', allowedOrigin)
       .send({
         email: 'nonexistent@example.com',
         password: testUser.password,
@@ -232,7 +260,7 @@ describe('POST /api/auth/login', () => {
 
   it('rejects missing login credentials', async () => {
     const res = await request(app)
-      .post('/api/auth/login')
+      .post('/api/auth/login').set('Origin', allowedOrigin)
       .send({
         email: testUser.email,
       })

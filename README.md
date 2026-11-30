@@ -52,6 +52,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | --- | --- |
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
+| [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
 | [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the Sprint 1 API (T1.22) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
@@ -74,6 +75,7 @@ git clone https://github.com/ed1thub/the-kk-factor.git
 cd the-kk-factor
 npm install                          # installs client and server (npm workspaces)
 cp server/.env.example server/.env   # Windows PowerShell: copy server\.env.example server\.env
+# Configure both JWT signing secrets in server/.env before starting the API.
 npm run db:up                        # starts MongoDB in Docker on localhost:27017
 npm run dev                          # starts the API and the client together
 ```
@@ -107,14 +109,120 @@ server/
     config/         Environment variables (env.js) and database connection (db.js)
     routes/         Route files, mounted under /api (healthRoutes.js and authRoutes.js; article routes to come)
     controllers/    Request handlers (healthController.js and authController.js; more to come)
-    middleware/     Shared middleware (errorMiddleware.js and validateAuth.js; JWT and role middleware to come)
-    models/         Mongoose schemas (User.js; more to come)
+    middleware/     Error handling, JWT authentication, input validation and Origin validation
+    models/         Mongoose schemas (User.js, RefreshSession.js and LoginAttempt.js)
+    utils/          JWT tokens, cookies, refresh sessions and login throttling
   scripts/          One-off scripts such as the database seed
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
 ```
 
 Each folder that is still empty has a short README saying which task fills it.
+
+## Authentication and session security (T1.09)
+
+### JWT configuration
+
+The API requires two separate JWT signing secrets:
+
+- `JWT_ACCESS_SECRET`
+- `JWT_REFRESH_SECRET`
+
+Both secrets must contain at least 64 characters and must be different.
+
+Generate each secret separately using:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(64).toString('hex'))"
+```
+
+Configure the generated values in `server/.env`.
+Never commit or share real signing secrets.
+
+### Authentication endpoints
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | `/api/auth/register` | Register a Reader account |
+| POST | `/api/auth/login` | Authenticate and issue cookies |
+| POST | `/api/auth/refresh` | Rotate authentication tokens |
+| POST | `/api/auth/logout` | Revoke refresh session and clear cookies |
+| GET | `/api/auth/me` | Retrieve the authenticated user |
+
+### Security features
+
+- Bcrypt password hashing with 12 salt rounds.
+- JWT access tokens expire after 15 minutes.
+- Refresh tokens expire after seven days.
+- Separate JWT signing secrets.
+- HttpOnly cookies with SameSite=Lax.
+- Secure cookies enabled in production.
+- Refresh token rotation and server-side session revocation.
+- Signed, stable session identifiers preserved during refresh token rotation.
+- SHA-256 hashed refresh tokens stored in MongoDB.
+- CSRF Origin allowlist validation.
+- Independent email and IP-based login throttling.
+- Five failed login attempts per email address trigger a 15-minute cooldown.
+- Twenty failed login attempts per IP address trigger a 15-minute cooldown.
+- HTTP 429 responses include a Retry-After header.
+- MongoDB unique and TTL indexes.
+
+### Frontend integration
+
+Authentication requests must include credentials when cookies
+are required. Authentication POST requests require an Origin
+header matching the configured allowlist.
+
+JWT tokens are managed through HttpOnly cookies rather than
+browser localStorage.
+
+### Security considerations
+
+Previously issued access tokens may remain valid until their
+15-minute expiry after logout.
+
+Refresh tokens contain a signed, stable session identifier
+that is preserved during token rotation. Logout revokes the
+session by its identifier and associated user ID, preventing
+further refreshes even when logout and token rotation occur
+concurrently.
+
+A previously rotated but still valid refresh token can revoke
+its own session but cannot be used to obtain new tokens.
+
+Counter updates are atomic, but simultaneous login requests
+admitted before the threshold is reached may exceed the
+configured failure limits. Local testing confirmed that six
+simultaneous failed login requests returned HTTP 401, while
+the subsequent request returned HTTP 429 with a Retry-After
+value of 900 seconds.
+
+Production deployments require HTTPS, secured MongoDB access,
+separate JWT signing secrets and NODE_ENV=production.
+
+Azure trusted proxy configuration and secure cookie behaviour
+must be verified on the staging environment after deployment.
+
+### Testing
+
+T1.09 local verification includes:
+
+- 72 passing automated tests across six test suites.
+- Manual authentication and API security testing.
+- Independent MongoDB email and IP throttling verification.
+- Simultaneous login request testing.
+- Refresh-before-logout and logout-before-refresh verification.
+- Five successful concurrent logout and refresh HTTP test rounds.
+- Zero lint warnings and errors.
+
+Run backend tests using:
+
+```bash
+npm run test -w server -- --runInBand
+```
+
+See [API documentation](server/docs/README.md) and the
+[OpenAPI contract](server/docs/openapi.yaml) for further details.
 
 ## Contributing
 
