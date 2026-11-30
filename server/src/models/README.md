@@ -46,4 +46,4 @@ Mongoose schemas for The KK Factor API.
 - `Category.js` (T1.13).
 - `Article.js` (T1.13).
 
-The planned models follow the data model designed in T1.06.
+Every model, implemented or planned, is specified in [docs/architecture/data-model.md](../../../docs/architecture/data-model.md) (T1.06). Each task builds the models it needs from there.
