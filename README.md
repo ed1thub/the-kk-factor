@@ -244,14 +244,14 @@ For local verification, start MongoDB with `npm run db:up` and wait until
 the container is healthy. Then run from the repository root:
 
 ```bash
-RUN_AUTH_INTEGRATION=1 npm test -- --runInBand
+RUN_AUTH_INTEGRATION=1 npm run test -w server -- --runInBand
 ```
 
 On Windows PowerShell:
 
 ```powershell
 $env:RUN_AUTH_INTEGRATION = '1'
-npm test -- --runInBand
+npm run test -w server -- --runInBand
 Remove-Item Env:RUN_AUTH_INTEGRATION
 ```
 
