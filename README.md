@@ -42,7 +42,7 @@ Every merge to `main` that passes CI is deployed automatically to the Azure stag
 ```
 client/     React (Vite) front end
 server/     Express API
-docs/       Test plan, Definition of Done checklist, staging environment and architecture diagrams
+docs/       Requirements, architecture diagrams, wireframes, threat model, test plan, Definition of Done and staging environment
 .github/    Pull request template, code owners, and the CI and deployment workflows
 ```
 
@@ -58,7 +58,7 @@ docs/       Test plan, Definition of Done checklist, staging environment and arc
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
-| [Clickable wireframes](docs/wireframes/index.html) | Wireframes (T1.07) |
+| [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 
 ## Local setup
 
