@@ -233,6 +233,35 @@ Run backend tests using:
 npm run test -w server -- --runInBand
 ```
 
+### Real MongoDB authentication integration tests (T1.12)
+
+The existing mocked unit and API tests run with `npm test`. The additional
+real-database suite covers TC-03-01, TC-03-02 and TC-03-04 in the
+[Sprint 1 test plan](docs/test-plan.md). CI enables it with
+`RUN_AUTH_INTEGRATION=1` and a disposable MongoDB 8 service.
+
+For local verification, start MongoDB with `npm run db:up` and wait until
+the container is healthy. Then run from the repository root:
+
+```bash
+RUN_AUTH_INTEGRATION=1 npm test -- --runInBand
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:RUN_AUTH_INTEGRATION = '1'
+npm test -- --runInBand
+Remove-Item Env:RUN_AUTH_INTEGRATION
+```
+
+The suite connects only to localhost:27017, creates a uniquely named test
+database and drops only that database on completion. It uses synthetic
+accounts and randomly generated signing secrets, never staging credentials.
+If enabled but MongoDB is unavailable, the suite fails rather than silently
+skipping. Without the opt-in variable the real-database suite is skipped.
+Production cookie flags and negative security checks remain under T1.24.
+
 See [API documentation](server/docs/README.md) and the
 [OpenAPI contract](server/docs/openapi.yaml) for further details.
 
