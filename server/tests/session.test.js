@@ -1,0 +1,317 @@
+const request = require('supertest')
+const crypto = require('node:crypto')
+const app = require('../src/app')
+const env = require('../src/config/env')
+const User = require('../src/models/User')
+const RefreshSession = require('../src/models/RefreshSession')
+
+const {
+  generateAccessToken,
+  generateRefreshToken,
+  hashToken,
+  verifyRefreshToken,
+} = require('../src/utils/tokens')
+
+env.jwtAccessSecret = crypto.randomBytes(64).toString('hex')
+env.jwtRefreshSecret = crypto.randomBytes(64).toString('hex')
+
+const allowedOrigin = 'http://localhost:5173'
+env.clientOrigins = [allowedOrigin]
+
+const userId = '507f1f77bcf86cd799439011'
+const sessionId = '507f1f77bcf86cd799439012'
+
+afterEach(() => {
+  jest.restoreAllMocks()
+})
+
+describe('POST /api/auth/refresh', () => {
+
+  it('revokes the same session using a previously rotated token', async () => {
+    const oldToken = generateRefreshToken(userId, sessionId)
+    const newToken = generateRefreshToken(userId, sessionId)
+
+    expect(oldToken).not.toBe(newToken)
+
+    const updateMock = jest
+      .spyOn(RefreshSession, 'updateOne')
+      .mockResolvedValue({
+        acknowledged: true,
+        modifiedCount: 1,
+      })
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', `refreshToken=${oldToken}`)
+
+    expect(res.status).toBe(200)
+
+    const [filter, update] = updateMock.mock.calls[0]
+
+    expect(filter._id).toBe(
+      verifyRefreshToken(newToken).sid,
+    )
+
+    expect(filter.userId).toBe(userId)
+    expect(filter.tokenHash).toBeUndefined()
+    expect(filter.revokedAt).toBeNull()
+    expect(update.$set.revokedAt).toBeInstanceOf(Date)
+  })
+
+  it('does not revoke sessions using an invalid refresh token', async () => {
+    const updateMock = jest
+      .spyOn(RefreshSession, 'updateOne')
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', 'refreshToken=invalid-token')
+
+    expect(res.status).toBe(200)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('does not revoke sessions using an access token', async () => {
+    const token = generateAccessToken(userId)
+
+    const updateMock = jest
+      .spyOn(RefreshSession, 'updateOne')
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', `refreshToken=${token}`)
+
+    expect(res.status).toBe(200)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects requests without a refresh token', async () => {
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Origin', allowedOrigin)
+
+    expect(res.status).toBe(401)
+    expect(res.body.error).toBe(
+      'Invalid or expired refresh token',
+    )
+  })
+
+  it('rejects an invalid refresh token', async () => {
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', 'refreshToken=invalid-token')
+
+    expect(res.status).toBe(401)
+  })
+
+  it('rejects an access token used for refresh', async () => {
+    const token = generateAccessToken(userId)
+
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', `refreshToken=${token}`)
+
+    expect(res.status).toBe(401)
+  })
+
+  it('rotates refresh tokens and issues new cookies', async () => {
+    const oldToken = generateRefreshToken(userId, sessionId)
+
+    jest.spyOn(User, 'findById').mockResolvedValue({
+      _id: userId,
+    })
+
+    const updateMock = jest
+      .spyOn(RefreshSession, 'findOneAndUpdate')
+      .mockResolvedValue({
+        userId,
+      })
+
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', `refreshToken=${oldToken}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.message).toBe(
+      'Authentication tokens refreshed',
+    )
+
+    const cookies = res.headers['set-cookie']
+
+    const accessCookie = cookies.find(
+      cookie => cookie.startsWith('accessToken='),
+    )
+
+    const refreshCookie = cookies.find(
+      cookie => cookie.startsWith('refreshToken='),
+    )
+
+    expect(accessCookie).toBeDefined()
+    expect(refreshCookie).toBeDefined()
+
+    expect(accessCookie).toContain('HttpOnly')
+    expect(refreshCookie).toContain('HttpOnly')
+
+    expect(accessCookie).toContain('SameSite=Lax')
+    expect(refreshCookie).toContain('SameSite=Lax')
+
+    expect(accessCookie).toContain('Path=/api;')
+    expect(refreshCookie).toContain('Path=/api/auth;')
+
+    expect(accessCookie).toContain('Max-Age=900')
+    expect(refreshCookie).toContain('Max-Age=604800')
+
+    const newToken = refreshCookie
+      .split(';')[0]
+      .slice('refreshToken='.length)
+
+    expect(newToken).not.toBe(oldToken)
+    expect(verifyRefreshToken(newToken).sub).toBe(userId)
+    expect(verifyRefreshToken(newToken).sid).toBe(sessionId)
+
+    expect(updateMock).toHaveBeenCalledTimes(1)
+
+    const [filter, update] = updateMock.mock.calls[0]
+
+    expect(filter._id).toBe(sessionId)
+    expect(filter.userId).toBe(userId)
+    expect(filter.tokenHash).toBe(hashToken(oldToken))
+    expect(filter.revokedAt).toBeNull()
+
+    expect(filter.expiresAt.$gt).toBeInstanceOf(Date)
+
+    expect(update.$set.tokenHash).toBe(
+      hashToken(newToken),
+    )
+
+    expect(update.$set.tokenHash).not.toBe(
+      hashToken(oldToken),
+    )
+  })
+
+  it('rejects a refresh token without an active session', async () => {
+    const token = generateRefreshToken(userId, sessionId)
+
+    jest.spyOn(User, 'findById').mockResolvedValue({
+      _id: userId,
+    })
+
+    jest.spyOn(RefreshSession, 'findOneAndUpdate')
+      .mockResolvedValue(null)
+
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', `refreshToken=${token}`)
+
+    expect(res.status).toBe(401)
+    expect(res.headers['set-cookie']).toBeUndefined()
+  })
+
+  it('rejects refresh when the user no longer exists', async () => {
+    const token = generateRefreshToken(userId, sessionId)
+
+    jest.spyOn(User, 'findById').mockResolvedValue(null)
+
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', `refreshToken=${token}`)
+
+    expect(res.status).toBe(401)
+  })
+})
+
+describe('POST /api/auth/logout', () => {
+  it('revokes the refresh session and clears cookies', async () => {
+    const token = generateRefreshToken(userId, sessionId)
+
+    const updateMock = jest
+      .spyOn(RefreshSession, 'updateOne')
+      .mockResolvedValue({
+        acknowledged: true,
+        modifiedCount: 1,
+      })
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', allowedOrigin)
+      .set('Cookie', `refreshToken=${token}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.message).toBe('Logout successful')
+
+    expect(updateMock).toHaveBeenCalledTimes(1)
+
+    const [filter, update] = updateMock.mock.calls[0]
+
+    expect(filter._id).toBe(sessionId)
+    expect(filter.userId).toBe(userId)
+    expect(filter.tokenHash).toBeUndefined()
+    expect(filter.revokedAt).toBeNull()
+    expect(update.$set.revokedAt).toBeInstanceOf(Date)
+
+    const cookies = res.headers['set-cookie']
+
+    expect(cookies).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('accessToken=;'),
+        expect.stringContaining('refreshToken=;'),
+      ]),
+    )
+
+    expect(cookies).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          'Expires=Thu, 01 Jan 1970',
+        ),
+      ]),
+    )
+  })
+
+  it('allows logout without an existing session', async () => {
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', allowedOrigin)
+
+    expect(res.status).toBe(200)
+    expect(res.body.message).toBe('Logout successful')
+  })
+})
+
+describe('CSRF Origin protection', () => {
+  const endpoints = [
+    '/api/auth/register',
+    '/api/auth/login',
+    '/api/auth/refresh',
+    '/api/auth/logout',
+  ]
+
+  it.each(endpoints)(
+    'rejects an untrusted Origin for %s',
+    async endpoint => {
+      const res = await request(app)
+        .post(endpoint)
+        .set('Origin', 'https://untrusted.example.com')
+
+      expect(res.status).toBe(403)
+      expect(res.body.error).toBe('Forbidden origin')
+    },
+  )
+
+  it.each(endpoints)(
+    'rejects a missing Origin for %s',
+    async endpoint => {
+      const res = await request(app)
+        .post(endpoint)
+
+      expect(res.status).toBe(403)
+      expect(res.body.error).toBe('Forbidden origin')
+    },
+  )
+})

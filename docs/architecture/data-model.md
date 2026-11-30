@@ -25,8 +25,8 @@ Thirteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |
 | User | Accounts and roles (Admin, Editor, Reader) | O6, FR-01, Section 5 of the requirements | T1.08 (S1) | Implemented (`User.js`) |
-| RefreshSession | Server-side record of each refresh token, so tokens can be rotated and revoked | FR-01 | T1.09 (S1) | In review (PR #20) |
-| LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | In review (PR #20) |
+| RefreshSession | Server-side record of each login session, so refresh tokens can be rotated and revoked | FR-01 | T1.09 (S1) | Implemented (`RefreshSession.js`) |
+| LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
 | Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Planned |
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1), workflow fields in T2.10 (S2) | Planned |
 | Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Planned |
@@ -55,7 +55,7 @@ The radio directory itself is not stored. Visitors search the Radio Browser API 
 
 The API returns only `id`, `name`, `email` and `role` (the `User` schema in the contract).
 
-### 3.2 RefreshSession (T1.09, in review)
+### 3.2 RefreshSession (implemented in T1.09)
 
 | Field | Type | Rules |
 | --- | --- | --- |
@@ -64,15 +64,15 @@ The API returns only `id`, `name`, `email` and `role` (the `User` schema in the 
 | `expiresAt` | Date | Required; TTL index removes the record when it passes |
 | `revokedAt` | Date | Null until logout revokes the session |
 
-Each successful refresh replaces `tokenHash` with the hash of the new token, so an old token no longer matches.
+The session's `_id` is a stable session ID that the signed refresh token carries in its `sid` claim. Each successful refresh keeps the same `_id` and replaces `tokenHash` with the hash of the new token, so an old token can no longer obtain new tokens. Logout revokes the session by `_id` and `userId`, so a refresh running at the same moment cannot keep it alive.
 
-### 3.3 LoginAttempt (T1.09, in review)
+### 3.3 LoginAttempt (implemented in T1.09)
 
 | Field | Type | Rules |
 | --- | --- | --- |
 | `key` | String | Required, unique. HMAC of the email or of the client IP, so neither is stored in plain text |
-| `failures` | Number | Count of failures in the current window; minimum 0 |
-| `blockedUntil` | Date | Set when the limit is reached; null otherwise |
+| `failures` | Number | Count of failures in the current window; minimum 0. The cooldown starts at 5 failures for an email and 20 for an IP address |
+| `blockedUntil` | Date | Set to 15 minutes ahead when the limit is reached; null otherwise |
 | `expiresAt` | Date | Required; TTL index removes the record when it passes |
 
 LoginAttempt has no reference to User on purpose: failures are counted for emails that may not belong to any account.
