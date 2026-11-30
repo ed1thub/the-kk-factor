@@ -1,0 +1,110 @@
+# Requirements (T1.04)
+
+The KK Factor: Online News Portal (BN304, Group G1_Mel). Task T1.04 (US-02): requirements validation with the client and backlog refinement.
+
+**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026.
+
+This document is the requirements baseline for the project. It traces every requirement to the project proposal and the approved backlog, and records the decisions the client made on the points the proposal left open (Section 6). Design and build tasks start from it, in particular T1.06 (data model), T1.07 (wireframes), T1.13 (news API) and the Sprint 2 and 3 stories.
+
+## 1. Sources
+
+| Source | Used for |
+| --- | --- |
+| Project proposal: Design and Development of an Online News Portal with Live Radio, Music Player, and Live News Streaming | Objectives O1 to O6, scope of work, deliverables |
+| Assignment 1 sprint plans (G1_Mel), approved baseline | User stories US-01 to US-14, acceptance criteria, risk register |
+| Sprint 1 plan (G1_Mel) | Sprint 1 tasks, owners and dates |
+| [OpenAPI contract](../server/docs/openapi.yaml) (T1.22) | Sprint 1 endpoints, roles and error codes |
+| [Staging environment](staging.md) (T1.18, T1.19) | Hosting, network and security setup |
+
+Proposal objectives used for tracing:
+
+- **O1** News portal with categories, search and real-time updates
+- **O2** Live radio streaming
+- **O3** Music player with playlists, audio controls and background playback
+- **O4** CMS for articles, media and live content schedules
+- **O5** Responsive UI/UX on all devices
+- **O6** Scalability and security, including user authentication and role management
+
+## 2. Scope decisions confirmed with the client
+
+| Topic | Decision | Objective |
+| --- | --- | --- |
+| Live news streaming | Real-time breaking-news updates and a live updates feed over WebSockets (Socket.IO over WSS). Not live video. | O1 |
+| Live radio | Public radio sources (Radio Browser API, Icecast/SHOUTcast streams). HTTPS streams play directly; HTTP-only stations go through a server-side HTTPS proxy. | O2 |
+| Music | The client supplies no music. The player uses a small set of royalty-free, copyright-free demo tracks, with the licence source recorded for each track. | O3 |
+
+Technology choices from the approved baseline: React (Vite) front end, Node.js/Express API with Socket.IO, MongoDB Atlas, Azure Static Web Apps, App Service and Blob Storage, GitHub Actions for CI/CD.
+
+## 3. Functional requirements
+
+Nine functional requirements cover the four product objectives (O1 to O4) and authentication (O6). Each maps to one approved user story and its acceptance criteria.
+
+| ID | Requirement | Objective | Story | Sprint | Acceptance criteria (approved baseline) |
+| --- | --- | --- | --- | --- | --- |
+| FR-01 | Secure login with role-based access (Admin, Editor, Reader) | O6 | US-03 | 1 | Passwords hashed with bcrypt; tokens in httpOnly cookies; login throttled after five failures; Readers refused (HTTP 403) on admin APIs |
+| FR-02 | Browse news by category and read articles | O1 | US-04 | 1 | Responsive at 360, 768 and 1280 px; Lighthouse performance score of 80 or more; regression and axe scans pass |
+| FR-03 | Live radio directory and playback | O2 | US-05 | 2 | Playback starts within 5 s; three automatic reconnection attempts; no mixed-content warnings |
+| FR-04 | Music player with playlists and background playback | O3 | US-06 | 2 | Playback continues across pages; playlists persist; keyboard-operable |
+| FR-05 | CMS article workflow (draft, preview, publish) | O4 | US-07 | 2 | Draft, preview and publish work end to end; XSS payloads stripped; Editor and Admin only |
+| FR-06 | Media upload and library | O4 | US-08 | 2 | Type and size validated; private Blob Storage with time-limited SAS URLs |
+| FR-07 | Keyword search with filters | O1 | US-09 | 2 | Results in under 1 s across 1,000 articles; filters can be combined |
+| FR-08 | Live news streaming: breaking-news ticker and live updates page | O1 | US-11 | 3 | Ticker shown within 2 s of publishing; live updates page with LIVE badge; WSS with automatic reconnection and replay of missed updates |
+| FR-09 | Scheduling of shows, live coverage and articles | O4 | US-12 | 3 | Overlapping slots rejected; scheduled items publish within 1 min |
+
+The design work itself is US-02 (Sprint 1): client sign-off on key wireframes, reviewed ERD, topology and workflow diagrams, and a spike report on radio streaming and real-time messaging.
+
+## 4. Non-functional requirements
+
+| ID | Area | Target | Story | Status |
+| --- | --- | --- | --- | --- |
+| NFR-01 | Delivery | Pull requests merge only when CI passes; staging deploys automatically over HTTPS within 10 minutes | US-01 | Met: merge to live in 2 min 0 s ([TC-01-05](test-evidence/sprint-1/us-01.md)) |
+| NFR-02 | Responsive UI (O5) | Layouts work at 360, 768 and 1280 px widths | US-04 | Sprint 1 |
+| NFR-03 | Front-end performance | Lighthouse performance score of 80 or more | US-04 | Sprint 1 |
+| NFR-04 | Security baseline (O6) | Security headers rated grade A; login endpoints rate-limited; CI fails on high-severity vulnerabilities; designed against the OWASP Top 10 | US-10 | Sprint 2 |
+| NFR-05 | Load and scalability (O6) | 200 concurrent users with 95th-percentile response under 500 ms; no high-risk ZAP alerts | US-13 | Sprint 3 |
+| NFR-06 | Accessibility (O5) | WCAG 2.2 AA checks pass; no critical axe issues | US-13 | Sprint 3 |
+| NFR-07 | Operations | HTTPS in production on App Service and Static Web Apps; scheduled backups with a tested restore; admin guide delivered | US-14 | Sprint 3 |
+| NFR-08 | Licensing | Every music track has a recorded licence source | US-06 | Sprint 2 |
+
+## 5. User roles and access
+
+Reading news needs no account. Logging in adds saved playlists and saved articles for Readers, and the CMS for Editors and Admins.
+
+| Role | How they get it | Can do | Basis |
+| --- | --- | --- | --- |
+| Visitor (not logged in) | No account | Browse categories and read published articles; listen to live radio and use the music player | Public endpoints in the OpenAPI contract; decision Q4 |
+| Reader | Public registration; every new account is a Reader | Everything a visitor can, plus playlists and news articles saved to the account | US-03 is a prerequisite for playlists; US-06: playlists persist; decision Q5 |
+| Editor | Assigned by an Admin | Create, edit, preview and publish articles; upload media | US-07: Editor and Admin only; decisions Q1 and Q6 |
+| Admin | Assigned by an Admin | Everything an Editor can, plus unpublish any article and manage users and roles | O6 role management; public registration can never assign Editor or Admin (OpenAPI contract); decision Q1 |
+
+Sprint 1 check of these rules (US-03): `GET /api/admin/access` returns 200 for Admin and Editor, 403 for a Reader and 401 without a login.
+
+## 6. Client decisions
+
+The proposal leaves these ten points open. The team proposed an answer for each, and the client decided.
+
+| # | Question | Team proposal | Client decision | Affects |
+| --- | --- | --- | --- | --- |
+| Q1 | Does an article need approval before it goes live, or can an Editor publish directly? | Editor writes a draft, previews it and publishes; an Admin can unpublish any article | Agreed | T1.05 CMS workflow, US-07 |
+| Q2 | Which news categories should the portal launch with? | Client to provide the list | Six categories: Sports, Business, Health, Technology, Entertainment and Travel. Home is the front page; Breaking News is a page and ticker fed by the breaking flag (Q8). | T1.06, T1.07, T1.14 seed data |
+| Q3 | Beyond title, summary, body, image, category, author and publish date, which article fields are needed? | Those seven fields only | Agreed | T1.06, T1.13 |
+| Q4 | Can visitors use live radio and the music player without logging in? | Yes, both are public | Agreed | T1.07, US-05, US-06 |
+| Q5 | What does a Reader account give beyond public access? | Playlists saved to the account | Playlists and news articles saved to the account | T1.06, T1.07, US-06 |
+| Q6 | Can Editors upload media, or only Admins? | Editors and Admins | Agreed | T1.06, US-08 |
+| Q7 | Radio: a curated list of stations chosen by an Admin, or the full Radio Browser directory with search? | Full directory with search and filters, plus Admin-picked featured stations | Agreed | T1.16 spike, US-05 |
+| Q8 | Breaking news: does an Editor flag an article as breaking, or post short live updates separately? | Both: a breaking flag on articles and short live update posts | Agreed | T1.05, T1.06, US-11 |
+| Q9 | Live content schedules: what is scheduled, and is the schedule shown to the public? | Radio shows, live coverage slots and article publish times; a public schedule page | Agreed | T1.06, US-12 |
+| Q10 | Is there a logo or colour scheme for The KK Factor, and is English the only language? | Team designs a simple brand; English only | Layout inspired by major news portals such as BBC (structure and layout only; no BBC branding, logo or design assets). Team designs an original logo and colour scheme. English only. | T1.07 wireframes |
+
+## 7. Backlog refinement
+
+The 14 approved stories cover every requirement above except one new request from Q5: **Readers save news articles to read later**. Under change control it goes to the Product Backlog for the client to prioritise for Sprint 2 or 3; no Sprint 1 story changes. The other decisions refine details of existing stories only.
+
+| Task | Builds on |
+| --- | --- |
+| T1.05 Architecture, topology and CMS workflow diagrams | Done: [docs/architecture](architecture/) follows Q1 and Q8 |
+| T1.06 ER / data model | User from T1.08; Article and Category from the OpenAPI contract and Q2, Q3; playlists and saved articles (Q5), media (Q6), stations (Q7), live updates (Q8) and schedules (Q9) |
+| T1.07 Wireframes (five key screens) | FR-01, FR-02, the roles in Section 5 and Q2, Q4, Q10 |
+| T1.23 Threat model | Done: [docs/security/threat-model.md](security/threat-model.md) |
+
+Changes to these requirements follow change control: a new request goes to the Product Backlog for the client to prioritise, and this document is updated when it is accepted.
