@@ -69,7 +69,8 @@ jobs:
         run: |
           npm ci --omit=dev --workspace server --include-workspace-root=false
           mkdir -p api-package
-          cp -r server/src server/package.json api-package/
+          # scripts/ ships the database seed (T1.14), run by hand from the App Service SSH console.
+          cp -r server/src server/scripts server/package.json api-package/
           cp -r node_modules api-package/
           rm -f api-package/node_modules/kk-factor-server api-package/node_modules/kk-factor-client
           cd api-package && zip -qr ../api.zip .

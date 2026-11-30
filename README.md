@@ -78,6 +78,7 @@ cp server/.env.example server/.env   # Windows PowerShell: copy server\.env.exam
 # Configure both JWT signing secrets in server/.env before starting the API.
 npm run db:up                        # starts MongoDB in Docker on localhost:27017
 npm run dev                          # starts the API and the client together
+npm run seed                         # optional: loads the six categories and sample articles
 ```
 
 - Client: http://localhost:5173
@@ -91,6 +92,7 @@ The home page shows the API and database status. "Database: connected" means eve
 | --- | --- |
 | `npm run dev` | Runs the API (port 4000) and client (port 5173) with auto-reload |
 | `npm run db:up` / `npm run db:down` | Starts or stops the local MongoDB container |
+| `npm run seed` | Loads the six categories and labelled sample articles into the local database (safe to run again; see `server/scripts/README.md`) |
 | `npm test` | Runs the API tests (Jest and Supertest) |
 | `npm run lint` | Lints the client and server (warnings fail the check) |
 | `npm run build` | Builds the client for production |
