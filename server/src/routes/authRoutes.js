@@ -1,17 +1,36 @@
 const { Router } = require('express')
-const { register, login } = require('../controllers/authController')
+
+const {
+  register,
+  login,
+  refresh,
+  logout,
+  me,
+} = require('../controllers/authController')
+
 const {
   validateRegister,
   validateLogin,
 } = require('../middleware/validateAuth')
 
+const authenticate = require('../middleware/authenticate')
+const validateOrigin = require('../middleware/validateOrigin')
+
 const router = Router()
 
 // Register a new Reader account.
-router.post('/register', validateRegister, register)
+router.post('/register', validateOrigin, validateRegister, register)
 
-// Verify user credentials.
-// JWT authentication cookies will be added in T1.09.
-router.post('/login', validateLogin, login)
+// Verify credentials and issue authentication cookies.
+router.post('/login', validateOrigin, validateLogin, login)
+
+// Rotate authentication tokens.
+router.post('/refresh', validateOrigin, refresh)
+
+// Revoke the refresh session and clear authentication cookies.
+router.post('/logout', validateOrigin, logout)
+
+// Retrieve the authenticated user.
+router.get('/me', authenticate, me)
 
 module.exports = router

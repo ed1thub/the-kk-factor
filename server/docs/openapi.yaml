@@ -1,4 +1,3 @@
-
 openapi: 3.0.3
 
 info:
@@ -9,9 +8,10 @@ info:
     BN304 Industry Based Project 2 - Group G1_Mel.
     Task T1.22 - Sprint 1.
 
-    The health endpoint is implemented.
-    Authentication and news endpoints describe planned
-    Sprint 1 functionality.
+    The health and authentication endpoints are implemented
+    through T1.08 and T1.09.
+    Role-based access control, news articles and category
+    endpoints describe planned Sprint 1 functionality.
 
 servers:
   - url: http://localhost:4000/api
@@ -54,8 +54,10 @@ paths:
       summary: Register a new user
       description: |
         Creates a new user account with the Reader role.
-        Passwords are securely hashed using bcrypt.
+        Passwords are securely hashed using bcrypt with 12 salt rounds.
         Public registration cannot assign privileged roles.
+        Requests require an Origin header matching the configured allowlist.
+        Registration does not issue authentication cookies.
       operationId: registerUser
       requestBody:
         required: true
@@ -72,6 +74,8 @@ paths:
                 $ref: '#/components/schemas/AuthResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
         '409':
           description: Email already registered
           content:
@@ -88,8 +92,13 @@ paths:
       summary: Authenticate a user
       description: |
         Validates email and password.
-        JWT access and refresh tokens are issued through
-        HttpOnly cookies once T1.09 is implemented.
+        Issues JWT access and refresh tokens through HttpOnly cookies.
+        Access tokens expire after 15 minutes and refresh tokens after seven days.
+        Cookies use SameSite=Lax and Secure in production.
+        Login failures are tracked independently by email and IP.
+        Five failed attempts within the counting window trigger a 15-minute cooldown.
+        Concurrent requests admitted before the threshold may exceed five attempts.
+        Requests require an Origin header matching the configured allowlist.
       operationId: loginUser
       requestBody:
         required: true
@@ -113,6 +122,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
         '429':
           description: Too many login attempts after five failed attempts
           headers:
@@ -135,15 +146,26 @@ paths:
       tags:
         - Authentication
       summary: Log out the current user
-      description: Clear authentication cookies and invalidate the refresh session.
+      description: |
+        Clears both authentication cookies and revokes the associated refresh session.
+        Revoked refresh tokens cannot be reused. Previously issued access tokens
+        may remain valid until expiry. Logout succeeds even without a refresh session.
+        Requests require an Origin header matching the configured allowlist.
       operationId: logoutUser
       responses:
         '200':
           description: Logout successful
+          headers:
+            Set-Cookie:
+              description: Clears the access and refresh cookies
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -152,6 +174,12 @@ paths:
       tags:
         - Authentication
       summary: Refresh authentication tokens
+      description: |
+        Validates the refresh token and its active MongoDB session.
+        Rotates the refresh token and issues replacement authentication cookies.
+        Previously rotated or revoked refresh tokens are rejected.
+        Successful rotation renews the seven-day refresh lifetime.
+        Requests require an Origin header matching the configured allowlist.
       operationId: refreshToken
       security:
         - refreshCookie: []
@@ -169,6 +197,8 @@ paths:
                 $ref: '#/components/schemas/Message'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -323,7 +353,8 @@ components:
       name: accessToken
       description: |
         JWT access token stored in an HttpOnly cookie.
-        Secure over HTTPS with a SameSite policy agreed in T1.09.
+        Expires after 15 minutes.
+        Uses SameSite=Lax, Path=/api and Secure in production.
 
     refreshCookie:
       type: apiKey
@@ -331,7 +362,10 @@ components:
       name: refreshToken
       description: |
         JWT refresh token stored in an HttpOnly cookie.
-        Used to renew authentication tokens.
+        Expires after seven days.
+        Uses SameSite=Lax, Path=/api/auth and Secure in production.
+        Rotated on successful refresh.
+        Only the SHA-256 token hash is stored in MongoDB.
 
   schemas:
 
@@ -561,6 +595,15 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+
+    ForbiddenOrigin:
+      description: Missing or untrusted request Origin
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Forbidden origin
 
     NotFound:
       description: Requested resource not found
