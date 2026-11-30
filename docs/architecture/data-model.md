@@ -82,7 +82,7 @@ LoginAttempt has no reference to User on purpose: failures are counted for email
 | Field | Type | Rules |
 | --- | --- | --- |
 | `name` | String | Required, unique (for example `Technology`) |
-| `slug` | String | Required, unique, lowercase letters and hyphens (for example `technology`); used in URLs and in `GET /api/articles?category=` |
+| `slug` | String | Required, unique, lowercase letters, digits and hyphens, with no leading, trailing or double hyphen (for example `technology`); used in URLs and in `GET /api/articles?category=` |
 | `sortOrder` | Number | Position in the navigation |
 
 The seed script (T1.14) creates the six categories from Q2 in this order: Sports, Business, Health, Technology, Entertainment and Travel. No story in the plan adds a screen for editing categories. Home and Breaking News are pages, not categories (Q2).
