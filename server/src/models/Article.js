@@ -1,0 +1,113 @@
+const mongoose = require('mongoose')
+const { toCategoryResponse } = require('./Category')
+
+// News article (T1.13). Fields and indexes follow docs/architecture/data-model.md, Section 3.5.
+// The seven content fields are the ones agreed with the client in Q3. The workflow fields
+// (status, scheduledFor, isBreaking) come from Q1, Q8 and Q9 and are used by the CMS (T2.10),
+// the scheduler (T3.07) and breaking news (T3.05). The public API only returns published articles.
+const STATUSES = ['draft', 'scheduled', 'published', 'unpublished']
+
+const articleSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    summary: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    // Rich-text HTML. Sanitised on the server before it is saved (DOMPurify, T2.11).
+    content: {
+      type: String,
+      required: true,
+    },
+
+    // Optional image file in Blob Storage. The Media model and SAS URLs arrive in T2.12;
+    // until then the API returns imageUrl as null.
+    image: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Media',
+      default: null,
+    },
+
+    category: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Category',
+      required: true,
+    },
+
+    // The Editor or Admin who wrote the article. The API returns only their name.
+    author: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+
+    status: {
+      type: String,
+      enum: STATUSES,
+      default: 'draft',
+      required: true,
+    },
+
+    // Set when the article is published; required for published articles.
+    publishedAt: {
+      type: Date,
+      default: null,
+      required: function requirePublishedAt() {
+        return this.status === 'published'
+      },
+    },
+
+    // Publish time set by an Editor; required for scheduled articles.
+    scheduledFor: {
+      type: Date,
+      default: null,
+      required: function requireScheduledFor() {
+        return this.status === 'scheduled'
+      },
+    },
+
+    // Feeds the breaking-news ticker and page (Q8).
+    isBreaking: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  {
+    timestamps: true,
+  },
+)
+
+// Indexes from data-model.md, Section 4. The text index for keyword search is added in T2.14.
+articleSchema.index({ status: 1, category: 1, publishedAt: -1 }) // category pages, newest first
+articleSchema.index({ status: 1, publishedAt: -1 }) // home page latest news
+articleSchema.index({ status: 1, scheduledFor: 1 }) // scheduler finds articles due to publish
+articleSchema.index({ status: 1, isBreaking: 1, publishedAt: -1 }) // breaking news
+
+// Byline used if an author account is ever missing, so the response still matches the contract.
+const FALLBACK_AUTHOR = 'The KK Factor'
+
+// Shape returned by the API (Article schema in server/docs/openapi.yaml).
+// Expects category and author to be populated; works on full documents and lean results.
+function toArticleResponse(article) {
+  return {
+    id: String(article._id),
+    title: article.title,
+    summary: article.summary,
+    content: article.content,
+    imageUrl: null, // SAS URLs for images are created in T2.12
+    category: toCategoryResponse(article.category),
+    author: article.author?.name || FALLBACK_AUTHOR,
+    publishedAt: article.publishedAt.toISOString(),
+  }
+}
+
+module.exports = mongoose.model('Article', articleSchema)
+module.exports.STATUSES = STATUSES
+module.exports.toArticleResponse = toArticleResponse

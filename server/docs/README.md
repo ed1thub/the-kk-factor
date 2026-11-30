@@ -30,7 +30,9 @@ for The KK Factor online news portal (T1.22).
 | POST /api/auth/logout | T1.09 | Implemented |
 | GET /api/auth/me | T1.09 | Implemented |
 | GET /api/admin/access | T1.11 | Planned |
-| Articles and categories | Sprint 1 | Planned |
+| GET /api/articles | T1.13 | Implemented |
+| GET /api/articles/{id} | T1.13 | Implemented |
+| GET /api/categories | T1.13 | Implemented |
 
 ## Authentication and security (T1.09)
 

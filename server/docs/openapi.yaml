@@ -8,10 +8,10 @@ info:
     BN304 Industry Based Project 2 - Group G1_Mel.
     Task T1.22 - Sprint 1.
 
-    The health and authentication endpoints are implemented
-    through T1.08 and T1.09.
-    Role-based access control, news articles and category
-    endpoints describe planned Sprint 1 functionality.
+    The health, authentication (T1.08, T1.09) and public news
+    (T1.13) endpoints are implemented.
+    The role-protected endpoint describes planned Sprint 1
+    functionality (T1.11).
 
 servers:
   - url: http://localhost:4000/api
@@ -267,6 +267,11 @@ paths:
       tags:
         - News
       summary: Retrieve published news articles
+      description: |
+        Returns only published articles, newest first. No login is needed.
+        An unknown but well-formed category slug returns an empty list, not an error.
+        A page past the last page returns an empty list with the correct totals.
+        imageUrl is null until image storage is added (T2.12).
       operationId: getArticles
       parameters:
         - name: category
@@ -275,6 +280,8 @@ paths:
           description: Category slug
           schema:
             type: string
+            pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+            maxLength: 50
           example: technology
 
         - name: page
@@ -311,6 +318,8 @@ paths:
       tags:
         - News
       summary: Retrieve an individual published article
+      description: |
+        Draft, scheduled and unpublished articles return 404, the same as missing ones.
       operationId: getArticleById
       parameters:
         - name: id
@@ -340,6 +349,8 @@ paths:
       tags:
         - Categories
       summary: Retrieve all news categories
+      description: |
+        Returns every category in navigation order. No login is needed.
       operationId: getCategories
       responses:
         '200':

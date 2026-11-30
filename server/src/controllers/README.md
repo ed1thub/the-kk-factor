@@ -18,6 +18,7 @@ Authentication controllers work with shared middleware
 and security utilities to validate requests, manage
 authentication cookies and protect user sessions.
 
-## Planned controllers
-
-- `articleController.js` (T1.13).
+- `newsController.js` (T1.13): public, read-only news.
+  - Lists published articles newest first, filtered by category slug and paginated.
+  - Reads one published article; anything unpublished returns 404.
+  - Lists categories in navigation order.

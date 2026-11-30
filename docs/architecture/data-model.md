@@ -27,8 +27,8 @@ Thirteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | User | Accounts and roles (Admin, Editor, Reader) | O6, FR-01, Section 5 of the requirements | T1.08 (S1) | Implemented (`User.js`) |
 | RefreshSession | Server-side record of each login session, so refresh tokens can be rotated and revoked | FR-01 | T1.09 (S1) | Implemented (`RefreshSession.js`) |
 | LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
-| Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Planned |
-| Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1), workflow fields in T2.10 (S2) | Planned |
+| Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
+| Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
 | Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Planned |
 | Station | Featured radio stations picked by an Admin | O2, FR-03, Q7 | T2.01 (S2) | Planned |
 | Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Planned |
@@ -113,7 +113,7 @@ How the stored article maps to the `Article` schema in the contract:
 | `id` | `_id` |
 | `title`, `summary`, `content`, `publishedAt` | Same fields |
 | `category` | The referenced Category (`id`, `name`, `slug`) |
-| `author` | The referenced User's `name`. The contract returns a name, not an email or ID |
+| `author` | The referenced User's `name`, or `The KK Factor` if the account is missing. The contract returns a name, not an email or ID |
 | `imageUrl` | A time-limited SAS URL created from `image.blobName` for each response, or null when there is no image |
 
 The public endpoints return only articles whose `status` is `published`. `status`, `scheduledFor` and `isBreaking` are added to the contract when the CMS API (T2.10) and the breaking-news events (T3.05) are built.
