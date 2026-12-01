@@ -25,7 +25,9 @@ jobs:
 
     services:
       mongo:
-        image: mongo:8
+        # Same release series as staging Atlas (8.0) and docker-compose.yml. Patch updates within
+        # 8.0 only, so a new MongoDB release series cannot change CI without a pull request.
+        image: mongo:8.0
         ports:
           - 127.0.0.1:27017:27017
         options: >-
