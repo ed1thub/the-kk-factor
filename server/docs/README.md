@@ -29,7 +29,7 @@ for The KK Factor online news portal (T1.22).
 | POST /api/auth/refresh | T1.09 | Implemented |
 | POST /api/auth/logout | T1.09 | Implemented |
 | GET /api/auth/me | T1.09 | Implemented |
-| GET /api/admin/access | T1.11 | Planned |
+| GET /api/admin/access | T1.11 | Implemented |
 | GET /api/articles | T1.13 | Implemented |
 | GET /api/articles/{id} | T1.13 | Implemented |
 | GET /api/categories | T1.13 | Implemented |
@@ -61,6 +61,27 @@ admitted before the threshold is reached may exceed the
 configured failure limits. Subsequent requests are blocked
 once the cooldown is activated.
 
+## Role-based access control (T1.11)
+
+- Reusable server-side authorisation middleware.
+- Supported roles: Admin, Editor and Reader.
+- Authentication runs before authorisation.
+- User permissions are determined by the current MongoDB role.
+- Client-supplied role information is not trusted.
+- Unauthenticated requests return HTTP 401.
+- Authenticated users without sufficient permissions return HTTP 403.
+- Invalid, expired and manipulated JWTs are rejected.
+- Database role changes take effect on subsequent protected requests.
+
+### Protected endpoint
+
+| Endpoint | Admin | Editor | Reader | Unauthenticated |
+| --- | --- | --- | --- | --- |
+| GET /api/admin/access | 200 | 200 | 403 | 401 |
+
+The authorisation middleware can also be reused by future
+CMS and administrative endpoints.
+
 ## API environments
 
 - Local: http://localhost:4000/api
@@ -89,6 +110,30 @@ must be verified on the staging environment after deployment.
 
 Production deployment configuration remains subject to
 Azure verification and team security review.
+
+### T1.11 local verification
+
+- 18 dedicated automated RBAC tests passed.
+- 144 automated regression tests passed with one opt-in
+  integration test skipped during the default test run.
+- Admin and Editor access returned HTTP 200.
+- Reader access returned HTTP 403.
+- Unauthenticated access returned HTTP 401.
+- A manipulated JWT role claim returned HTTP 401.
+- Admin-to-Reader demotion returned HTTP 403 using the
+  same previously issued access token.
+- Real MongoDB 8.0.38 and HTTP endpoint testing passed.
+- Temporary synthetic test accounts were removed.
+- Zero lint warnings and errors.
+- 145 automated tests passed across ten test suites
+  with RUN_AUTH_INTEGRATION=1 enabled.
+- All three native MongoDB authentication integration
+  test cases passed (TC-03-01, TC-03-02 and TC-03-04).
+- Frontend production build completed successfully.
+- Zero skipped or failed tests in the integration-enabled run.
+
+Staging RBAC verification remains pending deployment
+and team security review.
 
 ## Viewing the documentation
 

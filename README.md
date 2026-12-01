@@ -117,9 +117,9 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, and news: articles and categories)
-    controllers/    Request handlers (health, auth and news)
-    middleware/     Error handling, JWT authentication, input validation (auth and news queries) and Origin validation
+    routes/         Route files, mounted under /api (health, auth, admin and news)
+    controllers/    Request handlers (health, auth, admin and news)
+    middleware/     Error handling, JWT authentication, role-based authorisation, input validation and Origin validation
     models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category and Article)
     utils/          JWT tokens, cookies, refresh sessions and login throttling
   scripts/          One-off scripts such as the database seed
@@ -240,6 +240,52 @@ Run backend tests using:
 ```bash
 npm run test -w server -- --runInBand
 ```
+### Role-based access control (T1.11)
+
+The backend implements reusable role-based access control
+(RBAC) middleware for protected API endpoints.
+
+- Supports Admin, Editor and Reader roles.
+- Authentication is performed before authorisation.
+- Permissions are determined by the user's current MongoDB role.
+- Client-supplied roles and JWT role claims are not trusted.
+- Unauthenticated requests return HTTP 401.
+- Users with insufficient permissions receive HTTP 403.
+- Invalid, expired and manipulated JWTs are rejected.
+- Role changes take effect on subsequent protected requests
+  without requiring a newly issued access token.
+
+#### Protected endpoint
+
+| Endpoint | Admin | Editor | Reader | Unauthenticated |
+| --- | --- | --- | --- | --- |
+| GET /api/admin/access | 200 | 200 | 403 | 401 |
+
+#### T1.11 local verification
+
+- 18 dedicated automated RBAC tests passed.
+- 144 automated tests passed across nine test suites,
+  with one opt-in integration test skipped by default.
+- Real MongoDB 8.0.38 and HTTP permission testing passed.
+- Admin and Editor access returned HTTP 200.
+- Reader access returned HTTP 403.
+- Unauthenticated access returned HTTP 401.
+- Manipulated JWT role claims returned HTTP 401.
+- Admin-to-Reader demotion correctly revoked privileged
+  access while using the same access token.
+- Temporary synthetic test accounts were removed.
+- Zero lint warnings and errors.
+- 145 automated tests passed across ten test suites
+  with RUN_AUTH_INTEGRATION=1 enabled.
+- All three native MongoDB authentication integration
+  test cases passed (TC-03-01, TC-03-02 and TC-03-04).
+- Frontend production build completed successfully.
+- Zero skipped or failed tests in the integration-enabled run.
+
+The reusable authorisation middleware provides the foundation
+for protected CMS and administrative functionality in future sprints.
+
+Staging verification remains pending deployment and security review.
 
 ### Real MongoDB authentication integration tests (T1.12)
 

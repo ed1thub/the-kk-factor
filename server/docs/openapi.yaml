@@ -10,9 +10,8 @@ info:
 
     The health, authentication (T1.08, T1.09) and public news
     (T1.13) endpoints are implemented.
-    The role-protected endpoint describes planned Sprint 1
-    functionality (T1.11).
-
+    The role-protected endpoint implements Sprint 1
+    role-based access control (T1.11).
 servers:
   - url: http://localhost:4000/api
     description: Local development server
@@ -240,7 +239,7 @@ paths:
         Protected endpoint for verifying role-based access control.
         Only authenticated Admin and Editor users may access this
         endpoint. Reader users receive HTTP 403 Forbidden.
-        Planned implementation in T1.11.
+        Implemented in T1.11 using server-side role verification.
       operationId: checkAdminAccess
       security:
         - accessCookie: []

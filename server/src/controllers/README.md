@@ -22,3 +22,8 @@ authentication cookies and protect user sessions.
   - Lists published articles newest first, filtered by category slug and paginated.
   - Reads one published article; anything unpublished returns 404.
   - Lists categories in navigation order.
+
+- `adminController.js` (T1.11):
+  - Confirms privileged access for authenticated Admin and Editor users.
+  - Works with authentication and reusable authorisation middleware.
+  - Returns HTTP 200 after successful role verification.
