@@ -2,7 +2,9 @@
 # Start: docker compose up -d    Stop: docker compose down
 services:
   mongo:
-    image: mongo:8
+    # Same release series as staging Atlas (8.0). Patch updates within 8.0 only; change both
+    # this file and .github/workflows/ci.yml together when Atlas moves to a new series.
+    image: mongo:8.0
     container_name: kkfactor-mongo
     restart: unless-stopped
     ports:

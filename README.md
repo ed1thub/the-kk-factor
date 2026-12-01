@@ -91,11 +91,19 @@ The home page shows the API and database status. "Database: connected" means eve
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Runs the API (port 4000) and client (port 5173) with auto-reload |
-| `npm run db:up` / `npm run db:down` | Starts or stops the local MongoDB container |
+| `npm run db:up` / `npm run db:down` | Starts or stops the local MongoDB container (MongoDB 8.0, the same release series as staging Atlas) |
 | `npm run seed` | Loads the six categories and labelled sample articles into the local database (safe to run again; see `server/scripts/README.md`) |
 | `npm test` | Runs the API tests (Jest and Supertest) |
 | `npm run lint` | Lints the client and server (warnings fail the check) |
 | `npm run build` | Builds the client for production |
+
+If you ran `npm run db:up` before the image was pinned to MongoDB 8.0 (01/12/2026), your local data was created by a newer MongoDB and the 8.0 container may refuse to start. Local data is test data only, so reset it and reload the samples:
+
+```bash
+docker compose down -v    # removes the local database volume
+npm run db:up
+npm run seed
+```
 
 ### Environment variables
 
@@ -238,7 +246,7 @@ npm run test -w server -- --runInBand
 The existing mocked unit and API tests run with `npm test`. The additional
 real-database suite covers TC-03-01, TC-03-02 and TC-03-04 in the
 [Sprint 1 test plan](docs/test-plan.md). CI enables it with
-`RUN_AUTH_INTEGRATION=1` and a disposable MongoDB 8 service.
+`RUN_AUTH_INTEGRATION=1` and a disposable MongoDB 8.0 service, the same release series as staging Atlas.
 
 For local verification, start MongoDB with `npm run db:up` and wait until
 the container is healthy. Then run from the repository root:
