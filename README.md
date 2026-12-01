@@ -123,6 +123,7 @@ server/
     models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category and Article)
     utils/          JWT tokens, cookies, refresh sessions and login throttling
   scripts/          One-off scripts such as the database seed
+  integration/      Authentication tests against a real MongoDB (T1.12), run in CI
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
 ```
