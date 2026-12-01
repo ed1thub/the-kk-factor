@@ -25,6 +25,7 @@
 /server/src/models/User.js                    @Shryzen @AnasDelowar21
 /server/src/models/RefreshSession.js          @Shryzen @AnasDelowar21
 /server/src/models/LoginAttempt.js            @Shryzen @AnasDelowar21
+/server/integration/                          @Shryzen @AnasDelowar21
 
 # Data model and seed script
 /docs/architecture/data-model*                @raghav235119
