@@ -47,7 +47,7 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 - Accepts only traffic proxied through the linked static web app (direct requests return 401)
 - Always On, HTTP/2
 - Startup command `node src/server.js`; `SCM_DO_BUILD_DURING_DEPLOYMENT=false` (the deployment package already contains the production dependencies)
-- App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret)
+- App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret), and since T1.09 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (secrets, generated separately for staging, at least 64 characters and different from each other; the API refuses to start without them)
 
 **Storage**
 
@@ -93,6 +93,17 @@ az webapp show -g rg-kkfactor-staging -n kkfactor-api-stg-32326 --query possible
 | API response headers | Helmet `Content-Security-Policy` present; no `X-Powered-By` |
 | Deployment workflow smoke test | Passed |
 
+**After the T1.09 deployment (30/11/2026):** PR #20 merged at 09:20:00 UTC and the deployment run, including its smoke test, finished at 09:22:57 UTC ([run](https://github.com/ed1thub/the-kk-factor/actions/runs/46389571526)).
+
+| Check | Result |
+| --- | --- |
+| `/api/health` through the static web app | `{"status":"ok","database":"connected"}`, so the API started with both JWT secrets set |
+| `GET /api/auth/me` without cookies | 401 |
+| `POST /api/auth/refresh` without cookies | 401 |
+| `POST /api/auth/logout` without a session | 200 |
+| Six failed logins for one email (TC-03-05) | Attempts 1 to 5 returned 401; attempt 6 returned 429 with `Retry-After: 900` |
+| Trusted proxy hop count | Not yet verified: the API does not expose the client IP it sees (open point, T1.09) |
+
 ## 5. Cost control
 
 Prices are Azure list prices in AUD (Azure Retail Prices API, 28/11/2026).
@@ -128,3 +139,24 @@ Workflow: `.github/workflows/deploy.yml`.
 - If the Static Web Apps deployment token is ever exposed, reset it in the Azure portal (Static Web App, Overview, Manage deployment token, Reset) and update the GitHub secret.
 
 **Client routing and headers** (`client/public/staticwebapp.config.json`): any path that is not under `/api` and is not a file is served `index.html`, so refreshing a page on a client-side route does not return 404. The static web app also sends `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` headers; the full content security policy is set in T2.15.
+
+## 7. Seeding the staging database (T1.14)
+
+The Atlas IP access list admits only the App Service, so the seed runs from the App Service itself. The deployment package includes `scripts/` for this.
+
+1. In the Azure portal, open `kkfactor-api-stg-32326`, then **Development Tools > SSH**, and select **Go**.
+2. Run:
+
+   ```bash
+   cd /home/site/wwwroot
+   node scripts/seed.js --yes --app-service-env
+   ```
+
+   An SSH session does not always inherit the app settings, so `--app-service-env` copies `MONGODB_URI` and `NODE_ENV` (only those two) from the running app's environment when they are missing. No value is printed.
+
+3. The script prints the database host and name before it changes anything, then a summary such as `Done: 6 categories, 27 sample articles (24 published).`
+4. Check through the static web app: `/api/categories` returns the six categories, and `/api/articles` returns the published sample articles with `"total": 24`.
+
+The script reads `MONGODB_URI` from the App Service settings, so no secret is typed or shown. Running it again replaces only the seed author's sample articles (see `server/scripts/README.md`).
+
+**First seed (30/11/2026).** Run after PR #25 was deployed (10:22:46 UTC). It reported the staging Atlas cluster and the `kkfactor` database as its target, then `Done: 6 categories, 27 sample articles (24 published).` Before seeding, `/api/categories` returned `[]` and `/api/articles` returned `total: 0`; afterwards both returned the seeded data (TC-04-01 and TC-04-02, recorded in [docs/test-evidence/sprint-1/us-04.md](test-evidence/sprint-1/us-04.md)).

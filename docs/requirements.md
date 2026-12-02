@@ -103,7 +103,7 @@ The 14 approved stories cover every requirement above except one new request fro
 | Task | Builds on |
 | --- | --- |
 | T1.05 Architecture, topology and CMS workflow diagrams | Done: [docs/architecture](architecture/) follows Q1 and Q8 |
-| T1.06 ER / data model | User from T1.08; Article and Category from the OpenAPI contract and Q2, Q3; playlists and saved articles (Q5), media (Q6), stations (Q7), live updates (Q8) and schedules (Q9) |
+| T1.06 ER / data model | Done: [docs/architecture/data-model.md](architecture/data-model.md). User from T1.08; Article and Category from the OpenAPI contract and Q2, Q3; playlists and saved articles (Q5), media (Q6), stations (Q7), live updates (Q8) and schedules (Q9) |
 | T1.07 Wireframes (five key screens) | FR-01, FR-02, the roles in Section 5 and Q2, Q4, Q10 |
 | T1.23 Threat model | Done: [docs/security/threat-model.md](security/threat-model.md) |
 

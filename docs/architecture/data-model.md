@@ -1,0 +1,301 @@
+# Data model (T1.06)
+
+Task T1.06 (US-02): the entity relationship (ER) model and MongoDB schemas for every entity in the product. The model follows the requirements and client decisions in [docs/requirements.md](../requirements.md), the API contract in [server/docs/openapi.yaml](../../server/docs/openapi.yaml) (T1.22) and the architecture in [architecture-notes.md](architecture-notes.md) (T1.05).
+
+The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. To change it, edit the `.drawio` file in [diagrams.net](https://app.diagrams.net/) and export it again with File > Export as > PNG.
+
+![Entity relationship diagram](data-model-erd.png)
+
+*Figure 1: Entity relationship diagram of The KK Factor (source: created by the team).*
+
+## 1. Design rules
+
+1. **One Mongoose model per entity, one collection per model.** Models live in `server/src/models/` and are added by the task that first needs them (Section 2).
+2. **Reference by ID; embed only small, bounded data.** Data that grows without limit or is shared between documents (articles in a category, updates to a live story, saved articles) is a separate collection linked by an ObjectId, as the MongoDB data modelling guidance recommends for unbounded or shared data [1], [2]. Small values that belong to one document (a track's licence record, a playlist's ordered list of track IDs) are embedded. Mongoose `populate()` loads referenced documents when the API needs them [6].
+3. **MongoDB has no foreign keys, so the API enforces references.** Every reference is checked when it is written, and Section 5 lists the rules for deleting referenced documents.
+4. **Uniqueness is enforced by unique indexes**, including compound ones such as one saved entry per Reader and article [3]. Short-lived security records expire through TTL indexes [4].
+5. **Sensitive fields are never returned by default.** Password and token hashes use `select: false`, and no plain-text password, token, email or IP address used for throttling is stored.
+6. **Files are stored in private Blob Storage, not in MongoDB.** The database keeps only the blob name. The API creates a time-limited SAS URL each time it returns a file, so SAS URLs are never stored (US-08).
+7. **Conventions.** Field names use camelCase, enum values are lowercase (as `role` already is), and every model has `createdAt` and `updatedAt` from Mongoose timestamps. These two fields are not repeated in the tables below.
+
+## 2. Entities
+
+Thirteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 30/11/2026.
+
+| Entity | Purpose | Basis | Built in | Status |
+| --- | --- | --- | --- | --- |
+| User | Accounts and roles (Admin, Editor, Reader) | O6, FR-01, Section 5 of the requirements | T1.08 (S1) | Implemented (`User.js`) |
+| RefreshSession | Server-side record of each login session, so refresh tokens can be rotated and revoked | FR-01 | T1.09 (S1) | Implemented (`RefreshSession.js`) |
+| LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
+| Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
+| Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
+| Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Planned |
+| Station | Featured radio stations picked by an Admin | O2, FR-03, Q7 | T2.01 (S2) | Planned |
+| Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Planned |
+| Playlist | A Reader's playlists | O3, FR-04, Q5 | T2.05 (S2) | Planned |
+| SavedArticle | Articles a Reader saves to read later | Q5 (new backlog item) | Sprint 2 or 3, when the client prioritises it | Planned |
+| LiveStory | A developing story with active or closed status | O1, FR-08, Q8 | T3.01 (S3) | Planned |
+| LiveUpdate | A short, timestamped update posted to a live story | O1, FR-08, Q8 | T3.01 (S3) | Planned |
+| ScheduleItem | Scheduled radio shows and live coverage slots | O4, FR-09, Q9 | T3.07 (S3) | Planned |
+
+The radio directory itself is not stored. Visitors search the Radio Browser API live [7]; only the stations an Admin features are saved (Q7).
+
+## 3. Schemas
+
+"Ref" means an ObjectId that references another model. Field length limits and other validation are set by the building task and added to the OpenAPI contract at the same time.
+
+### 3.1 User (implemented in T1.08)
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `name` | String | Required, trimmed, 2 to 100 characters |
+| `email` | String | Required, unique, stored in lowercase, trimmed |
+| `passwordHash` | String | Required; bcrypt hash with 12 salt rounds; `select: false` |
+| `role` | String | `admin`, `editor` or `reader`; default `reader`. Public registration always creates a Reader; only an Admin assigns other roles |
+
+The API returns only `id`, `name`, `email` and `role` (the `User` schema in the contract).
+
+The seed script (T1.14) creates one Editor, `The KK Factor Newsroom` (`seed.newsroom@example.com`), that the sample articles are credited to. It cannot log in, because its password is random and never stored.
+
+### 3.2 RefreshSession (implemented in T1.09)
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `userId` | Ref User | Required, indexed |
+| `tokenHash` | String | SHA-256 hash of the current refresh token; unique; `select: false` |
+| `expiresAt` | Date | Required; TTL index removes the record when it passes |
+| `revokedAt` | Date | Null until logout revokes the session |
+
+The session's `_id` is a stable session ID that the signed refresh token carries in its `sid` claim. Each successful refresh keeps the same `_id` and replaces `tokenHash` with the hash of the new token, so an old token can no longer obtain new tokens. Logout revokes the session by `_id` and `userId`, so a refresh running at the same moment cannot keep it alive.
+
+### 3.3 LoginAttempt (implemented in T1.09)
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `key` | String | Required, unique. HMAC of the email or of the client IP, so neither is stored in plain text |
+| `failures` | Number | Count of failures in the current window; minimum 0. The cooldown starts at 5 failures for an email and 20 for an IP address |
+| `blockedUntil` | Date | Set to 15 minutes ahead when the limit is reached; null otherwise |
+| `expiresAt` | Date | Required; TTL index removes the record when it passes |
+
+LoginAttempt has no reference to User on purpose: failures are counted for emails that may not belong to any account.
+
+### 3.4 Category
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `name` | String | Required, unique (for example `Technology`) |
+| `slug` | String | Required, unique, lowercase letters, digits and hyphens, with no leading, trailing or double hyphen (for example `technology`); used in URLs and in `GET /api/articles?category=` |
+| `sortOrder` | Number | Position in the navigation |
+
+The seed script (T1.14) creates the six categories from Q2 in this order: Sports, Business, Health, Technology, Entertainment and Travel. No story in the plan adds a screen for editing categories. Home and Breaking News are pages, not categories (Q2).
+
+### 3.5 Article
+
+The content fields are the seven agreed in Q3. The workflow fields come from Q1 (draft, preview, publish, unpublish), Q8 (breaking flag) and Q9 (publish times).
+
+| Field | Type | Rules | Source |
+| --- | --- | --- | --- |
+| `title` | String | Required | Q3 |
+| `summary` | String | Required | Q3 |
+| `content` | String | Required; rich-text HTML sanitised on the server before it is saved (US-07) | Q3 (body) |
+| `image` | Ref Media | Optional; an image file | Q3 |
+| `category` | Ref Category | Required | Q3 |
+| `author` | Ref User | Required; an Editor or Admin | Q3 |
+| `publishedAt` | Date | Set when the article is published; required when `status` is `published` | Q3 (publish date) |
+| `status` | String | `draft`, `scheduled`, `published` or `unpublished`; default `draft` | Q1, CMS workflow diagram |
+| `scheduledFor` | Date | The publish time an Editor sets; required when `status` is `scheduled` | Q9 |
+| `isBreaking` | Boolean | Default false; a published breaking article feeds the ticker and Breaking News page | Q8 |
+
+Status changes follow `cms-editorial-workflow.png`. A draft is published at once or scheduled. The scheduler publishes a scheduled article within one minute of `scheduledFor` and sets `publishedAt`. An Admin can unpublish any article, which hides it and lets it be edited again as a draft.
+
+How the stored article maps to the `Article` schema in the contract:
+
+| Contract field | Comes from |
+| --- | --- |
+| `id` | `_id` |
+| `title`, `summary`, `content`, `publishedAt` | Same fields |
+| `category` | The referenced Category (`id`, `name`, `slug`) |
+| `author` | The referenced User's `name`, or `The KK Factor` if the account is missing. The contract returns a name, not an email or ID |
+| `imageUrl` | A time-limited SAS URL created from `image.blobName` for each response, or null when there is no image |
+
+The public endpoints return only articles whose `status` is `published`. `status`, `scheduledFor` and `isBreaking` are added to the contract when the CMS API (T2.10) and the breaking-news events (T3.05) are built.
+
+### 3.6 Media
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `blobName` | String | Required, unique; a random name chosen by the API, never the uploaded file name |
+| `originalName` | String | The uploaded file name, for display in the media library |
+| `kind` | String | `image` or `audio` |
+| `contentType` | String | Required; checked against an allowed list when the file is uploaded |
+| `sizeBytes` | Number | Required; checked against a size limit when the file is uploaded |
+| `altText` | String | Text alternative for images (accessibility, NFR-06) |
+| `uploadedBy` | Ref User | Required; an Editor or Admin (Q6) |
+
+The allowed file types and size limits are set in T2.12.
+
+### 3.7 Station
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `radioBrowserUuid` | String | Required, unique; the station's `stationuuid` in the Radio Browser API [7] |
+| `name` | String | Required |
+| `streamUrl` | String | Required; the resolved stream URL (`url_resolved`). An `http://` URL is played through the HTTPS stream proxy (T2.03) |
+| `homepage` | String | Optional |
+| `countryCode` | String | Optional |
+| `tags` | Array of String | Genres, used by the radio page filters |
+| `featuredOrder` | Number | Position in the featured list |
+| `addedBy` | Ref User | Required; an Admin |
+
+Stored stations are the Admin's featured list and also serve as the curated fallback stations in risk R1. The radio spike (T1.16) confirms which Radio Browser fields are worth keeping before T2.01 builds the model.
+
+### 3.8 Track
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `title` | String | Required |
+| `artist` | String | Required |
+| `durationSeconds` | Number | Optional |
+| `audio` | Ref Media | Required; an audio file |
+| `licence` | Embedded object | Required: `name` (for example the licence title), `sourceUrl` (where the track and its licence were obtained) and `attribution` (credit text if the licence requires one) |
+| `addedBy` | Ref User | Required; an Admin |
+
+A track cannot be saved without its licence record. This enforces NFR-08 and the mitigation for risk R2.
+
+### 3.9 Playlist
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `owner` | Ref User | Required, indexed; the Reader who owns it |
+| `name` | String | Required |
+| `tracks` | Array of Ref Track | Ordered; the array order is the play order, so reordering (T2.08) rewrites the array |
+
+The track list is embedded as IDs because one playlist is always read and changed as a whole and its size is bounded by the small demo library.
+
+### 3.10 SavedArticle
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `user` | Ref User | Required |
+| `article` | Ref Article | Required |
+
+A compound unique index on `user` and `article` stops an article from being saved twice. Saved articles are a separate collection rather than an array in User because the list can grow without limit [1]. `createdAt` gives the "saved on" date.
+
+### 3.11 LiveStory
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `title` | String | Required |
+| `status` | String | `active` or `closed`; the LIVE badge shows while a story is active (T3.02) |
+| `article` | Ref Article | Optional; the full article about the story, if there is one |
+| `createdBy` | Ref User | Required; an Editor or Admin |
+| `closedAt` | Date | Set when the story is closed |
+
+### 3.12 LiveUpdate
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `story` | Ref LiveStory | Required |
+| `body` | String | Required; short text, sanitised like article content |
+| `author` | Ref User | Required; an Editor or Admin |
+
+Updates are a separate collection because a developing story can collect any number of them [1]. The index on `story` and `_id` returns a story's updates in posting order, because an ObjectId begins with its creation time. A client that reconnects can then ask for every update after the last ID it received (replay of missed updates). T3.03 confirms this replay method when it is built.
+
+### 3.13 ScheduleItem
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `kind` | String | `radio_show` or `live_coverage` |
+| `title` | String | Required |
+| `startsAt` | Date | Required |
+| `endsAt` | Date | Required; later than `startsAt` |
+| `station` | Ref Station | Required when `kind` is `radio_show` |
+| `liveStory` | Ref LiveStory | Optional, for `live_coverage` |
+| `createdBy` | Ref User | Required; an Editor or Admin |
+
+Article publish times are not copied here. They stay in `Article.scheduledFor`, and the public schedule page (T3.09) reads both collections. FR-09 requires overlapping slots to be rejected. MongoDB cannot enforce this with an index, so T3.07 checks it in the API before saving. A new slot overlaps an existing slot of the same kind when it starts before the existing slot ends and ends after the existing slot starts.
+
+## 4. Relationships and indexes
+
+Figure 1 draws the relationships in crow's foot notation. To keep it readable, it does not draw the record-keeping references (`addedBy`, `uploadedBy`, `createdBy`, and `author` on LiveUpdate); they are listed in the schemas above.
+
+| From | To | Cardinality | Field |
+| --- | --- | --- | --- |
+| User | RefreshSession | One user has zero or more sessions | `RefreshSession.userId` |
+| User | Article | One Editor or Admin writes zero or more articles | `Article.author` |
+| Category | Article | One category has zero or more articles; each article has exactly one category | `Article.category` |
+| Media | Article | One image can be used by zero or more articles; an article has zero or one image | `Article.image` |
+| User | SavedArticle | One Reader has zero or more saved articles | `SavedArticle.user` |
+| Article | SavedArticle | One article can be saved by zero or more Readers | `SavedArticle.article` |
+| User | Playlist | One Reader has zero or more playlists | `Playlist.owner` |
+| Playlist | Track | Many to many: a playlist holds zero or more tracks, and a track can be in zero or more playlists | `Playlist.tracks` |
+| Media | Track | Each track has exactly one audio file | `Track.audio` |
+| Article | LiveStory | A live story links to zero or one article | `LiveStory.article` |
+| LiveStory | LiveUpdate | One story has zero or more updates; each update belongs to one story | `LiveUpdate.story` |
+| Station | ScheduleItem | A radio show slot is on one station | `ScheduleItem.station` |
+| LiveStory | ScheduleItem | A live coverage slot can link to one live story | `ScheduleItem.liveStory` |
+
+Indexes, apart from the unique index MongoDB creates on every `_id`:
+
+| Model | Index | Supports |
+| --- | --- | --- |
+| User | `email` (unique) | Login and duplicate checks (T1.08) |
+| RefreshSession | `tokenHash` (unique); `userId`; `expiresAt` (TTL) | Refresh and logout lookups; removing expired sessions (T1.09) |
+| LoginAttempt | `key` (unique); `expiresAt` (TTL) | Throttling checks; removing old counters (T1.09) |
+| Category | `name` (unique); `slug` (unique) | Category pages and the `category` filter |
+| Article | `{ status, category, publishedAt: -1 }` | Category pages, newest first (FR-02) |
+| Article | `{ status, publishedAt: -1 }` | Home page latest news |
+| Article | `{ status, scheduledFor }` | The scheduler finding articles due to publish (FR-09) |
+| Article | `{ status, isBreaking, publishedAt: -1 }` | Breaking News page and ticker (FR-08) |
+| Article | Text index on `title`, `summary` and `content` | Keyword search (FR-07, T2.14). A collection can have only one text index [5] |
+| Media | `blobName` (unique) | Creating SAS URLs |
+| Station | `radioBrowserUuid` (unique); `featuredOrder` | No duplicate stations; featured list order |
+| Playlist | `owner` | A Reader's playlists |
+| SavedArticle | `{ user, article }` (unique); `{ user, createdAt: -1 }` | No duplicates; a Reader's saved list, newest first |
+| LiveStory | `status` | Active stories for the LIVE badge |
+| LiveUpdate | `{ story, _id }` | Feed order and replay of missed updates (T3.03) |
+| ScheduleItem | `{ kind, startsAt }` | Overlap checks and the public schedule |
+
+Each index is created with the model that needs it, not all in Sprint 1.
+
+## 5. Deleting referenced data
+
+Because MongoDB does not check references, the API applies these rules:
+
+| When | Rule |
+| --- | --- |
+| A category has articles | It cannot be deleted |
+| An article is unpublished | Saved entries stay but are hidden from the Reader's list until it is published again; a live story that links to it keeps the link |
+| A media file is used by an article or track | It cannot be deleted from the media library (T2.13) until nothing uses it |
+| A track is deleted | It is removed from every playlist that contains it |
+| A station is used by a scheduled radio show | It cannot be removed from the featured list until the slot is changed or removed |
+| A live story is closed | No new updates can be posted to it; its updates stay readable |
+| A user logs out | Their refresh session is revoked (T1.09) |
+
+No story in the plan deletes user accounts. If one is added, its rules are agreed and added here first.
+
+## 6. Open points
+
+| Point | Settled by |
+| --- | --- |
+| Which Radio Browser fields to keep for featured stations | Spike T1.16, then T2.01 |
+| Allowed media types and size limits | T2.12 |
+| Whether keyword search uses a text index (as planned) or Atlas Search | T2.14 |
+| Whether overlap checks also apply between a radio show and a live coverage slot, or only within one kind (this model assumes within one kind) | Confirm with the client before T3.07 |
+| Which sprint builds saved articles | The client, when prioritising the Product Backlog |
+
+## References
+
+[1] MongoDB, Inc., "Best practices for data modeling in MongoDB," *MongoDB Manual*. [Online]. Available: https://www.mongodb.com/docs/manual/data-modeling/best-practices/
+
+[2] MongoDB, Inc., "Reference data in your MongoDB schema," *MongoDB Manual*. [Online]. Available: https://www.mongodb.com/docs/manual/data-modeling/referencing/
+
+[3] MongoDB, Inc., "Unique indexes," *MongoDB Manual*. [Online]. Available: https://www.mongodb.com/docs/manual/core/index-unique/
+
+[4] MongoDB, Inc., "TTL indexes," *MongoDB Manual*. [Online]. Available: https://www.mongodb.com/docs/manual/core/index-ttl/
+
+[5] MongoDB, Inc., "Text index restrictions," *MongoDB Manual*. [Online]. Available: https://www.mongodb.com/docs/manual/core/indexes/index-types/index-text/text-index-restrictions/
+
+[6] Mongoose, "Populate," *Mongoose documentation*. [Online]. Available: https://mongoosejs.com/docs/populate.html
+
+[7] Radio Browser, "API.radio-browser.info docs." [Online]. Available: https://api.radio-browser.info/

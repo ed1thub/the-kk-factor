@@ -7,8 +7,9 @@
 # Repository settings, CI/CD workflows and templates: Team Lead
 /.github/                                     @ed1thub
 
-# Front end
-# /client/                                      @GH_DAKSH
+# Front end and wireframes
+/client/                                      @dakshh805
+/docs/wireframes/                             @dakshh805
 
 # API
 /server/                                      @Shryzen
@@ -16,12 +17,20 @@
 # Authentication, tokens and RBAC: backend lead plus security reviewer
 /server/src/controllers/authController.js     @Shryzen @AnasDelowar21
 /server/src/routes/authRoutes.js              @Shryzen @AnasDelowar21
-/server/src/middleware/validateAuth.js        @Shryzen @AnasDelowar21
-# /server/src/middleware/authMiddleware.js      @Shryzen @AnasDelowar21   (uncomment when T1.09 adds it)
-# /server/src/middleware/roleMiddleware.js      @Shryzen @AnasDelowar21   (uncomment when T1.11 adds it)
+/server/src/middleware/validateAuth.js         @Shryzen @AnasDelowar21
+/server/src/middleware/authenticate.js         @Shryzen @AnasDelowar21
+/server/src/middleware/validateOrigin.js       @Shryzen @AnasDelowar21
+/server/src/utils/                            @Shryzen @AnasDelowar21
+/server/src/middleware/authorize.js            @Shryzen @AnasDelowar21
+/server/src/controllers/adminController.js     @Shryzen @AnasDelowar21
+/server/src/routes/adminRoutes.js              @Shryzen @AnasDelowar21
 /server/src/models/User.js                    @Shryzen @AnasDelowar21
+/server/src/models/RefreshSession.js          @Shryzen @AnasDelowar21
+/server/src/models/LoginAttempt.js            @Shryzen @AnasDelowar21
+/server/integration/                          @Shryzen @AnasDelowar21
 
 # Data model and seed script
-# /server/src/models/Article.js                 @GH_NAVDEEP
-# /server/src/models/Category.js                @GH_NAVDEEP
-# /server/scripts/                              @GH_NAVDEEP
+/docs/architecture/data-model*                @raghav235119
+/server/src/models/Article.js                 @raghav235119
+/server/src/models/Category.js                @raghav235119
+/server/scripts/                              @raghav235119

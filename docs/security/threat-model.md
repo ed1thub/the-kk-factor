@@ -2,11 +2,11 @@
 
 **Project:** The KK Factor | **Sprint:** 1 | **Story:** US-02 / US-03  
 **Owner:** Anas Delowar  
-**Status:** Proposed controls and planned tests; pending peer review and execution.
+**Status:** Peer-reviewed threat model; automated verification recorded below, with staging checks pending.
 
 ## 1. Scope and architecture
 
-Based on the architecture [3] and API contract [4], this assessment covers authentication, role-based access and the Sprint 1 REST API. The React client runs on Azure Static Web Apps and forwards same-site `/api` requests to the Express API on Azure App Service. The API accesses MongoDB Atlas through Mongoose. Authentication uses bcrypt and planned JWT access and refresh cookies. Public news browsing requires no login. CMS writes, media uploads and live streaming are outside the current test scope.
+Based on the architecture [3] and API contract [4], this assessment covers authentication, role-based access and the Sprint 1 REST API. The React client runs on Azure Static Web Apps and forwards same-site `/api` requests to the Express API on Azure App Service. The API accesses MongoDB Atlas through Mongoose. Authentication uses bcrypt (T1.08) and JWT access and refresh tokens in HttpOnly cookies (T1.09). Public news browsing requires no login. CMS writes, media uploads and live streaming are outside the current test scope.
 
 Trust boundaries: browser to Azure public entry point (HTTPS); Static Web Apps to linked App Service; API to Atlas (restricted network access and database credentials); GitHub CI/CD to Azure (deployment identity). Assets include credentials, password hashes, signing keys, refresh sessions, role assignments, published content and service availability.
 
@@ -18,7 +18,7 @@ OWASP references use the Top 10:2025 [1], consistent with the project test plan.
 
 | ID | STRIDE | Threat and affected component | Priority | Proposed control / verification | OWASP 2025 |
 |---|---|---|---|---|---|
-| S1 | Spoofing | Password guessing or credential reuse at login | High | bcrypt cost 12; generic login errors; throttle after five failures by email and IP | A07 Authentication Failures |
+| S1 | Spoofing | Password guessing or credential reuse at login | High | bcrypt cost 12; generic login errors; throttle after five failures per email or twenty per IP | A07 Authentication Failures |
 | S2 | Spoofing | Stolen or replayed refresh token | High | Short-lived access tokens; refresh rotation, server-side revocation and secure cookies | A07 |
 | T1 | Tampering | Modified JWT or untrusted role claims | High | Verify signature, expiry and token purpose; reject invalid tokens | A04 Cryptographic Failures; A01 Broken Access Control |
 | T2 | Tampering | Malformed input or NoSQL operators in API requests | High | Validate types, allowed fields and query parameters server-side | A05 Injection |
@@ -33,7 +33,7 @@ OWASP references use the Top 10:2025 [1], consistent with the project test plan.
 
 ## 3. Planned security test cases
 
-Run only against local development or authorised staging with synthetic accounts. Use Jest/Supertest for automation and browser developer tools for cookie verification. No results are claimed here. Record mapped results in the existing test plan and new test results under T1.24, without duplicating evidence.
+Run only against local development or authorised staging with synthetic accounts. Use Jest/Supertest for automation and browser developer tools for cookie verification. Verified results are summarised in Section 4. Record mapped results in the existing test plan and new test results under T1.24, without duplicating evidence.
 
 | ID | Risk | Test | Expected result | Dependency | Test plan ID |
 |---|---|---|---|---|---|
@@ -47,7 +47,7 @@ Run only against local development or authorised staging with synthetic accounts
 | ST08 | T1 | Request `/api/auth/me` with missing, expired or modified access token | 401; no user data | T1.09 | TC-03-06/08 |
 | ST09 | S2 | Refresh with valid token, then reuse the old refresh token | First refresh 200 with replacement cookies; old token rejected with 401 | T1.09 | New (T1.24) |
 | ST10 | S2 | Logout then attempt refresh using the previous session | Logout 200; cookies cleared; revoked refresh session returns 401 | T1.09 | New (T1.24) |
-| ST11 | T3 | Send state-changing authentication request with disallowed Origin | Request rejected; no session or account state changed; exact status to be confirmed | T1.09 | New (T1.24) |
+| ST11 | T3 | Send state-changing authentication request with disallowed Origin | Request rejected with 403 (`ForbiddenOrigin` in the contract [4]); no session or account state changed | T1.09 | New (T1.24) |
 | ST12 | E2 | Request `/api/admin/access` as Reader, unauthenticated user, Admin and Editor | Reader 403; unauthenticated 401; Admin and Editor 200 | T1.11 | TC-03-07/08/09 |
 | ST13 | T1, E2 | Attempt protected access with altered role claim | 401 for invalid token; no privileged access | T1.11 | New (T1.24) |
 | ST14 | I3 | Check direct App Service endpoint and production error responses | Direct access denied as designed (401); no stack trace or secrets in production errors | Staging | TC-03-10 |
@@ -56,12 +56,13 @@ Run only against local development or authorised staging with synthetic accounts
 
 ## 4. Open decisions and residual risks
 
-- Proposed access lifetime: 15 minutes; refresh lifetime: seven days; cooldown: 15 minutes. Verify actual implementation against team agreement.
-- Refresh session storage, rotation and revocation implementation must be confirmed in T1.09. Logout revokes refresh access; already issued access tokens may remain valid until expiry unless explicitly revoked.
+- Implemented in T1.09 [6]: access tokens last 15 minutes and refresh tokens seven days; login is blocked for 15 minutes after 5 failures for one email or 20 failures from one IP address.
+- Implemented in T1.09 [6]: refresh sessions are stored as hashes with a stable session ID, rotated on every refresh and revoked on logout. Access tokens already issued stay valid until they expire (at most 15 minutes) unless explicitly revoked.
+- Simultaneous login requests that arrive before the limit is reached can each be counted, so a burst can get one or two more attempts than the limit. Documented in T1.09 [6]; strict admission control is a hardening item for T2.15.
 - Trusted proxy hops and real client IP handling remain open architecture points; verify that forwarded headers cannot bypass throttling.
 - Duplicate-email 409 is required by the current API contract and remains an enumeration risk. Registration rate limiting and generic responses are recommendations, not completed controls.
 - The JSON request body limit of 100 KB is already implemented in app.js (T1.03). Audit logging remains a recommendation pending team confirmation. CMS sanitisation, media access and streaming proxy risks require future-sprint assessment.
-- T1.08 is merged [5]; its 14 automated tests (registration, login, validation, duplicate emails, generic errors) pass in CI. ST01 to ST05 are still to be run and recorded under T1.12 and T1.24. T1.09 and T1.11 controls are not assumed complete.
+- T1.08 and T1.09 are merged [5], [6], and their automated tests pass in CI with the rest of the API suite. On staging, the sixth failed login for one email returned 429 with `Retry-After: 900` (TC-03-05, recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md)); ST06 passes in CI against a synthetic account, including simulated cooldown recovery and the per-IP limit ([CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320)); staging account recovery and proxy verification remain pending. ST15 was checked on seeded staging after T1.13 and T1.14 (30/11/2026): an invalid article ID and `limit=101` both returned 400, and no draft, scheduled or unpublished article appeared ([docs/test-evidence/sprint-1/us-04.md](../test-evidence/sprint-1/us-04.md)); the other out-of-range paging values are covered by the automated tests. ST01 (TC-03-01) and ST05 (TC-03-04) pass in CI against a real MongoDB (T1.12, PR #27), recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md). ST13 passes in T1.11 CI (altered role claim rejected with 401; [CI run 46639761290](https://github.com/ed1thub/the-kk-factor/actions/runs/46639761290)). T1.24 CI also verifies ST07 cookie attributes in production mode, ST08 expired access rejection, ST09 refresh replay rejection, ST12 role enforcement and the local error sanitisation part of ST14. See [US-03 test evidence](../test-evidence/sprint-1/us-03.md) for results and remaining staging checks. Other unverified cases remain pending.
 
 ## 5. References
 
@@ -74,3 +75,5 @@ Run only against local development or authorised staging with synthetic accounts
 [4] G1_Mel, "OpenAPI contract (T1.22)," The KK Factor, 2026. [Online]. Available: [OpenAPI contract](../../server/docs/openapi.yaml).
 
 [5] G1_Mel, "Register and login endpoints (T1.08)," The KK Factor, 2026. [Online]. Available: https://github.com/ed1thub/the-kk-factor/pull/14
+
+[6] G1_Mel, "JWT cookie sessions and login throttling (T1.09)," The KK Factor, 2026. [Online]. Available: https://github.com/ed1thub/the-kk-factor/pull/20

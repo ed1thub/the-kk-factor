@@ -23,6 +23,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    services:
+      mongo:
+        # Same release series as staging Atlas (8.0) and docker-compose.yml. Patch updates within
+        # 8.0 only, so a new MongoDB release series cannot change CI without a pull request.
+        image: mongo:8.0
+        ports:
+          - 127.0.0.1:27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       # Third-party actions are pinned to a full commit SHA so a moved tag cannot change what runs.
       - name: Check out code
@@ -46,6 +59,7 @@ jobs:
         run: npm test
         env:
           NODE_ENV: test
+          RUN_AUTH_INTEGRATION: '1'
 
       - name: Build client
         run: npm run build

@@ -42,7 +42,7 @@ Every merge to `main` that passes CI is deployed automatically to the Azure stag
 ```
 client/     React (Vite) front end
 server/     Express API
-docs/       Test plan, Definition of Done checklist, staging environment and architecture diagrams
+docs/       Requirements, architecture diagrams, wireframes, threat model, test plan, Definition of Done and staging environment
 .github/    Pull request template, code owners, and the CI and deployment workflows
 ```
 
@@ -52,11 +52,13 @@ docs/       Test plan, Definition of Done checklist, staging environment and arc
 | --- | --- |
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
+| [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
 | [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the Sprint 1 API (T1.22) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
+| [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 
 ## Local setup
 
@@ -73,8 +75,10 @@ git clone https://github.com/ed1thub/the-kk-factor.git
 cd the-kk-factor
 npm install                          # installs client and server (npm workspaces)
 cp server/.env.example server/.env   # Windows PowerShell: copy server\.env.example server\.env
+# Configure both JWT signing secrets in server/.env before starting the API.
 npm run db:up                        # starts MongoDB in Docker on localhost:27017
 npm run dev                          # starts the API and the client together
+npm run seed                         # optional: loads the six categories and sample articles
 ```
 
 - Client: http://localhost:5173
@@ -87,10 +91,19 @@ The home page shows the API and database status. "Database: connected" means eve
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Runs the API (port 4000) and client (port 5173) with auto-reload |
-| `npm run db:up` / `npm run db:down` | Starts or stops the local MongoDB container |
+| `npm run db:up` / `npm run db:down` | Starts or stops the local MongoDB container (MongoDB 8.0, the same release series as staging Atlas) |
+| `npm run seed` | Loads the six categories and labelled sample articles into the local database (safe to run again; see `server/scripts/README.md`) |
 | `npm test` | Runs the API tests (Jest and Supertest) |
 | `npm run lint` | Lints the client and server (warnings fail the check) |
 | `npm run build` | Builds the client for production |
+
+If you ran `npm run db:up` before the image was pinned to MongoDB 8.0 (01/12/2026), your local data was created by a newer MongoDB and the 8.0 container may refuse to start. Local data is test data only, so reset it and reload the samples:
+
+```bash
+docker compose down -v    # removes the local database volume
+npm run db:up
+npm run seed
+```
 
 ### Environment variables
 
@@ -104,16 +117,210 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (healthRoutes.js and authRoutes.js; article routes to come)
-    controllers/    Request handlers (healthController.js and authController.js; more to come)
-    middleware/     Shared middleware (errorMiddleware.js and validateAuth.js; JWT and role middleware to come)
-    models/         Mongoose schemas (User.js; more to come)
+    routes/         Route files, mounted under /api (health, auth, admin and news)
+    controllers/    Request handlers (health, auth, admin and news)
+    middleware/     Error handling, JWT authentication, role-based authorisation, input validation and Origin validation
+    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category and Article)
+    utils/          JWT tokens, cookies, refresh sessions and login throttling
   scripts/          One-off scripts such as the database seed
+  integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
 ```
 
 Each folder that is still empty has a short README saying which task fills it.
+
+## Authentication and session security (T1.09)
+
+### JWT configuration
+
+The API requires two separate JWT signing secrets:
+
+- `JWT_ACCESS_SECRET`
+- `JWT_REFRESH_SECRET`
+
+Both secrets must contain at least 64 characters and must be different.
+
+Generate each secret separately using:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(64).toString('hex'))"
+```
+
+Configure the generated values in `server/.env`.
+Never commit or share real signing secrets.
+
+### Authentication endpoints
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | `/api/auth/register` | Register a Reader account |
+| POST | `/api/auth/login` | Authenticate and issue cookies |
+| POST | `/api/auth/refresh` | Rotate authentication tokens |
+| POST | `/api/auth/logout` | Revoke refresh session and clear cookies |
+| GET | `/api/auth/me` | Retrieve the authenticated user |
+
+### News endpoints (T1.13)
+
+Public and read-only; no login needed. Only published articles are returned.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/categories` | List categories in navigation order |
+| GET | `/api/articles?category=&page=&limit=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10) |
+| GET | `/api/articles/{id}` | Read one published article (404 if missing or not published) |
+
+### Security features
+
+- Bcrypt password hashing with 12 salt rounds.
+- JWT access tokens expire after 15 minutes.
+- Refresh tokens expire after seven days.
+- Separate JWT signing secrets.
+- HttpOnly cookies with SameSite=Lax.
+- Secure cookies enabled in production.
+- Refresh token rotation and server-side session revocation.
+- Signed, stable session identifiers preserved during refresh token rotation.
+- SHA-256 hashed refresh tokens stored in MongoDB.
+- CSRF Origin allowlist validation.
+- Independent email and IP-based login throttling.
+- Five failed login attempts per email address trigger a 15-minute cooldown.
+- Twenty failed login attempts per IP address trigger a 15-minute cooldown.
+- HTTP 429 responses include a Retry-After header.
+- MongoDB unique and TTL indexes.
+
+### Frontend integration
+
+Authentication requests must include credentials when cookies
+are required. Authentication POST requests require an Origin
+header matching the configured allowlist.
+
+JWT tokens are managed through HttpOnly cookies rather than
+browser localStorage.
+
+### Security considerations
+
+Previously issued access tokens may remain valid until their
+15-minute expiry after logout.
+
+Refresh tokens contain a signed, stable session identifier
+that is preserved during token rotation. Logout revokes the
+session by its identifier and associated user ID, preventing
+further refreshes even when logout and token rotation occur
+concurrently.
+
+A previously rotated but still valid refresh token can revoke
+its own session but cannot be used to obtain new tokens.
+
+Counter updates are atomic, but simultaneous login requests
+admitted before the threshold is reached may exceed the
+configured failure limits. Local testing confirmed that six
+simultaneous failed login requests returned HTTP 401, while
+the subsequent request returned HTTP 429 with a Retry-After
+value of 900 seconds.
+
+Production deployments require HTTPS, secured MongoDB access,
+separate JWT signing secrets and NODE_ENV=production.
+
+Azure trusted proxy configuration and secure cookie behaviour
+must be verified on the staging environment after deployment.
+
+### Testing
+
+T1.09 local verification includes:
+
+- 72 passing automated tests across six test suites.
+- Manual authentication and API security testing.
+- Independent MongoDB email and IP throttling verification.
+- Simultaneous login request testing.
+- Refresh-before-logout and logout-before-refresh verification.
+- Five successful concurrent logout and refresh HTTP test rounds.
+- Zero lint warnings and errors.
+
+Run backend tests using:
+
+```bash
+npm run test -w server -- --runInBand
+```
+### Role-based access control (T1.11)
+
+The backend implements reusable role-based access control
+(RBAC) middleware for protected API endpoints.
+
+- Supports Admin, Editor and Reader roles.
+- Authentication is performed before authorisation.
+- Permissions are determined by the user's current MongoDB role.
+- Client-supplied roles and JWT role claims are not trusted.
+- Unauthenticated requests return HTTP 401.
+- Users with insufficient permissions receive HTTP 403.
+- Invalid, expired and manipulated JWTs are rejected.
+- Role changes take effect on subsequent protected requests
+  without requiring a newly issued access token.
+
+#### Protected endpoint
+
+| Endpoint | Admin | Editor | Reader | Unauthenticated |
+| --- | --- | --- | --- | --- |
+| GET /api/admin/access | 200 | 200 | 403 | 401 |
+
+#### T1.11 local verification
+
+- 18 dedicated automated RBAC tests passed.
+- 144 automated tests passed across nine test suites,
+  with one opt-in integration test skipped by default.
+- Real MongoDB 8.0.38 and HTTP permission testing passed.
+- Admin and Editor access returned HTTP 200.
+- Reader access returned HTTP 403.
+- Unauthenticated access returned HTTP 401.
+- Manipulated JWT role claims returned HTTP 401.
+- Admin-to-Reader demotion correctly revoked privileged
+  access while using the same access token.
+- Temporary synthetic test accounts were removed.
+- Zero lint warnings and errors.
+- 145 automated tests passed across ten test suites
+  with RUN_AUTH_INTEGRATION=1 enabled.
+- All three native MongoDB authentication integration
+  test cases passed (TC-03-01, TC-03-02 and TC-03-04).
+- Frontend production build completed successfully.
+- Zero skipped or failed tests in the integration-enabled run.
+
+The reusable authorisation middleware provides the foundation
+for protected CMS and administrative functionality in future sprints.
+
+Staging verification remains pending deployment and security review.
+
+### Real MongoDB authentication integration tests (T1.12 and T1.24)
+
+The existing mocked unit and API tests run with `npm test`. The additional
+real-database suite covers TC-03-01 through TC-03-09 and the local part of TC-03-10 in the
+[Sprint 1 test plan](docs/test-plan.md). CI enables it with
+`RUN_AUTH_INTEGRATION=1` and a disposable MongoDB 8.0 service, the same release series as staging Atlas.
+
+For local verification, start MongoDB with `npm run db:up` and wait until
+the container is healthy. Then run from the repository root:
+
+```bash
+RUN_AUTH_INTEGRATION=1 npm run test -w server -- --runInBand
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:RUN_AUTH_INTEGRATION = '1'
+npm run test -w server -- --runInBand
+Remove-Item Env:RUN_AUTH_INTEGRATION
+```
+
+The suite connects only to localhost:27017, creates a uniquely named test
+database and drops only that database on completion. It uses synthetic
+accounts and randomly generated signing secrets, never staging credentials.
+If enabled but MongoDB is unavailable, the suite fails rather than silently
+skipping. Without the opt-in variable the real-database suite is skipped.
+The native integration file enables production-mode settings (`env.isProduction = true`) for all tests, including secure cookie flags and sanitised errors. It does not connect to a production database.
+
+T1.24 adds cookie attribute checks, email throttling and simulated cooldown recovery, IP throttling across distinct emails, expired access tokens and refresh replay rejection, current database role enforcement (including demotion using the same token), unauthenticated access rejection and a controlled local server error. All nine native cases passed in [CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320). HTTPS staging verification remains pending.
+
+See [API documentation](server/docs/README.md) and the
+[OpenAPI contract](server/docs/openapi.yaml) for further details.
 
 ## Contributing
 
