@@ -104,6 +104,8 @@ az webapp show -g rg-kkfactor-staging -n kkfactor-api-stg-32326 --query possible
 | Six failed logins for one email (TC-03-05) | Attempts 1 to 5 returned 401; attempt 6 returned 429 with `Retry-After: 900` |
 | Trusted proxy hop count | Not yet verified: the API does not expose the client IP it sees (open point, T1.09) |
 
+**After the T1.11 and T1.24 deployments (02/12/2026):** both deployments succeeded. Through the static web app, `/api/health` reported the database connected and `GET /api/admin/access` without cookies returned 401 "Authentication required".
+
 ## 5. Cost control
 
 Prices are Azure list prices in AUD (Azure Retail Prices API, 28/11/2026).
