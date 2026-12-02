@@ -77,7 +77,7 @@ See [US-03 test evidence](../test-evidence/sprint-1/us-03.md) for the detailed H
 | ST10 | Logout and previous refresh token rejection pass; cookie clearing not separately inspected. |
 | ST11 | Disallowed Origin returns 403 and existing session remains usable; exact state equality not independently checked. |
 | ST12 | Reader 403, unauthenticated 401, Admin and Editor 200 pass. |
-| ST14 | Team lead reported sanitised 400/413/404 responses on staging (PR #36); controlled 500 passes in CI only. Direct App Service access denial remains unverified by this run. |
+| ST14 | Team lead reported sanitised 400/413/404 responses on staging (PR #36); controlled 500 passes in CI only. Direct App Service access denial was not retested in this run; it was verified on 28/11/2026 (direct HTTPS request to the API returned 401, [docs/staging.md](../staging.md), Section 4). |
 | ST16 | Security log traceability remains pending. |
 
 Other unverified cases retain their previous status. Temporary staging account cleanup awaits team lead confirmation.
