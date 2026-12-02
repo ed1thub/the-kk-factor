@@ -92,6 +92,7 @@ The home page shows the API and database status. "Database: connected" means eve
 | --- | --- |
 | `npm run dev` | Runs the API (port 4000) and client (port 5173) with auto-reload |
 | `npm run db:up` / `npm run db:down` | Starts or stops the local MongoDB container (MongoDB 8.0, the same release series as staging Atlas) |
+| `npm run test-accounts -- create` / `remove` | Creates (or resets) or removes the three synthetic role test accounts for security testing; prints new passwords once (see `server/scripts/README.md`) |
 | `npm run seed` | Loads the six categories and labelled sample articles into the local database (safe to run again; see `server/scripts/README.md`) |
 | `npm test` | Runs the API tests (Jest and Supertest) |
 | `npm run lint` | Lints the client and server (warnings fail the check) |
@@ -291,7 +292,7 @@ Staging verification remains pending deployment and security review.
 ### Real MongoDB authentication integration tests (T1.12 and T1.24)
 
 The existing mocked unit and API tests run with `npm test`. The additional
-real-database suite covers TC-03-01 through TC-03-09 and the local part of TC-03-10 in the
+real-database suite covers TC-03-01 to TC-03-07, TC-03-09, the admin-endpoint part of TC-03-08 and the local part of TC-03-10 in the
 [Sprint 1 test plan](docs/test-plan.md). CI enables it with
 `RUN_AUTH_INTEGRATION=1` and a disposable MongoDB 8.0 service, the same release series as staging Atlas.
 

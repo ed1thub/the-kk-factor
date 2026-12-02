@@ -14,6 +14,7 @@
     "build": "npm run build -w client",
     "test": "npm test -w server",
     "seed": "npm run seed -w server",
+    "test-accounts": "npm run test-accounts -w server --",
     "lint": "npm run lint -w client && npm run lint -w server"
   },
   "engines": {
