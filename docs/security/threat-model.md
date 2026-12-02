@@ -2,7 +2,7 @@
 
 **Project:** The KK Factor | **Sprint:** 1 | **Story:** US-02 / US-03  
 **Owner:** Anas Delowar  
-**Status:** Proposed controls and planned tests; pending peer review and execution.
+**Status:** Peer-reviewed threat model; automated verification recorded below, with staging checks pending.
 
 ## 1. Scope and architecture
 
@@ -18,7 +18,7 @@ OWASP references use the Top 10:2025 [1], consistent with the project test plan.
 
 | ID | STRIDE | Threat and affected component | Priority | Proposed control / verification | OWASP 2025 |
 |---|---|---|---|---|---|
-| S1 | Spoofing | Password guessing or credential reuse at login | High | bcrypt cost 12; generic login errors; throttle after five failures by email and IP | A07 Authentication Failures |
+| S1 | Spoofing | Password guessing or credential reuse at login | High | bcrypt cost 12; generic login errors; throttle after five failures per email or twenty per IP | A07 Authentication Failures |
 | S2 | Spoofing | Stolen or replayed refresh token | High | Short-lived access tokens; refresh rotation, server-side revocation and secure cookies | A07 |
 | T1 | Tampering | Modified JWT or untrusted role claims | High | Verify signature, expiry and token purpose; reject invalid tokens | A04 Cryptographic Failures; A01 Broken Access Control |
 | T2 | Tampering | Malformed input or NoSQL operators in API requests | High | Validate types, allowed fields and query parameters server-side | A05 Injection |
@@ -33,7 +33,7 @@ OWASP references use the Top 10:2025 [1], consistent with the project test plan.
 
 ## 3. Planned security test cases
 
-Run only against local development or authorised staging with synthetic accounts. Use Jest/Supertest for automation and browser developer tools for cookie verification. No results are claimed here. Record mapped results in the existing test plan and new test results under T1.24, without duplicating evidence.
+Run only against local development or authorised staging with synthetic accounts. Use Jest/Supertest for automation and browser developer tools for cookie verification. Verified results are summarised in Section 4. Record mapped results in the existing test plan and new test results under T1.24, without duplicating evidence.
 
 | ID | Risk | Test | Expected result | Dependency | Test plan ID |
 |---|---|---|---|---|---|
@@ -62,7 +62,7 @@ Run only against local development or authorised staging with synthetic accounts
 - Trusted proxy hops and real client IP handling remain open architecture points; verify that forwarded headers cannot bypass throttling.
 - Duplicate-email 409 is required by the current API contract and remains an enumeration risk. Registration rate limiting and generic responses are recommendations, not completed controls.
 - The JSON request body limit of 100 KB is already implemented in app.js (T1.03). Audit logging remains a recommendation pending team confirmation. CMS sanitisation, media access and streaming proxy risks require future-sprint assessment.
-- T1.08 and T1.09 are merged [5], [6], and their automated tests pass in CI with the rest of the API suite. On staging, the sixth failed login for one email returned 429 with `Retry-After: 900` (TC-03-05, recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md)); ST06 still needs its run with a synthetic account and the recovery check. ST15 was checked on seeded staging after T1.13 and T1.14 (30/11/2026): an invalid article ID and `limit=101` both returned 400, and no draft, scheduled or unpublished article appeared ([docs/test-evidence/sprint-1/us-04.md](../test-evidence/sprint-1/us-04.md)); the other out-of-range paging values are covered by the automated tests. ST01 (TC-03-01) and ST05 (TC-03-04) pass in CI against a real MongoDB (T1.12, PR #27), recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md). The other security test cases are still to be run and recorded under T1.24. T1.11 controls are not assumed complete.
+- T1.08 and T1.09 are merged [5], [6], and their automated tests pass in CI with the rest of the API suite. On staging, the sixth failed login for one email returned 429 with `Retry-After: 900` (TC-03-05, recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md)); ST06 passes in CI against a synthetic account, including simulated cooldown recovery and the per-IP limit ([CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320)); staging account recovery and proxy verification remain pending. ST15 was checked on seeded staging after T1.13 and T1.14 (30/11/2026): an invalid article ID and `limit=101` both returned 400, and no draft, scheduled or unpublished article appeared ([docs/test-evidence/sprint-1/us-04.md](../test-evidence/sprint-1/us-04.md)); the other out-of-range paging values are covered by the automated tests. ST01 (TC-03-01) and ST05 (TC-03-04) pass in CI against a real MongoDB (T1.12, PR #27), recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md). ST13 passes in T1.11 CI (altered role claim rejected with 401; [CI run 46639761290](https://github.com/ed1thub/the-kk-factor/actions/runs/46639761290)). T1.24 CI also verifies ST07 cookie attributes in production mode, ST08 expired access rejection, ST09 refresh replay rejection, ST12 role enforcement and the local error sanitisation part of ST14. See [US-03 test evidence](../test-evidence/sprint-1/us-03.md) for results and remaining staging checks. Other unverified cases remain pending.
 
 ## 5. References
 
