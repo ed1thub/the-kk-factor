@@ -160,3 +160,24 @@ The Atlas IP access list admits only the App Service, so the seed runs from the 
 The script reads `MONGODB_URI` from the App Service settings, so no secret is typed or shown. Running it again replaces only the seed author's sample articles (see `server/scripts/README.md`).
 
 **First seed (30/11/2026).** Run after PR #25 was deployed (10:22:46 UTC). It reported the staging Atlas cluster and the `kkfactor` database as its target, then `Done: 6 categories, 27 sample articles (24 published).` Before seeding, `/api/categories` returned `[]` and `/api/articles` returned `total: 0`; afterwards both returned the seeded data (TC-04-01 and TC-04-02, recorded in [docs/test-evidence/sprint-1/us-04.md](test-evidence/sprint-1/us-04.md)).
+
+## 8. Role test accounts for security testing (T1.24)
+
+Public registration only creates Readers, so the Admin, Editor and Reader accounts for the role tests (TC-03-07 to TC-03-09) come from `server/scripts/testAccounts.js`, as the test plan requires. The accounts are synthetic: `tc03.admin@example.com`, `tc03.editor@example.com` and `tc03.reader@example.com`.
+
+1. In the Azure portal, open `kkfactor-api-stg-32326`, then **Development Tools > SSH**, and select **Go**.
+2. Run:
+
+   ```bash
+   cd /home/site/wwwroot
+   node scripts/testAccounts.js create --yes --app-service-env
+   ```
+
+3. The script prints a new random password for each account, once, in that console only. Pass them privately to the tester; never commit, post or paste them into a document or chat. Running `create` again gives new passwords and signs out any existing sessions of these accounts.
+4. When the staging verification is finished, remove the accounts:
+
+   ```bash
+   node scripts/testAccounts.js remove --yes --app-service-env
+   ```
+
+The script can only change these three accounts. It never changes or deletes any other user.
