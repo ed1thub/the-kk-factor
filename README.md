@@ -123,7 +123,7 @@ server/
     models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category and Article)
     utils/          JWT tokens, cookies, refresh sessions and login throttling
   scripts/          One-off scripts such as the database seed
-  integration/      Authentication tests against a real MongoDB (T1.12), run in CI
+  integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
 ```
@@ -288,10 +288,10 @@ for protected CMS and administrative functionality in future sprints.
 
 Staging verification remains pending deployment and security review.
 
-### Real MongoDB authentication integration tests (T1.12)
+### Real MongoDB authentication integration tests (T1.12 and T1.24)
 
 The existing mocked unit and API tests run with `npm test`. The additional
-real-database suite covers TC-03-01, TC-03-02 and TC-03-04 in the
+real-database suite covers TC-03-01 through TC-03-09 and the local part of TC-03-10 in the
 [Sprint 1 test plan](docs/test-plan.md). CI enables it with
 `RUN_AUTH_INTEGRATION=1` and a disposable MongoDB 8.0 service, the same release series as staging Atlas.
 
@@ -315,7 +315,9 @@ database and drops only that database on completion. It uses synthetic
 accounts and randomly generated signing secrets, never staging credentials.
 If enabled but MongoDB is unavailable, the suite fails rather than silently
 skipping. Without the opt-in variable the real-database suite is skipped.
-Production cookie flags and negative security checks remain under T1.24.
+The native integration file enables production-mode settings (`env.isProduction = true`) for all tests, including secure cookie flags and sanitised errors. It does not connect to a production database.
+
+T1.24 adds cookie attribute checks, email throttling and simulated cooldown recovery, IP throttling across distinct emails, expired access tokens and refresh replay rejection, current database role enforcement (including demotion using the same token), unauthenticated access rejection and a controlled local server error. All nine native cases passed in [CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320). HTTPS staging verification remains pending.
 
 See [API documentation](server/docs/README.md) and the
 [OpenAPI contract](server/docs/openapi.yaml) for further details.
