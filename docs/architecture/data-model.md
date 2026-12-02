@@ -51,7 +51,7 @@ The radio directory itself is not stored. Visitors search the Radio Browser API 
 | `name` | String | Required, trimmed, 2 to 100 characters |
 | `email` | String | Required, unique, stored in lowercase, trimmed |
 | `passwordHash` | String | Required; bcrypt hash with 12 salt rounds; `select: false` |
-| `role` | String | `admin`, `editor` or `reader`; default `reader`. Public registration always creates a Reader; only an Admin assigns other roles |
+| `role` | String | `admin`, `editor` or `reader`; default `reader`. Public registration always creates a Reader; only an Admin assigns other roles. No role-management endpoint exists yet, so the synthetic role test accounts come from `server/scripts/testAccounts.js` (T1.24) |
 
 The API returns only `id`, `name`, `email` and `role` (the `User` schema in the contract).
 
