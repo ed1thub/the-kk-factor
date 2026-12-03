@@ -5,17 +5,18 @@ describe('Temporary proxy diagnostics', () => {
   let next
   let originalToken
 
-  function makeRequest(token) {
+  function makeRequest(token, port = '54321') {
     const headers = {
       'x-proxy-diagnostic': token,
-      'x-forwarded-for': '203.0.113.5:54321',
+      'x-forwarded-for': `203.0.113.5:${port}`,
       'x-client-ip': '203.0.113.5',
+      'x-client-port': port,
     }
 
     return {
       get: jest.fn(name => headers[name.toLowerCase()]),
-      ip: '203.0.113.5:54321',
-      ips: ['203.0.113.5:54321'],
+      ip: `203.0.113.5:${port}`,
+      ips: [`203.0.113.5:${port}`],
       socket: {
         remoteAddress: '127.0.0.1',
       },
@@ -76,7 +77,7 @@ describe('Temporary proxy diagnostics', () => {
     expect(next).toHaveBeenCalledTimes(2)
   })
 
-  it('logs only the approved IP information', () => {
+  it('logs only the approved IP and port information', () => {
     process.env.PROXY_DIAGNOSTIC_TOKEN = 'test-token'
 
     proxyDiagnostic(makeRequest('test-token'), {}, next)
@@ -90,6 +91,7 @@ describe('Temporary proxy diagnostics', () => {
     expect(JSON.parse(data)).toEqual({
       forwardedFor: '203.0.113.5:54321',
       clientIp: '203.0.113.5',
+      clientPort: '54321',
       expressIp: '203.0.113.5:54321',
       expressIps: ['203.0.113.5:54321'],
       socketAddress: '127.0.0.1',
@@ -99,13 +101,61 @@ describe('Temporary proxy diagnostics', () => {
     expect(next).toHaveBeenCalledTimes(1)
   })
 
-  it('captures only one authorised request per process', () => {
+  it('captures a maximum of three authorised requests per process', () => {
     process.env.PROXY_DIAGNOSTIC_TOKEN = 'test-token'
 
-    proxyDiagnostic(makeRequest('test-token'), {}, next)
-    proxyDiagnostic(makeRequest('test-token'), {}, next)
+    proxyDiagnostic(makeRequest('test-token', '54321'), {}, next)
+    proxyDiagnostic(makeRequest('test-token', '54322'), {}, next)
+    proxyDiagnostic(makeRequest('test-token', '54323'), {}, next)
+    proxyDiagnostic(makeRequest('test-token', '54324'), {}, next)
 
-    expect(logSpy).toHaveBeenCalledTimes(1)
-    expect(next).toHaveBeenCalledTimes(2)
+    expect(logSpy).toHaveBeenCalledTimes(3)
+    expect(next).toHaveBeenCalledTimes(4)
+
+    const capturedPorts = logSpy.mock.calls.map(
+      ([, data]) => JSON.parse(data).clientPort,
+    )
+
+    expect(capturedPorts).toEqual([
+      '54321',
+      '54322',
+      '54323',
+    ])
+  })
+
+  it('records null when X-Client-Port is absent', () => {
+    process.env.PROXY_DIAGNOSTIC_TOKEN = 'test-token'
+
+    const req = makeRequest('test-token')
+    const originalGet = req.get
+
+    req.get = jest.fn(name => {
+      if (name.toLowerCase() === 'x-client-port') {
+        return undefined
+      }
+
+      return originalGet(name)
+    })
+
+    proxyDiagnostic(req, {}, next)
+
+    const [, data] = logSpy.mock.calls[0]
+
+    expect(JSON.parse(data).clientPort).toBeNull()
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not consume captures for unauthorised requests', () => {
+    process.env.PROXY_DIAGNOSTIC_TOKEN = 'test-token'
+
+    proxyDiagnostic(makeRequest('wrong-token'), {}, next)
+    proxyDiagnostic(makeRequest(undefined), {}, next)
+
+    proxyDiagnostic(makeRequest('test-token', '54321'), {}, next)
+    proxyDiagnostic(makeRequest('test-token', '54322'), {}, next)
+    proxyDiagnostic(makeRequest('test-token', '54323'), {}, next)
+
+    expect(logSpy).toHaveBeenCalledTimes(3)
+    expect(next).toHaveBeenCalledTimes(5)
   })
 })
