@@ -60,7 +60,7 @@ Tests TC-01-01 to TC-01-03 are run from a team member's account, because the rep
 **Test data rules:**
 
 - Only seed data and test accounts. No real personal data.
-- One test account per role (Admin, Editor, Reader) is created by a setup script, never through public registration, because registration only creates Readers (OpenAPI contract, T1.22). Test passwords are kept in local `.env` files and GitHub Actions secrets, never in the repository.
+- One test account per role (Admin, Editor, Reader) is created by a setup script (`server/scripts/testAccounts.js`, T1.24; staging steps in docs/staging.md Section 8), never through public registration, because registration only creates Readers (OpenAPI contract, T1.22). Test passwords are kept in local `.env` files and GitHub Actions secrets, never in the repository.
 - Staging must run with `NODE_ENV=production`, so the tests in Section 5.3 see the same error handling as production.
 
 ## 4. Entry and exit criteria

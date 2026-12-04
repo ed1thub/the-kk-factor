@@ -2,7 +2,7 @@
 
 **Project:** The KK Factor | **Sprint:** 1 | **Story:** US-02 / US-03  
 **Owner:** Anas Delowar  
-**Status:** Peer-reviewed threat model; automated verification recorded below, with staging checks pending.
+**Status:** Peer-reviewed threat model; automated and staging verification recorded below; per-IP remediation pending.
 
 ## 1. Scope and architecture
 
@@ -62,7 +62,25 @@ Run only against local development or authorised staging with synthetic accounts
 - Trusted proxy hops and real client IP handling remain open architecture points; verify that forwarded headers cannot bypass throttling.
 - Duplicate-email 409 is required by the current API contract and remains an enumeration risk. Registration rate limiting and generic responses are recommendations, not completed controls.
 - The JSON request body limit of 100 KB is already implemented in app.js (T1.03). Audit logging remains a recommendation pending team confirmation. CMS sanitisation, media access and streaming proxy risks require future-sprint assessment.
-- T1.08 and T1.09 are merged [5], [6], and their automated tests pass in CI with the rest of the API suite. On staging, the sixth failed login for one email returned 429 with `Retry-After: 900` (TC-03-05, recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md)); ST06 passes in CI against a synthetic account, including simulated cooldown recovery and the per-IP limit ([CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320)); staging account recovery and proxy verification remain pending. ST15 was checked on seeded staging after T1.13 and T1.14 (30/11/2026): an invalid article ID and `limit=101` both returned 400, and no draft, scheduled or unpublished article appeared ([docs/test-evidence/sprint-1/us-04.md](../test-evidence/sprint-1/us-04.md)); the other out-of-range paging values are covered by the automated tests. ST01 (TC-03-01) and ST05 (TC-03-04) pass in CI against a real MongoDB (T1.12, PR #27), recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md). ST13 passes in T1.11 CI (altered role claim rejected with 401; [CI run 46639761290](https://github.com/ed1thub/the-kk-factor/actions/runs/46639761290)). T1.24 CI also verifies ST07 cookie attributes in production mode, ST08 expired access rejection, ST09 refresh replay rejection, ST12 role enforcement and the local error sanitisation part of ST14. See [US-03 test evidence](../test-evidence/sprint-1/us-03.md) for results and remaining staging checks. Other unverified cases remain pending.
+- T1.08 and T1.09 are merged [5], [6], and their automated tests pass in CI with the rest of the API suite. On staging, the sixth failed login for one email returned 429 with `Retry-After: 900` (TC-03-05, recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md)); ST06 passes in CI against a synthetic account, including simulated cooldown recovery and the per-IP limit ([CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320)); staging email cooldown recovery passed as reported by the tester; per-IP retest remains pending. On staging (03/12/2026), production error responses contained no stack trace or internal detail (ST14), but the per-IP part of ST06 failed: the per-IP login limit never triggers because the client address the API sees changes on every request. This is the T1.09 trusted proxy open point, now confirmed as a defect for a T1.09 follow-up; the per-email limit is unaffected. ST15 was checked on seeded staging after T1.13 and T1.14 (30/11/2026): an invalid article ID and `limit=101` both returned 400, and no draft, scheduled or unpublished article appeared ([docs/test-evidence/sprint-1/us-04.md](../test-evidence/sprint-1/us-04.md)); the other out-of-range paging values are covered by the automated tests. ST01 (TC-03-01) and ST05 (TC-03-04) pass in CI against a real MongoDB (T1.12, PR #27), recorded in [docs/test-evidence/sprint-1/us-03.md](../test-evidence/sprint-1/us-03.md). ST13 passes in T1.11 CI (altered role claim rejected with 401; [CI run 46639761290](https://github.com/ed1thub/the-kk-factor/actions/runs/46639761290)). T1.24 CI also verifies ST07 cookie attributes in production mode, ST08 expired access rejection, ST09 refresh replay rejection, ST12 role enforcement and the local error sanitisation part of ST14. See [US-03 test evidence](../test-evidence/sprint-1/us-03.md) for results and remaining staging checks. Other unverified cases remain pending.
+
+### Staging verification update (02/12/2026 UTC)
+
+See [US-03 test evidence](../test-evidence/sprint-1/us-03.md) for the detailed HTTP outcomes.
+
+| ID | Staging result |
+| --- | --- |
+| ST06 | Email threshold and reported cooldown recovery pass; per-IP threshold fails (High, T1.09 follow-up pending). CI per-IP pass does not establish staging proxy behaviour. |
+| ST07 | HTTPS cookie attributes pass; cookie-only response behaviour also covered in CI. |
+| ST08 | Missing/expired session rejected with 401; refresh restores access. Explicit expired and modified JWT rejection covered by automated tests; expired cookie may have been removed by the staging client. |
+| ST09 | Refresh rotation and old refresh replay rejection pass. |
+| ST10 | Logout and previous refresh token rejection pass; cookie clearing not separately inspected. |
+| ST11 | Disallowed Origin returns 403 and existing session remains usable; exact state equality not independently checked. |
+| ST12 | Reader 403, unauthenticated 401, Admin and Editor 200 pass. |
+| ST14 | Team lead reported sanitised 400/413/404 responses on staging (PR #36); controlled 500 passes in CI only. Direct App Service access denial was not retested in this run; it was verified on 28/11/2026 (direct HTTPS request to the API returned 401, [docs/staging.md](../staging.md), Section 4). |
+| ST16 | Security log traceability remains pending. |
+
+Other unverified cases retain their previous status. Temporary staging account cleanup awaits team lead confirmation.
 
 ## 5. References
 

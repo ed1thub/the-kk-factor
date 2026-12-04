@@ -102,7 +102,9 @@ az webapp show -g rg-kkfactor-staging -n kkfactor-api-stg-32326 --query possible
 | `POST /api/auth/refresh` without cookies | 401 |
 | `POST /api/auth/logout` without a session | 200 |
 | Six failed logins for one email (TC-03-05) | Attempts 1 to 5 returned 401; attempt 6 returned 429 with `Retry-After: 900` |
-| Trusted proxy hop count | Not yet verified: the API does not expose the client IP it sees (open point, T1.09) |
+| Trusted proxy hop count | Not yet verified: the API does not expose the client IP it sees (open point, T1.09). Checked on 03/12/2026: the per-IP login limit never triggers on staging, so the client address seen by the API changes on every request; see `docs/test-evidence/sprint-1/us-03.md` |
+
+**After the T1.11 and T1.24 deployments (02/12/2026):** both deployments succeeded. Through the static web app, `/api/health` reported the database connected and `GET /api/admin/access` without cookies returned 401 "Authentication required".
 
 ## 5. Cost control
 
@@ -160,3 +162,24 @@ The Atlas IP access list admits only the App Service, so the seed runs from the 
 The script reads `MONGODB_URI` from the App Service settings, so no secret is typed or shown. Running it again replaces only the seed author's sample articles (see `server/scripts/README.md`).
 
 **First seed (30/11/2026).** Run after PR #25 was deployed (10:22:46 UTC). It reported the staging Atlas cluster and the `kkfactor` database as its target, then `Done: 6 categories, 27 sample articles (24 published).` Before seeding, `/api/categories` returned `[]` and `/api/articles` returned `total: 0`; afterwards both returned the seeded data (TC-04-01 and TC-04-02, recorded in [docs/test-evidence/sprint-1/us-04.md](test-evidence/sprint-1/us-04.md)).
+
+## 8. Role test accounts for security testing (T1.24)
+
+Public registration only creates Readers, so the Admin, Editor and Reader accounts for the role tests (TC-03-07 to TC-03-09) come from `server/scripts/testAccounts.js`, as the test plan requires. The accounts are synthetic: `tc03.admin@example.com`, `tc03.editor@example.com` and `tc03.reader@example.com`.
+
+1. In the Azure portal, open `kkfactor-api-stg-32326`, then **Development Tools > SSH**, and select **Go**.
+2. Run:
+
+   ```bash
+   cd /home/site/wwwroot
+   node scripts/testAccounts.js create --yes --app-service-env
+   ```
+
+3. The script prints a new random password for each account, once, in that console only. Pass them privately to the tester; never commit, post or paste them into a document or chat. Running `create` again gives new passwords and signs out any existing sessions of these accounts.
+4. When the staging verification is finished, remove the accounts:
+
+   ```bash
+   node scripts/testAccounts.js remove --yes --app-service-env
+   ```
+
+The script can only change these three accounts. It never changes or deletes any other user.
