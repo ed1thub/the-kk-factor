@@ -1,4 +1,6 @@
 import { useRef } from "react";
+import { Link } from "react-router-dom";
+import { categories } from "../data/categories";
 
 export default function Menu() {
   const dialogRef = useRef(null);
@@ -32,6 +34,10 @@ export default function Menu() {
         className="menu-dialog"
         ref={dialogRef}
         aria-labelledby="menu-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          closeMenu();
+        }}
         onClick={(event) => {
           if (event.target === event.currentTarget) {
             closeMenu();
@@ -47,27 +53,56 @@ export default function Menu() {
               type="button"
               onClick={closeMenu}
               aria-label="Close navigation menu"
-              autoFocus
             >
-              ×
+              &times;
             </button>
           </div>
 
           <nav aria-label="Main navigation">
             <p className="menu-label">EXPLORE</p>
 
-            <a href="/" onClick={closeMenu}>Home</a>
-            <a href="/#latest" onClick={closeMenu}>Latest News</a>
-            <a href="/#radio" onClick={closeMenu}>Radio</a>
-            <a href="/#music" onClick={closeMenu}>Music</a>
+            <Link to="/" onClick={closeMenu}>Home</Link>
+
+            <Link to="/breaking-news" onClick={closeMenu}>
+              Breaking News
+            </Link>
+
+            <p className="menu-label">CATEGORIES</p>
+
+            {categories.map((category) => (
+              <Link
+                key={category.slug}
+                to={`/category/${category.slug}`}
+                onClick={closeMenu}
+              >
+                {category.name}
+              </Link>
+            ))}
+
+            <p className="menu-label">LISTEN</p>
+
+            <a href="/#radio" onClick={closeMenu}>
+              Live Radio
+            </a>
+
+            <a href="/#music" onClick={closeMenu}>
+              Music
+            </a>
 
             <p className="menu-label">ACCOUNT</p>
 
-            <a href="/login" onClick={closeMenu}>Log in</a>
-            <a href="/register" onClick={closeMenu}>Create account</a>
+            <Link to="/login" onClick={closeMenu}>
+              Log in
+            </Link>
+
+            <Link to="/register" onClick={closeMenu}>
+              Create account
+            </Link>
           </nav>
 
-          <p className="menu-footer">THE DIGITAL EDITION</p>
+          <p className="menu-footer">
+            THE DIGITAL EDITION
+          </p>
         </div>
       </dialog>
     </>

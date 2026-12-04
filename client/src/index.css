@@ -577,3 +577,260 @@ body:has(.menu-dialog[open]) {
     transition: none;
   }
 }
+
+/* T1.15 HEADER UPDATES */
+
+.brand-title {
+  display: block;
+  font-family: var(--serif);
+  font-size: clamp(40px, 9.5vw, 145px);
+  font-weight: 400;
+  line-height: .95;
+  letter-spacing: -.055em;
+  text-decoration: none;
+}
+
+.top-toolbar {
+  justify-content: space-between;
+  gap: 15px;
+  padding: 8px 0;
+}
+
+.header-search {
+  width: min(220px, 60%);
+}
+
+.header-search input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.header-search input:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.category-nav {
+  justify-content: safe center;
+}
+
+.category-nav a.active {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.utility-bar a {
+  text-decoration: none;
+}
+
+
+
+/* T1.15 BREAKING NEWS */
+
+.breaking-ticker {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.breaking-ticker strong {
+  flex-shrink: 0;
+  background: #a51d24;
+  color: white;
+  padding: 8px 10px;
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+
+.breaking-ticker span:last-child {
+  margin-left: auto;
+}
+
+.breaking-ticker:hover span {
+  text-decoration: underline;
+}
+
+/* ARTICLE COMPONENTS */
+
+.article-link {
+  display: block;
+  text-decoration: none;
+}
+
+.article-link:hover h2,
+.article-link:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.image-placeholder {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  background: #e5e3dc;
+  color: #55534e;
+  font-family: var(--serif);
+  font-size: clamp(20px, 3vw, 40px);
+}
+
+.article-link .eyebrow {
+  margin-top: 15px;
+}
+
+.article-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.section-heading h1 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: .16em;
+}
+
+.page-message {
+  padding: 40px 0;
+}
+
+@media (max-width: 1000px) {
+  .article-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .article-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .breaking-ticker {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .breaking-ticker strong {
+    font-size: 9px;
+    padding: 7px;
+  }
+}
+
+/* CATEGORY AND BREAKING NEWS PAGES */
+
+.page-heading {
+  padding: 35px 0 25px;
+  margin-bottom: 30px;
+  border-bottom: 3px double var(--ink);
+}
+
+.page-heading h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(45px, 7vw, 90px);
+  font-weight: 400;
+  letter-spacing: -.04em;
+}
+
+.page-heading > p:last-child {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.breaking-label {
+  color: #a51d24;
+}
+
+/* ARTICLE PAGE */
+
+.article-page {
+  max-width: 850px;
+  margin: 40px auto;
+}
+
+.article-page h1 {
+  margin: 20px 0;
+  font-family: var(--serif);
+  font-size: clamp(38px, 6vw, 76px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.article-intro {
+  font-family: var(--serif);
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.article-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 18px 0;
+  margin-bottom: 25px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-size: 12px;
+}
+
+.article-meta p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.save-button {
+  padding: 12px 16px;
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.save-button:disabled {
+  cursor: not-allowed;
+}
+
+.article-body {
+  max-width: 700px;
+  margin: 35px auto;
+  font-family: Georgia, serif;
+  font-size: 19px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 650px) {
+  .article-page {
+    margin: 25px auto;
+  }
+
+  .article-body {
+    font-size: 17px;
+  }
+
+  .article-meta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

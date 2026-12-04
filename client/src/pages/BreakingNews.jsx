@@ -1,0 +1,59 @@
+import { useEffect, useState } from "react";
+import { getBreakingArticles } from "../lib/news";
+import ArticleCard from "../components/ArticleCard";
+
+export default function BreakingNews() {
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    getBreakingArticles()
+      .then((data) => {
+        if (active) setArticles(data);
+      })
+      .catch(() => {
+        if (active) setError("Unable to load breaking news.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <section>
+      <div className="page-heading">
+        <p className="eyebrow breaking-label">
+          DEVELOPING STORIES
+        </p>
+
+        <h1>Breaking News</h1>
+
+        <p>The latest breaking stories from The KK Factor.</p>
+      </div>
+
+      {loading ? (
+        <p role="status">Loading breaking news...</p>
+      ) : error ? (
+        <p role="alert">{error}</p>
+      ) : articles.length === 0 ? (
+        <p>No breaking news at the moment.</p>
+      ) : (
+        <div className="article-grid">
+          {articles.map((article) => (
+            <ArticleCard
+              key={article.id}
+              article={article}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
