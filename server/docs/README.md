@@ -105,11 +105,36 @@ T1.09 local verification includes:
 - Five successful concurrent logout and refresh HTTP test rounds.
 - Zero lint warnings and errors.
 
-Azure trusted proxy configuration and secure cookie behaviour
-must be verified on the staging environment after deployment.
+### T1.09 trusted proxy follow-up
 
-Production deployment configuration remains subject to
-Azure verification and team security review.
+Staging diagnostics in PR #39 confirmed that the original one-hop
+proxy configuration selected the Static Web Apps address with a
+changing source port instead of the real client address.
+
+The permanent correction includes:
+
+- Two trusted proxy hops in production.
+- Forwarded-header trust disabled in local development.
+- A reusable getClientIp helper in src/utils/clientIp.js.
+- IP validation using Node.js net.isIP.
+- IPv4 and IPv6 normalisation before login counter hashing.
+- Rejection of invalid selected addresses with HTTP 400.
+- Removal of temporary diagnostic middleware and tests.
+
+Local verification on 04/12/2026:
+
+- 29 client IP normalisation and proxy selection tests passed.
+- 20 login throttling tests passed, including four new regressions.
+- 183 automated tests passed across 12 test suites.
+- All 10 native MongoDB integration cases passed.
+- The twenty-first failed login returned HTTP 429 despite changing
+  forwarded source ports and distinct email addresses.
+- Zero lint warnings and errors.
+- Production build and dependency audits passed.
+
+Final Azure staging retesting remains pending under T1.27.
+
+See [trusted proxy test evidence](../../docs/test-evidence/sprint-1/t1.09-trusted-proxy.md).
 
 ### T1.11 local verification
 

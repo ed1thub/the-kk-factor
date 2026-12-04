@@ -106,6 +106,40 @@ az webapp show -g rg-kkfactor-staging -n kkfactor-api-stg-32326 --query possible
 
 **After the T1.11 and T1.24 deployments (02/12/2026):** both deployments succeeded. Through the static web app, `/api/health` reported the database connected and `GET /api/admin/access` without cookies returned 401 "Authentication required".
 
+### T1.09 trusted proxy remediation (04/12/2026)
+
+The staging per-IP throttling failure recorded in PR #36 was
+investigated using temporary diagnostics deployed through PR #39.
+
+The diagnostics confirmed:
+
+- Requests reach Express through Static Web Apps and App Service.
+- The original one-hop setting selected the Static Web Apps address.
+- Forwarded addresses included changing source ports.
+- The real client address appeared second from the right in the
+  observed X-Forwarded-For chains.
+- Spoofed entries appeared before the legitimate Azure entries.
+
+The permanent correction uses two trusted proxy hops in production
+and validates and normalises the selected client IP before generating
+login counter keys.
+
+Direct App Service access must remain restricted to the linked
+Static Web App. Any future change to the proxy topology requires
+reverification of the trusted proxy configuration.
+
+Temporary diagnostic middleware and tests have been removed from
+the follow-up implementation. Removal of the temporary Azure
+diagnostic setting was reported as underway by the team lead.
+
+Local testing confirms HTTP 429 on the twenty-first failed login
+despite changing forwarded ports and distinct email addresses.
+
+**Status:** Local remediation verified; permanent fix deployment
+and T1.27 staging retest pending.
+
+See [T1.09 test evidence](test-evidence/sprint-1/t1.09-trusted-proxy.md).
+
 ## 5. Cost control
 
 Prices are Azure list prices in AUD (Azure Retail Prices API, 28/11/2026).

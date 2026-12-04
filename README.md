@@ -222,8 +222,23 @@ value of 900 seconds.
 Production deployments require HTTPS, secured MongoDB access,
 separate JWT signing secrets and NODE_ENV=production.
 
-Azure trusted proxy configuration and secure cookie behaviour
-must be verified on the staging environment after deployment.
+Azure staging diagnostics (PR #39) confirmed that requests pass
+through Static Web Apps and App Service before reaching Express.
+
+The T1.09 follow-up configures two trusted proxy hops in production
+and normalises client IP addresses before generating hashed login
+counter keys. IPv4 source ports, bracketed IPv6 and IPv4-mapped
+IPv6 addresses are handled consistently.
+
+Regression testing confirms that changing source ports do not
+bypass the per-IP login limit and spoofed entries preceding the
+trusted Azure proxy chain are ignored.
+
+Direct App Service access must remain restricted to the linked
+Static Web App. Final staging verification remains pending under
+T1.27.
+
+See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-trusted-proxy.md).
 
 ### Testing
 
