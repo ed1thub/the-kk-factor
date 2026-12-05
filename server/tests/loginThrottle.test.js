@@ -335,3 +335,136 @@ describe('Login throttling API protection', () => {
     expect(LoginAttempt.updateOne).not.toHaveBeenCalled()
   })
 })
+
+describe('Azure proxy login throttling regression (T1.09)', () => {
+  let originalTrustProxy
+
+  const clientIp = '203.0.113.105'
+  const swaIp = '13.75.34.197'
+  const spoofedIp = '198.51.100.7'
+
+  beforeEach(() => {
+    originalTrustProxy = app.get('trust proxy')
+    app.set('trust proxy', 2)
+
+    jest.spyOn(User, 'findOne').mockReturnValue({
+      select: jest.fn().mockResolvedValue(null),
+    })
+  })
+
+  afterEach(() => {
+    app.set('trust proxy', originalTrustProxy)
+  })
+
+  function failedLogin(forwardedFor, loginEmail) {
+    return request(app)
+      .post('/api/auth/login')
+      .set('Origin', allowedOrigin)
+      .set('X-Forwarded-For', forwardedFor)
+      .send({
+        email: loginEmail,
+        password,
+      })
+  }
+
+  it('uses the same hashed IP key when source ports change', async () => {
+    const first = await failedLogin(
+      `${clientIp}:63535, ${swaIp}:9558`,
+      'proxy-test-1@example.com',
+    )
+
+    const second = await failedLogin(
+      `${clientIp}:57458, ${swaIp}:56478`,
+      'proxy-test-2@example.com',
+    )
+
+    expect(first.status).toBe(401)
+    expect(second.status).toBe(401)
+
+    const keys = LoginAttempt.updateOne.mock.calls.map(
+      call => call[0].key,
+    )
+
+    const clientKey = expectedKey('ip', clientIp)
+
+    expect(
+      keys.filter(key => key === clientKey),
+    ).toHaveLength(2)
+
+    expect(keys).not.toContain(
+      expectedKey('ip', swaIp),
+    )
+
+    expect(keys).not.toContain(
+      expectedKey('ip', `${clientIp}:63535`),
+    )
+
+    expect(keys).not.toContain(
+      expectedKey('ip', `${clientIp}:57458`),
+    )
+  })
+
+  it('ignores spoofed entries when generating login counter keys', async () => {
+    const res = await failedLogin(
+      `${spoofedIp}, ${clientIp}:57458, ${swaIp}:7717`,
+      'proxy-spoof-test@example.com',
+    )
+
+    expect(res.status).toBe(401)
+
+    const keys = LoginAttempt.updateOne.mock.calls.map(
+      call => call[0].key,
+    )
+
+    expect(keys).toContain(
+      expectedKey('ip', clientIp),
+    )
+
+    expect(keys).not.toContain(
+      expectedKey('ip', spoofedIp),
+    )
+
+    expect(keys).not.toContain(
+      expectedKey('ip', swaIp),
+    )
+  })
+
+  it('uses a consistent IPv6 counter key despite changing ports', async () => {
+    const first = await failedLogin(
+      `[2001:db8::1]:54321, ${swaIp}:9558`,
+      'ipv6-test-1@example.com',
+    )
+
+    const second = await failedLogin(
+      `[2001:db8::1]:54322, ${swaIp}:56478`,
+      'ipv6-test-2@example.com',
+    )
+
+    expect(first.status).toBe(401)
+    expect(second.status).toBe(401)
+
+    const keys = LoginAttempt.updateOne.mock.calls.map(
+      call => call[0].key,
+    )
+
+    expect(
+      keys.filter(
+        key => key === expectedKey('ip', '2001:db8::1'),
+      ),
+    ).toHaveLength(2)
+  })
+
+  it('rejects invalid selected addresses before checking credentials', async () => {
+    const res = await failedLogin(
+      `invalid-address, ${swaIp}:9558`,
+      'invalid-ip-test@example.com',
+    )
+
+    expect(res.status).toBe(400)
+    expect(res.body.error).toBe('Invalid client IP address')
+
+    expect(User.findOne).not.toHaveBeenCalled()
+    expect(LoginAttempt.find).not.toHaveBeenCalled()
+    expect(LoginAttempt.updateOne).not.toHaveBeenCalled()
+  })
+})

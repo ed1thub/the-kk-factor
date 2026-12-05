@@ -9,10 +9,14 @@ const { notFound, errorHandler } = require('./middleware/errorMiddleware')
 // The app is built here and started in server.js, so tests can import it without opening a port.
 const app = express()
 
-// On Azure, requests reach the API through proxies (Static Web Apps, then the App Service front end).
-// Express needs this to read the real client IP for login throttling. The number of trusted
-// hops is confirmed against staging request headers in T1.09 before throttling relies on it.
-app.set('trust proxy', env.isProduction ? 1 : false)
+// Azure staging uses two proxy hops:
+// Browser -> Static Web Apps -> App Service -> Express.
+// Staging diagnostics (T1.09, PR #39) confirmed that the real
+// client address is the second entry from the right in X-Forwarded-For.
+// Trust exactly two hops in production so spoofed entries on the
+// left are ignored. Direct App Service access must remain restricted.
+// Do not trust forwarded headers in local development.
+app.set('trust proxy', env.isProduction ? 2 : false)
 
 // Secure-by-default baseline. The full policy (CSP and HSTS tuning, rate limiting,
 // input validation) is hardened in T2.15.
