@@ -26,10 +26,10 @@ function readPositiveInteger(value, defaultValue) {
   return Number.isSafeInteger(number) ? number : null
 }
 
-// GET /api/articles?category=&page=&limit=
+// GET /api/articles?category=&page=&limit=&breaking=
 // Stores the cleaned values on res.locals.newsQuery for the controller.
 function validateArticleQuery(req, res, next) {
-  const { category, page, limit } = req.query
+  const { category, page, limit, breaking } = req.query
 
   if (
     category !== undefined &&
@@ -56,10 +56,16 @@ function validateArticleQuery(req, res, next) {
     })
   }
 
+  // Only breaking=true is meaningful: leaving the parameter out already returns every article.
+  if (breaking !== undefined && breaking !== 'true') {
+    return res.status(400).json({ error: 'breaking must be true or left out' })
+  }
+
   res.locals.newsQuery = {
     category,
     page: pageNumber,
     limit: limitNumber,
+    breaking: breaking === 'true',
   }
 
   return next()
