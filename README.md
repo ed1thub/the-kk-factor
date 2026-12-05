@@ -85,7 +85,7 @@ npm run seed                         # optional: loads the six categories and sa
 - Client: http://localhost:5173
 - API health check: http://localhost:4000/api/health (also reachable through the client at http://localhost:5173/api/health)
 
-The home page shows the API and database status. "Database: connected" means everything is wired up.
+The home page shows the latest news. Until T1.21 connects the live API, the pages use sample data from `client/src/data/`. Use the health check above to confirm the API and database are connected ("database": "connected").
 
 ### Useful scripts (run from the repository root)
 

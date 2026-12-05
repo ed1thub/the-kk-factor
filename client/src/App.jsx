@@ -1,34 +1,50 @@
-import { useEffect, useState } from 'react'
-import { apiGet } from './lib/api.js'
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+} from "react-router-dom";
 
-// Placeholder page for the T1.03 scaffold. It proves the client can reach the API.
-// The real app shell, home, category and article pages are built in T1.15.
-function App() {
-  const [health, setHealth] = useState(null)
-  const [error, setError] = useState(null)
+import Layout from "./components/Layout";
+import Home from "./pages/Home";
+import Category from "./pages/Category";
+import Article from "./pages/Article";
+import BreakingNews from "./pages/BreakingNews";
 
-  useEffect(() => {
-    apiGet('/api/health')
-      .then(setHealth)
-      .catch((err) => setError(err.message))
-  }, [])
-
+export default function App() {
   return (
-    <main style={{ maxWidth: 640, margin: '3rem auto', padding: '0 1rem' }}>
-      <h1>The KK Factor</h1>
-      <p>Online News Portal: development scaffold.</p>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Home />} />
 
-      <h2>API status</h2>
-      {error && <p role="alert">API unreachable: {error}</p>}
-      {!error && !health && <p>Checking...</p>}
-      {health && (
-        <ul>
-          <li>API: {health.status}</li>
-          <li>Database: {health.database}</li>
-        </ul>
-      )}
-    </main>
-  )
+          <Route
+            path="category/:slug"
+            element={<Category />}
+          />
+
+          <Route
+            path="article/:id"
+            element={<Article />}
+          />
+
+          <Route
+            path="breaking-news"
+            element={<BreakingNews />}
+          />
+
+          <Route
+            path="*"
+            element={
+              <section className="page-message">
+                <h1>Page not found</h1>
+                <p>This page is not available yet.</p>
+                <Link to="/">Return to homepage</Link>
+              </section>
+            }
+          />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
 }
-
-export default App

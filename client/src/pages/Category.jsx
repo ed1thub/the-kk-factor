@@ -1,0 +1,77 @@
+import { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import { categories } from "../data/categories";
+import { getArticles } from "../lib/news";
+import ArticleCard from "../components/ArticleCard";
+
+export default function Category() {
+  const { slug } = useParams();
+  return <CategoryContent key={slug} slug={slug} />;
+}
+
+function CategoryContent({ slug }) {
+
+  const category = categories.find(
+    (item) => item.slug === slug
+  );
+
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+
+    getArticles({ category: slug })
+      .then((data) => {
+        if (active) setArticles(data.articles);
+      })
+      .catch(() => {
+        if (active) setError("Unable to load articles.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  if (!category) {
+    return (
+      <section className="page-message">
+        <h1>Category not found</h1>
+        <Link to="/">Return to homepage</Link>
+      </section>
+    );
+  }
+
+  return (
+    <section>
+      <div className="page-heading">
+        <p className="eyebrow">NEWS CATEGORY</p>
+        <h1>{category.name}</h1>
+        <p>Latest news and stories in {category.name.toLowerCase()}.</p>
+      </div>
+
+      {loading ? (
+        <p role="status">Loading articles...</p>
+      ) : error ? (
+        <p role="alert">{error}</p>
+      ) : articles.length === 0 ? (
+        <p>No articles available in this category.</p>
+      ) : (
+        <div className="article-grid">
+          {articles.map((article) => (
+            <ArticleCard
+              key={article.id}
+              article={article}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
