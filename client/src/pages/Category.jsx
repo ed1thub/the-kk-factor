@@ -63,14 +63,19 @@ function CategoryContent({ slug }) {
       ) : articles.length === 0 ? (
         <p>No articles available in this category.</p>
       ) : (
-        <div className="article-grid">
-          {articles.map((article) => (
-            <ArticleCard
-              key={article.id}
-              article={article}
-            />
-          ))}
-        </div>
+        <section aria-labelledby="article-list-heading">
+          {/* Hidden heading keeps the h1 > h2 > h3 order for screen readers (axe "heading-order"). */}
+          <h2 id="article-list-heading" className="visually-hidden">Articles</h2>
+
+          <div className="article-grid">
+            {articles.map((article) => (
+              <ArticleCard
+                key={article.id}
+                article={article}
+              />
+            ))}
+          </div>
+        </section>
       )}
     </section>
   );

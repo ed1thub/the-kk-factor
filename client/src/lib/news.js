@@ -1,49 +1,38 @@
-import {
-  mockArticles,
-  mockCategories,
-} from "../data/mockArticles";
+import { apiGet } from "./api";
 
-export async function getCategories() {
-  return mockCategories;
+// News data from the live API (T1.21). Shapes follow server/docs/openapi.yaml.
+// apiGet throws an Error with the message "HTTP <status>" when a request fails,
+// so pages can tell "not found" (HTTP 404) apart from other errors.
+
+function articlesPath({ category, page, limit, breaking }) {
+  const params = new URLSearchParams();
+
+  if (category) params.set("category", category);
+  if (page) params.set("page", String(page));
+  if (limit) params.set("limit", String(limit));
+  if (breaking) params.set("breaking", "true");
+
+  const query = params.toString();
+  return query ? `/api/articles?${query}` : "/api/articles";
 }
 
-export async function getArticles({
-  category,
-  page = 1,
-  limit = 10,
-} = {}) {
-  const articles = mockArticles.filter(
-    (article) =>
-      !category || article.category.slug === category
-  );
-
-  const start = (page - 1) * limit;
-
-  return {
-    articles: articles.slice(start, start + limit),
-    pagination: {
-      page,
-      limit,
-      total: articles.length,
-      totalPages: Math.ceil(articles.length / limit),
-    },
-  };
+// GET /api/categories: the six categories in navigation order.
+export function getCategories() {
+  return apiGet("/api/categories");
 }
 
-export async function getArticleById(id) {
-  const article = mockArticles.find(
-    (article) => article.id === id
-  );
-
-  if (!article) {
-    throw new Error("HTTP 404");
-  }
-
-  return article;
+// GET /api/articles: published articles, newest first, with pagination.
+export function getArticles({ category, page = 1, limit = 10 } = {}) {
+  return apiGet(articlesPath({ category, page, limit }));
 }
 
-export async function getBreakingArticles() {
-  return mockArticles.filter(
-    (article) => article.breaking
-  );
+// GET /api/articles/{id}: one published article.
+export function getArticleById(id) {
+  return apiGet(`/api/articles/${encodeURIComponent(id)}`);
+}
+
+// GET /api/articles?breaking=true: articles flagged as breaking news.
+export async function getBreakingArticles({ limit = 10 } = {}) {
+  const data = await apiGet(articlesPath({ limit, breaking: true }));
+  return data.articles;
 }

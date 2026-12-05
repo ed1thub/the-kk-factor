@@ -105,6 +105,8 @@ function toArticleResponse(article) {
     category: toCategoryResponse(article.category),
     author: article.author?.name || FALLBACK_AUTHOR,
     publishedAt: article.publishedAt.toISOString(),
+    // Feeds the Breaking News page and ticker (requirements Q8). Brought forward from T3.05 for T1.21.
+    isBreaking: Boolean(article.isBreaking),
   }
 }
 
