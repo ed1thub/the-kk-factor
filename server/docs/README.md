@@ -132,7 +132,7 @@ Local verification on 04/12/2026:
 - Zero lint warnings and errors.
 - Production build and dependency audits passed.
 
-Final Azure staging retesting remains pending under T1.27.
+Merged in PR #41 and deployed to staging on 05/12/2026; the ST06 staging retest is pending under T1.24 and is reported in the T1.27 security test summary.
 
 See [trusted proxy test evidence](../../docs/test-evidence/sprint-1/t1.09-trusted-proxy.md).
 
@@ -157,8 +157,9 @@ See [trusted proxy test evidence](../../docs/test-evidence/sprint-1/t1.09-truste
 - Frontend production build completed successfully.
 - Zero skipped or failed tests in the integration-enabled run.
 
-Staging RBAC verification remains pending deployment
-and team security review.
+Staging RBAC verification passed on 02/12/2026 (Reader 403,
+unauthenticated 401, Admin and Editor 200); see
+[US-03 test evidence](../../docs/test-evidence/sprint-1/us-03.md).
 
 ## Viewing the documentation
 

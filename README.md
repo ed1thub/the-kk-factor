@@ -58,6 +58,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
+| [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01, US-03, US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 
 ## Local setup
@@ -122,14 +123,14 @@ server/
     controllers/    Request handlers (health, auth, admin and news)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation and Origin validation
     models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category and Article)
-    utils/          JWT tokens, cookies, refresh sessions and login throttling
+    utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
   scripts/          One-off scripts such as the database seed
   integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
 ```
 
-Each folder that is still empty has a short README saying which task fills it.
+The `controllers`, `models` and `scripts` folders each have a short README describing their files.
 
 ## Authentication and session security (T1.09)
 
@@ -235,8 +236,8 @@ bypass the per-IP login limit and spoofed entries preceding the
 trusted Azure proxy chain are ignored.
 
 Direct App Service access must remain restricted to the linked
-Static Web App. Final staging verification remains pending under
-T1.27.
+Static Web App. The fix was merged in PR #41 and deployed to
+staging on 05/12/2026; the ST06 staging retest is pending under T1.24 and is reported in the T1.27 security test summary.
 
 See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-trusted-proxy.md).
 
@@ -302,7 +303,7 @@ The backend implements reusable role-based access control
 The reusable authorisation middleware provides the foundation
 for protected CMS and administrative functionality in future sprints.
 
-Staging verification remains pending deployment and security review.
+Staging verification passed on 02/12/2026: Reader 403, unauthenticated 401, Admin and Editor 200 (see [US-03 test evidence](docs/test-evidence/sprint-1/us-03.md)).
 
 ### Real MongoDB authentication integration tests (T1.12 and T1.24)
 
@@ -333,7 +334,7 @@ If enabled but MongoDB is unavailable, the suite fails rather than silently
 skipping. Without the opt-in variable the real-database suite is skipped.
 The native integration file enables production-mode settings (`env.isProduction = true`) for all tests, including secure cookie flags and sanitised errors. It does not connect to a production database.
 
-T1.24 adds cookie attribute checks, email throttling and simulated cooldown recovery, IP throttling across distinct emails, expired access tokens and refresh replay rejection, current database role enforcement (including demotion using the same token), unauthenticated access rejection and a controlled local server error. All nine native cases passed in [CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320). HTTPS staging verification remains pending.
+T1.24 adds cookie attribute checks, email throttling and simulated cooldown recovery, IP throttling across distinct emails, expired access tokens and refresh replay rejection, current database role enforcement (including demotion using the same token), unauthenticated access rejection and a controlled local server error. All nine native cases passed in [CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320). The T1.09 follow-up (PR #41) adds a tenth case for the per-IP limit behind the Azure proxy chain. HTTPS staging results from 02/12 and 03/12/2026 are recorded in [US-03 test evidence](docs/test-evidence/sprint-1/us-03.md).
 
 See [API documentation](server/docs/README.md) and the
 [OpenAPI contract](server/docs/openapi.yaml) for further details.
