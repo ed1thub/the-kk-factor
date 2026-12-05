@@ -129,8 +129,8 @@ Static Web App. Any future change to the proxy topology requires
 reverification of the trusted proxy configuration.
 
 Temporary diagnostic middleware and tests have been removed from
-the follow-up implementation. Removal of the temporary Azure
-diagnostic setting was reported as underway by the team lead.
+the follow-up implementation. Application logging was turned off
+and the PROXY_DIAGNOSTIC_TOKEN setting was removed on 03/12/2026.
 
 Local testing confirms HTTP 429 on the twenty-first failed login
 despite changing forwarded ports and distinct email addresses.
