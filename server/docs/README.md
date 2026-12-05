@@ -132,7 +132,7 @@ Local verification on 04/12/2026:
 - Zero lint warnings and errors.
 - Production build and dependency audits passed.
 
-Merged in PR #41 and deployed to staging on 05/12/2026; the ST06 staging retest is pending under T1.24 and is reported in the T1.27 security test summary.
+Merged in PR #41 and deployed to staging on 05/12/2026; the ST06 staging retest passed on 05/12/2026 (see the [T1.27 security test summary](../../docs/test-evidence/sprint-1/t1.27-security-summary.md)).
 
 See [trusted proxy test evidence](../../docs/test-evidence/sprint-1/t1.09-trusted-proxy.md).
 

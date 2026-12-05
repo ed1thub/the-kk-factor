@@ -237,7 +237,7 @@ trusted Azure proxy chain are ignored.
 
 Direct App Service access must remain restricted to the linked
 Static Web App. The fix was merged in PR #41 and deployed to
-staging on 05/12/2026; the ST06 staging retest is pending under T1.24 and is reported in the T1.27 security test summary.
+staging on 05/12/2026; the ST06 staging retest passed on 05/12/2026 and is reported in the [T1.27 security test summary](docs/test-evidence/sprint-1/t1.27-security-summary.md).
 
 See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-trusted-proxy.md).
 
