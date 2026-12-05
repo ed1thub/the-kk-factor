@@ -54,13 +54,13 @@ Tests TC-01-01 to TC-01-03 are run from a team member's account, because the rep
 | Environment | Purpose | Data |
 | --- | --- | --- |
 | Local | Development and running tests before pushing | Local MongoDB in Docker (`npm run db:up`), seed data (T1.14) |
-| CI (GitHub Actions) | Automated checks on every pull request and on `main` | Tests that need a database use a disposable test database created for the run, never staging data. The exact approach is chosen in T1.12. |
+| CI (GitHub Actions) | Automated checks on every pull request and on `main` | Tests that need a database use a disposable test database created for the run, never staging data. T1.12 chose a MongoDB 8.0 service container in the CI job, enabled with `RUN_AUTH_INTEGRATION=1`. |
 | Staging (Azure) | Acceptance, accessibility, performance and security checks on the deployed system | App Service (API), Static Web Apps (client), MongoDB Atlas; seed data only |
 
 **Test data rules:**
 
 - Only seed data and test accounts. No real personal data.
-- One test account per role (Admin, Editor, Reader) is created by a setup script (`server/scripts/testAccounts.js`, T1.24; staging steps in docs/staging.md Section 8), never through public registration, because registration only creates Readers (OpenAPI contract, T1.22). Test passwords are kept in local `.env` files and GitHub Actions secrets, never in the repository.
+- One test account per role (Admin, Editor, Reader) is created by a setup script (`server/scripts/testAccounts.js`, T1.24; staging steps in docs/staging.md Section 8), never through public registration, because registration only creates Readers (OpenAPI contract, T1.22). The script prints new random passwords once to the person running it; they are passed privately to the tester and never stored in the repository, `.env` files or CI. The CI integration tests create their own synthetic accounts in the disposable database.
 - Staging must run with `NODE_ENV=production`, so the tests in Section 5.3 see the same error handling as production.
 
 ## 4. Entry and exit criteria

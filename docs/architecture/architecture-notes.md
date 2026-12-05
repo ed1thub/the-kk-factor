@@ -56,4 +56,4 @@ The network and security settings are recorded and verified in `docs/staging.md`
 | --- | --- |
 | Whether WebSocket traffic goes through Static Web Apps or straight to App Service | Spike T1.17 (Socket.IO over WSS on App Service) |
 | How the HTTPS stream proxy handles the Icecast and SHOUTcast formats and CORS | Spike T1.16 (Radio Browser API, Icecast formats, CORS and mixed content) |
-| How many proxy hops sit in front of the API, so login throttling sees the real client IP | T1.09 (tokens, cookies and throttling) |
+| How many proxy hops sit in front of the API, so login throttling sees the real client IP | Settled in the T1.09 follow-up: two hops (Static Web Apps, then the App Service front end), confirmed with temporary staging logging (PR #39) and configured in PR #41 |

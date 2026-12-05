@@ -1,7 +1,5 @@
 # Code owners are requested for review automatically when a pull request
-# touches matching paths. Uncomment each line once that member has accepted
-# their collaborator invite, replacing the placeholder with their GitHub
-# username. GitHub only accepts owners who have write access.
+# touches matching paths. GitHub only accepts owners who have write access.
 # When several lines match a file, the last matching line wins.
 
 # Repository settings, CI/CD workflows and templates: Team Lead
