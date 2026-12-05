@@ -30,10 +30,15 @@ function buildPagination(page, limit, total) {
   }
 }
 
-// GET /api/articles?category=&page=&limit=
+// GET /api/articles?category=&page=&limit=&breaking=
 async function listArticles(req, res) {
-  const { category, page, limit } = res.locals.newsQuery
+  const { category, page, limit, breaking } = res.locals.newsQuery
   const filter = { ...PUBLISHED }
+
+  // Breaking News page and ticker (uses the { status, isBreaking, publishedAt } index).
+  if (breaking) {
+    filter.isBreaking = true
+  }
 
   if (category) {
     const found = await Category.findOne({ slug: category }).select('_id').lean()

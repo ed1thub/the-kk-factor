@@ -118,7 +118,7 @@ How the stored article maps to the `Article` schema in the contract:
 | `author` | The referenced User's `name`, or `The KK Factor` if the account is missing. The contract returns a name, not an email or ID |
 | `imageUrl` | A time-limited SAS URL created from `image.blobName` for each response, or null when there is no image |
 
-The public endpoints return only articles whose `status` is `published`. `status`, `scheduledFor` and `isBreaking` are added to the contract when the CMS API (T2.10) and the breaking-news events (T3.05) are built.
+The public endpoints return only articles whose `status` is `published`. `isBreaking` was added to the article response, with a `breaking=true` filter, in T1.21 so the Breaking News page and ticker can use the live API. `status` and `scheduledFor` are added to the contract when the CMS API (T2.10) is built, and the real-time breaking-news events arrive with T3.05.
 
 ### 3.6 Media
 

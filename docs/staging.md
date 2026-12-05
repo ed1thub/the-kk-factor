@@ -137,7 +137,7 @@ despite changing forwarded ports and distinct email addresses.
 
 **Status:** merged as PR #41 and deployed to staging on 05/12/2026
 ([deployment run](https://github.com/ed1thub/the-kk-factor/actions/runs/47492034249),
-smoke test passed). The ST06 staging retest is pending under T1.24.
+smoke test passed). The ST06 staging retest passed on 05/12/2026 (see `docs/test-evidence/sprint-1/t1.27-security-summary.md`).
 
 See [T1.09 test evidence](test-evidence/sprint-1/t1.09-trusted-proxy.md).
 

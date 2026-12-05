@@ -85,7 +85,7 @@ npm run seed                         # optional: loads the six categories and sa
 - Client: http://localhost:5173
 - API health check: http://localhost:4000/api/health (also reachable through the client at http://localhost:5173/api/health)
 
-The home page shows the latest news. Until T1.21 connects the live API, the pages use sample data from `client/src/data/`. Use the health check above to confirm the API and database are connected ("database": "connected").
+The home page shows the latest news from the API. Run `npm run seed` first, or the pages show "No articles available". Use the health check above to confirm the API and database are connected ("database": "connected").
 
 ### Useful scripts (run from the repository root)
 
@@ -237,7 +237,7 @@ trusted Azure proxy chain are ignored.
 
 Direct App Service access must remain restricted to the linked
 Static Web App. The fix was merged in PR #41 and deployed to
-staging on 05/12/2026; the ST06 staging retest is pending under T1.24 and is reported in the T1.27 security test summary.
+staging on 05/12/2026; the ST06 staging retest passed on 05/12/2026 and is reported in the [T1.27 security test summary](docs/test-evidence/sprint-1/t1.27-security-summary.md).
 
 See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-trusted-proxy.md).
 

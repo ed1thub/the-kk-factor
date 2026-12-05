@@ -108,6 +108,7 @@ describe('GET /api/articles', () => {
           category: { id: '507f1f77bcf86cd799439012', name: 'Technology', slug: 'technology' },
           author: 'News Editor',
           publishedAt: '2026-11-30T09:00:00.000Z',
+          isBreaking: false,
         },
       ],
       pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
@@ -145,6 +146,35 @@ describe('GET /api/articles', () => {
     expect(query.calls.skip).toBe(10)
     expect(query.calls.limit).toBe(5)
     expect(res.body.pagination).toEqual({ page: 3, limit: 5, total: 25, totalPages: 5 })
+  })
+
+  it('returns only breaking articles when breaking=true', async () => {
+    const query = fakeQuery([makeArticle({ isBreaking: true })])
+    const findMock = jest.spyOn(Article, 'find').mockReturnValue(query)
+    const countMock = jest.spyOn(Article, 'countDocuments').mockResolvedValue(1)
+
+    const res = await request(app).get('/api/articles?breaking=true&limit=5')
+
+    expect(res.status).toBe(200)
+    expect(findMock).toHaveBeenCalledWith({ status: 'published', isBreaking: true })
+    expect(countMock).toHaveBeenCalledWith({ status: 'published', isBreaking: true })
+    expect(res.body.articles[0].isBreaking).toBe(true)
+    expect(query.calls.limit).toBe(5)
+  })
+
+  it('combines the breaking filter with a category', async () => {
+    jest.spyOn(Category, 'findOne').mockReturnValue(fakeQuery({ _id: technology._id }))
+    const findMock = jest.spyOn(Article, 'find').mockReturnValue(fakeQuery([]))
+    jest.spyOn(Article, 'countDocuments').mockResolvedValue(0)
+
+    const res = await request(app).get('/api/articles?category=technology&breaking=true')
+
+    expect(res.status).toBe(200)
+    expect(findMock).toHaveBeenCalledWith({
+      status: 'published',
+      isBreaking: true,
+      category: technology._id,
+    })
   })
 
   it('returns an empty list for an unknown category without querying articles', async () => {
@@ -202,6 +232,9 @@ describe('GET /api/articles', () => {
     ['limit=0', 'limit'],
     ['limit=101', 'limit'],
     ['limit=ten', 'limit'],
+    ['breaking=false', 'breaking'],
+    ['breaking=yes', 'breaking'],
+    ['breaking=true&breaking=true', 'breaking'],
     ['category=', 'category'],
     ['category=Technology', 'category'],
     ['category=tech%20news', 'category'],

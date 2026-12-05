@@ -271,6 +271,7 @@ paths:
         An unknown but well-formed category slug returns an empty list, not an error.
         A page past the last page returns an empty list with the correct totals.
         imageUrl is null until image storage is added (T2.12).
+        breaking=true returns only articles flagged as breaking news (Breaking News page and ticker).
       operationId: getArticles
       parameters:
         - name: category
@@ -299,6 +300,14 @@ paths:
             minimum: 1
             maximum: 100
             default: 10
+
+        - name: breaking
+          in: query
+          required: false
+          description: Set to true to return only breaking news. Any other value returns 400.
+          schema:
+            type: string
+            enum: ['true']
 
       responses:
         '200':
@@ -531,6 +540,7 @@ components:
         - category
         - author
         - publishedAt
+        - isBreaking
       properties:
         id:
           type: string
@@ -555,6 +565,10 @@ components:
         publishedAt:
           type: string
           format: date-time
+        isBreaking:
+          type: boolean
+          description: True when an Editor has flagged the article as breaking news (requirements Q8)
+          example: false
 
     ArticleList:
       type: object
