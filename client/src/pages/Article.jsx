@@ -90,7 +90,7 @@ function ArticleContent({ id }) {
           type="button"
           disabled
         >
-          Save article — coming soon
+          Save article (coming soon)
         </button>
       </div>
 

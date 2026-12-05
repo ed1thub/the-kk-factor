@@ -4,14 +4,14 @@ import Menu from "./Menu";
 import { categories } from "../data/categories";
 
 export default function Header() {
-  const [today] = useState(() => {
-     new Date().toLocaleDateString("en-AU", {
+  const [today] = useState(() =>
+    new Date().toLocaleDateString("en-AU", {
       weekday: "long",
       day: "numeric",
       month: "long",
       year: "numeric",
-    });
-  });
+    })
+  );
 
   return (
     <header className="site-header">
