@@ -214,6 +214,48 @@ describe('T1.12 and T1.24 authentication with real MongoDB', () => {
     }
   })
 
+  it('blocks the twenty-first failed login despite changing Azure forwarded ports', async () => {
+    const clientIp = '203.0.113.105'
+    const swaIp = '13.75.34.197'
+
+    assert.equal(app.get('trust proxy'), 2)
+
+    for (let attempt = 0; attempt < 21; attempt++) {
+      const clientPort = 54000 + attempt
+      const swaPort = 55000 + attempt
+
+      const forwardedFor =
+        `198.51.100.7, ${clientIp}:${clientPort}, ${swaIp}:${swaPort}`
+
+      const response = await request(app)
+        .post('/api/auth/login')
+        .set('Origin', env.clientOrigins[0])
+        .set('X-Forwarded-For', forwardedFor)
+        .send({
+          email: `azure-proxy-${attempt}@example.com`,
+          password: account.password,
+        })
+
+      if (attempt < 20) {
+        assert.equal(response.status, 401)
+      } else {
+        assert.equal(response.status, 429)
+
+        const retryAfter = Number(response.headers['retry-after'])
+
+        assert.ok(
+          Number.isInteger(retryAfter) &&
+          retryAfter > 0 &&
+          retryAfter <= 900,
+        )
+
+        assert.equal(response.headers['set-cookie'], undefined)
+      }
+    }
+
+    assert.equal(await RefreshSession.countDocuments(), 0)
+  })
+
   it('blocks the twenty-first failed login across distinct emails from one IP', async () => {
     for (let attempt = 0; attempt < 20; attempt++) {
       const response = await login('synthetic-' + attempt + '@example.com', account.password)

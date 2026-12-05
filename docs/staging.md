@@ -102,9 +102,44 @@ az webapp show -g rg-kkfactor-staging -n kkfactor-api-stg-32326 --query possible
 | `POST /api/auth/refresh` without cookies | 401 |
 | `POST /api/auth/logout` without a session | 200 |
 | Six failed logins for one email (TC-03-05) | Attempts 1 to 5 returned 401; attempt 6 returned 429 with `Retry-After: 900` |
-| Trusted proxy hop count | Not yet verified: the API does not expose the client IP it sees (open point, T1.09). Checked on 03/12/2026: the per-IP login limit never triggers on staging, so the client address seen by the API changes on every request; see `docs/test-evidence/sprint-1/us-03.md` |
+| Trusted proxy hop count | Not verified at this point: the API did not expose the client IP it sees (open point, T1.09). Checked on 03/12/2026: the per-IP login limit never triggered on staging, so the client address seen by the API changed on every request (see `docs/test-evidence/sprint-1/us-03.md`). Diagnosed and fixed later; see below |
 
 **After the T1.11 and T1.24 deployments (02/12/2026):** both deployments succeeded. Through the static web app, `/api/health` reported the database connected and `GET /api/admin/access` without cookies returned 401 "Authentication required".
+
+### T1.09 trusted proxy remediation (04/12/2026)
+
+The staging per-IP throttling failure recorded in PR #36 was
+investigated using temporary diagnostics deployed through PR #39.
+
+The diagnostics confirmed:
+
+- Requests reach Express through Static Web Apps and App Service.
+- The original one-hop setting selected the Static Web Apps address.
+- Forwarded addresses included changing source ports.
+- The real client address appeared second from the right in the
+  observed X-Forwarded-For chains.
+- Spoofed entries appeared before the legitimate Azure entries.
+
+The permanent correction uses two trusted proxy hops in production
+and validates and normalises the selected client IP before generating
+login counter keys.
+
+Direct App Service access must remain restricted to the linked
+Static Web App. Any future change to the proxy topology requires
+reverification of the trusted proxy configuration.
+
+Temporary diagnostic middleware and tests have been removed from
+the follow-up implementation. Application logging was turned off
+and the PROXY_DIAGNOSTIC_TOKEN setting was removed on 03/12/2026.
+
+Local testing confirms HTTP 429 on the twenty-first failed login
+despite changing forwarded ports and distinct email addresses.
+
+**Status:** merged as PR #41 and deployed to staging on 05/12/2026
+([deployment run](https://github.com/ed1thub/the-kk-factor/actions/runs/47492034249),
+smoke test passed). The ST06 staging retest is pending under T1.24.
+
+See [T1.09 test evidence](test-evidence/sprint-1/t1.09-trusted-proxy.md).
 
 ## 5. Cost control
 
@@ -183,3 +218,5 @@ Public registration only creates Readers, so the Admin, Editor and Reader accoun
    ```
 
 The script can only change these three accounts. It never changes or deletes any other user.
+
+The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. Create them again only for a later retest that needs them, and remove them afterwards.

@@ -1,5 +1,6 @@
 const User = require('../models/User')
 const bcrypt = require('bcrypt')
+const { getClientIp } = require('../utils/clientIp')
 
 
 const {
@@ -73,7 +74,7 @@ async function register(req, res, next) {
 async function login(req, res, next) {
   try {
     const { email, password } = req.body
-    const ip = req.ip || req.socket.remoteAddress
+    const ip = getClientIp(req)
 
     // Check whether the email or IP address is blocked.
     const retryAfter = await getRetryAfter(email, ip)

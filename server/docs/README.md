@@ -105,11 +105,36 @@ T1.09 local verification includes:
 - Five successful concurrent logout and refresh HTTP test rounds.
 - Zero lint warnings and errors.
 
-Azure trusted proxy configuration and secure cookie behaviour
-must be verified on the staging environment after deployment.
+### T1.09 trusted proxy follow-up
 
-Production deployment configuration remains subject to
-Azure verification and team security review.
+Staging diagnostics in PR #39 confirmed that the original one-hop
+proxy configuration selected the Static Web Apps address with a
+changing source port instead of the real client address.
+
+The permanent correction includes:
+
+- Two trusted proxy hops in production.
+- Forwarded-header trust disabled in local development.
+- A reusable getClientIp helper in src/utils/clientIp.js.
+- IP validation using Node.js net.isIP.
+- IPv4 and IPv6 normalisation before login counter hashing.
+- Rejection of invalid selected addresses with HTTP 400.
+- Removal of temporary diagnostic middleware and tests.
+
+Local verification on 04/12/2026:
+
+- 29 client IP normalisation and proxy selection tests passed.
+- 20 login throttling tests passed, including four new regressions.
+- 183 automated tests passed across 12 test suites.
+- All 10 native MongoDB integration cases passed.
+- The twenty-first failed login returned HTTP 429 despite changing
+  forwarded source ports and distinct email addresses.
+- Zero lint warnings and errors.
+- Production build and dependency audits passed.
+
+Merged in PR #41 and deployed to staging on 05/12/2026; the ST06 staging retest is pending under T1.24 and is reported in the T1.27 security test summary.
+
+See [trusted proxy test evidence](../../docs/test-evidence/sprint-1/t1.09-trusted-proxy.md).
 
 ### T1.11 local verification
 
@@ -132,8 +157,9 @@ Azure verification and team security review.
 - Frontend production build completed successfully.
 - Zero skipped or failed tests in the integration-enabled run.
 
-Staging RBAC verification remains pending deployment
-and team security review.
+Staging RBAC verification passed on 02/12/2026 (Reader 403,
+unauthenticated 401, Admin and Editor 200); see
+[US-03 test evidence](../../docs/test-evidence/sprint-1/us-03.md).
 
 ## Viewing the documentation
 

@@ -15,7 +15,6 @@ const {
 
 const authenticate = require('../middleware/authenticate')
 const validateOrigin = require('../middleware/validateOrigin')
-const proxyDiagnostic = require('../middleware/proxyDiagnostic')
 
 const router = Router()
 
@@ -23,13 +22,7 @@ const router = Router()
 router.post('/register', validateOrigin, validateRegister, register)
 
 // Verify credentials and issue authentication cookies.
-router.post(
-  '/login',
-  validateOrigin,
-  validateLogin,
-  proxyDiagnostic,
-  login,
-)
+router.post('/login', validateOrigin, validateLogin, login)
 
 // Rotate authentication tokens.
 router.post('/refresh', validateOrigin, refresh)
