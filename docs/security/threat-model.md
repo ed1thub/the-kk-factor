@@ -77,7 +77,7 @@ See [US-03 test evidence](../test-evidence/sprint-1/us-03.md) for the detailed H
 | ST10 | Logout and previous refresh token rejection pass; cookie clearing not separately inspected. |
 | ST11 | Disallowed Origin returns 403 and existing session remains usable; exact state equality not independently checked. |
 | ST12 | Reader 403, unauthenticated 401, Admin and Editor 200 pass. |
-| ST14 | Team lead reported sanitised 400/413/404 responses on staging (PR #36); controlled 500 passes in CI only. Direct access denial was reverified on 05/12/2026: initial PowerShell 400, subsequent curl.exe 401. |
+| ST14 | Team lead reported sanitised 400/413/404 responses on staging (PR #36); controlled 500 passes in CI only. Direct access denial was reverified on 05/12/2026 (see the update below). |
 | ST16 | Security log traceability remains pending. |
 
 Other unverified cases retain their previous status. The temporary staging test accounts were removed by the team lead on 03/12/2026.
@@ -87,6 +87,8 @@ Other unverified cases retain their previous status. The temporary staging test 
 On 05/12/2026, independent HTTPS staging retesting returned 401 for the first 20 distinct-email failures and 429 with Retry-After: 900 on attempt 21, both without and with changing spoofed X-Forwarded-For values. The per-email check returned five 401 responses followed by 429 with Retry-After: 900. Normal credential checking resumed after IP cooldown. The original High severity sequential per-IP failure is fixed in the tested scenarios. On 05/12/2026, direct App Service health access returned 400 using Invoke-WebRequest and 401 Unauthorized using curl.exe, with an empty body and a Bearer authentication challenge. The tested direct request was denied after PR #41. Cookie values are omitted from public evidence. ST16 remains pending. No GitHub Issue was logged for this defect; the record is in PRs #36, #39 and #41.
 
 See [T1.27 security summary](../test-evidence/sprint-1/t1.27-security-summary.md).
+
+### CI coverage for ST02 to ST04
 
 ST02 to ST04: Pass (CI, mocked database), based on [auth.test.js](https://github.com/ed1thub/the-kk-factor/blob/55db3364c776a8aa70faf4a91867d877b3e73bd2/server/tests/auth.test.js). Invalid registration and privileged role input return 400; duplicate email and simulated duplicate-key error return 409. No account created and one account only are not verified against a real database; the duplicate-key test simulates a race rather than issuing concurrent requests.
 
