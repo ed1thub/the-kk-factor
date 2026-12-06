@@ -13,7 +13,7 @@ BN304 Industry Based Project 2, Group G1_Mel. Client, Product Owner and Supervis
 | Gagan Shrestha | Backend & API Lead |
 | Miraj Adhikari | Media & Streaming Lead |
 | Navdeep Arora | Data, CMS & QA Lead |
-| Anas Delowar | Floating role (extra hand for all members); security reviewer and Sprint 1 security testing |
+| Anas Delowar | Cybersecurity & Security Testing Lead |
 
 ## Project objectives
 
