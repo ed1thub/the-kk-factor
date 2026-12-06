@@ -2,7 +2,7 @@
 
 The KK Factor: Online News Portal (BN304, Group G1_Mel). Task T1.04 (US-02): requirements validation with the client and backlog refinement.
 
-**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026.
+**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8).
 
 This document is the requirements baseline for the project. It traces every requirement to the project proposal and the approved backlog, and records the decisions the client made on the points the proposal left open (Section 6). Design and build tasks start from it, in particular T1.06 (data model), T1.07 (wireframes), T1.13 (news API) and the Sprint 2 and 3 stories.
 
@@ -29,7 +29,7 @@ Proposal objectives used for tracing:
 
 | Topic | Decision | Objective |
 | --- | --- | --- |
-| Live news streaming | Real-time breaking-news updates and a live updates feed over WebSockets (Socket.IO over WSS). Not live video. | O1 |
+| Live news streaming | Real-time breaking-news updates and a live updates feed with Socket.IO. Not live video. Transport changed on 06/12/2026 (see Section 8): Socket.IO over HTTPS long-polling through `/api`, instead of WSS. | O1 |
 | Live radio | Public radio sources (Radio Browser API, Icecast/SHOUTcast streams). HTTPS streams play directly; HTTP-only stations go through a server-side HTTPS proxy. | O2 |
 | Music | The client supplies no music. The player uses a small set of royalty-free, copyright-free demo tracks, with the licence source recorded for each track. | O3 |
 
@@ -48,7 +48,7 @@ Nine functional requirements cover the four product objectives (O1 to O4) and au
 | FR-05 | CMS article workflow (draft, preview, publish) | O4 | US-07 | 2 | Draft, preview and publish work end to end; XSS payloads stripped; Editor and Admin only |
 | FR-06 | Media upload and library | O4 | US-08 | 2 | Type and size validated; private Blob Storage with time-limited SAS URLs |
 | FR-07 | Keyword search with filters | O1 | US-09 | 2 | Results in under 1 s across 1,000 articles; filters can be combined |
-| FR-08 | Live news streaming: breaking-news ticker and live updates page | O1 | US-11 | 3 | Ticker shown within 2 s of publishing; live updates page with LIVE badge; WSS with automatic reconnection and replay of missed updates |
+| FR-08 | Live news streaming: breaking-news ticker and live updates page | O1 | US-11 | 3 | Ticker shown within 2 s of publishing; live updates page with LIVE badge; real-time delivery over HTTPS (Socket.IO long-polling, changed from WSS on 06/12/2026, see Section 8) with automatic reconnection and replay of missed updates |
 | FR-09 | Scheduling of shows, live coverage and articles | O4 | US-12 | 3 | Overlapping slots rejected; scheduled items publish within 1 min |
 
 The design work itself is US-02 (Sprint 1): client sign-off on key wireframes, reviewed ERD, topology and workflow diagrams, and a spike report on radio streaming and real-time messaging.
@@ -104,7 +104,15 @@ The 14 approved stories cover every requirement above except one new request fro
 | --- | --- |
 | T1.05 Architecture, topology and CMS workflow diagrams | Done: [docs/architecture](architecture/) follows Q1 and Q8 |
 | T1.06 ER / data model | Done: [docs/architecture/data-model.md](architecture/data-model.md). User from T1.08; Article and Category from the OpenAPI contract and Q2, Q3; playlists and saved articles (Q5), media (Q6), stations (Q7), live updates (Q8) and schedules (Q9) |
-| T1.07 Wireframes (five key screens) | FR-01, FR-02, the roles in Section 5 and Q2, Q4, Q10 |
+| T1.07 Wireframes (five key screens) | Done: [docs/wireframes/](wireframes/) (Home, Category, Article, Login and Registration) follow FR-01, FR-02, the roles in Section 5 and Q2, Q4, Q10 |
 | T1.23 Threat model | Done: [docs/security/threat-model.md](security/threat-model.md) |
 
 Changes to these requirements follow change control: a new request goes to the Product Backlog for the client to prioritise, and this document is updated when it is accepted.
+
+The five Sprint 1 wireframes cover the public site and login. The CMS screens (US-07, US-08) and the radio and music player screens (US-05, US-06) need approved wireframes before those stories enter Sprint 2, as the Definition of Ready requires.
+
+## 8. Change log
+
+| Date | Change | Reason | Approved by |
+| --- | --- | --- | --- |
+| 06/12/2026 | Live news transport: Socket.IO over HTTPS long-polling through the static web app's `/api` route, instead of WSS (Section 2 and FR-08). The 2 s ticker target, reconnection and replay of missed updates are unchanged. | Spike T1.17: Azure Static Web Apps carries only HTTP requests to the linked API, not WebSocket, and the API accepts only traffic through the static web app (ST14). Long-polling delivered 30 of 30 test updates with a median of 292 ms ([report](spikes/t1.17-realtime-messaging.md)). | Dr Osamah A. Mahdi (Product Owner), as reported by the team lead on 06/12/2026 |

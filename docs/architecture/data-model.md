@@ -20,7 +20,7 @@ The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. T
 
 ## 2. Entities
 
-Thirteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 30/11/2026.
+Thirteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 06/12/2026.
 
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |
