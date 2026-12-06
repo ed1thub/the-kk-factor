@@ -16,8 +16,12 @@ function attachRealtimeSpike(httpServer, { allowedOrigins }) {
     maxHttpBufferSize: 1024, // messages are tiny; reject anything larger
     cors: { origin: allowedOrigins },
     // Refuse handshakes and upgrades from pages that are not our own front end.
+    // Browsers always send Origin on WebSocket and cross-origin requests, but not on a
+    // same-origin GET, which is how long-polling starts through Static Web Apps.
+    // So a missing Origin is allowed and a foreign Origin is refused.
     allowRequest: (req, callback) => {
-      callback(null, allowedOrigins.includes(req.headers.origin))
+      const origin = req.headers.origin
+      callback(null, origin === undefined || allowedOrigins.includes(origin))
     },
     // Lets a client that reconnects within 2 minutes receive the updates it missed (FR-08).
     connectionStateRecovery: { maxDisconnectionDuration: 2 * 60 * 1000 },
