@@ -834,6 +834,20 @@ input:focus-visible {
 }
 
 /* Hidden visually but still read by screen readers. */
+/* Keeps the top margin of each page's first element inside <main>, so <main> does not
+   move when a loading message is replaced by content with a different margin. */
+#main-content {
+  display: flow-root;
+}
+
+/* Loading placeholder (LoadingState.jsx). One screen tall so the footer is not
+   visible during loading and cannot jump when content arrives (T1.26, TC-04-04). */
+.loading-state {
+  min-height: 100vh;
+  margin: 0;
+  padding: 30px 0;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

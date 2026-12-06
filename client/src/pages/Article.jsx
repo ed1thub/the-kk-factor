@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getArticleById } from "../lib/news";
+import { articleBodyHtml } from "../lib/articleHtml";
+import LoadingState from "../components/LoadingState";
 
 export default function Article() {
   const { id } = useParams();
@@ -40,7 +42,7 @@ function ArticleContent({ id }) {
   }, [id]);
 
   if (loading) {
-    return <p role="status">Loading article...</p>;
+    return <LoadingState>Loading article...</LoadingState>;
   }
 
   if (error || !article) {
@@ -104,13 +106,11 @@ function ArticleContent({ id }) {
         )}
       </div>
 
-      <div className="article-body">
-        {article.content.split(/\n\n+/).map(
-          (paragraph, index) => (
-            <p key={index}>{paragraph}</p>
-          )
-        )}
-      </div>
+      {/* Content is HTML from the API; articleBodyHtml cleans it with DOMPurify first. */}
+      <div
+        className="article-body"
+        dangerouslySetInnerHTML={{ __html: articleBodyHtml(article.content) }}
+      />
 
       <Link to={`/category/${article.category.slug}`}>
         &larr; More {article.category.name} news

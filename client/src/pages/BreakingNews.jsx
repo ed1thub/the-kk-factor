@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getBreakingArticles } from "../lib/news";
 import ArticleCard from "../components/ArticleCard";
+import LoadingState from "../components/LoadingState";
 
 export default function BreakingNews() {
   const [articles, setArticles] = useState([]);
@@ -39,7 +40,7 @@ export default function BreakingNews() {
       </div>
 
       {loading ? (
-        <p role="status">Loading breaking news...</p>
+        <LoadingState>Loading breaking news...</LoadingState>
       ) : error ? (
         <p role="alert">{error}</p>
       ) : articles.length === 0 ? (

@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { categories } from "../data/categories";
 import { getArticles } from "../lib/news";
 import ArticleCard from "../components/ArticleCard";
+import LoadingState from "../components/LoadingState";
 
 export default function Category() {
   const { slug } = useParams();
@@ -57,7 +58,7 @@ function CategoryContent({ slug }) {
       </div>
 
       {loading ? (
-        <p role="status">Loading articles...</p>
+        <LoadingState>Loading articles...</LoadingState>
       ) : error ? (
         <p role="alert">{error}</p>
       ) : articles.length === 0 ? (
