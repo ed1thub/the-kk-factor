@@ -29,7 +29,7 @@ From the project proposal:
 ## Technology stack
 
 - Front end: React, built with Vite
-- Back end: Node.js and Express, with Socket.IO for real-time updates (Sprint 3; spike T1.17 found that WebSocket does not pass through Static Web Apps, so long-polling through `/api` is recommended)
+- Back end: Node.js and Express, with Socket.IO for real-time updates (Sprint 3). Spike T1.17 found that WebSocket does not pass through Static Web Apps, and the client approved Socket.IO over HTTPS long-polling through `/api` instead of WSS (see [docs/requirements.md](docs/requirements.md))
 - Database: MongoDB Atlas (a local MongoDB in Docker for development)
 - Streaming: radio stations from the Radio Browser API; Icecast/SHOUTcast streams played through the HTML5 Audio API
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
@@ -163,14 +163,14 @@ Never commit or share real signing secrets.
 | POST | `/api/auth/logout` | Revoke refresh session and clear cookies |
 | GET | `/api/auth/me` | Retrieve the authenticated user |
 
-### News endpoints (T1.13)
+### News endpoints (T1.13, breaking filter added in T1.21)
 
 Public and read-only; no login needed. Only published articles are returned.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/api/categories` | List categories in navigation order |
-| GET | `/api/articles?category=&page=&limit=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10) |
+| GET | `/api/articles?category=&page=&limit=&breaking=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10); `breaking=true` returns only breaking news (any other value returns 400) |
 | GET | `/api/articles/{id}` | Read one published article (404 if missing or not published) |
 
 ### Security features
@@ -244,7 +244,9 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-T1.09 local verification includes:
+Current status on `main` (06/12/2026): `npm test` passes 187 tests with 1 skipped, across 12 test suites. The skipped test is the wrapper for the 10 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+
+T1.09 local verification at merge (30/11/2026) included:
 
 - 72 passing automated tests across six test suites.
 - Manual authentication and API security testing.

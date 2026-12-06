@@ -175,7 +175,7 @@ Owners follow the current Sprint 1 plan.
 | --- | --- | --- |
 | Test plan owner | This plan, CI checks, deployment tests (TC-01-xx) | Nur Siamul Hasan |
 | Developers | Unit and integration tests for their own code; self-check of the DoD before requesting review | All members |
-| QA lead | Integration with the live API, regression suite and axe scans (T1.21) | Navdeep Arora |
+| QA lead | Integration with the live API, regression suite and axe scans (T1.21) | Navdeep Arora (planned); taken over by Nur Siamul Hasan while Navdeep is overseas |
 | Security tester | Threat model, auth tests, negative security tests, US-04 staging checks, security test summary (T1.23, T1.12, T1.24, T1.26, T1.27) | Anas Delowar |
 | Reviewers | At least one approving review per pull request; Anas Delowar also reviews authentication, token and RBAC changes | All members |
 | Product Owner | Accepts or rejects each story at the Sprint Review | Dr Osamah A. Mahdi |
