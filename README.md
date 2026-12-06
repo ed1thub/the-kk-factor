@@ -58,6 +58,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
+| [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence and the T1.27 security test summary |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 

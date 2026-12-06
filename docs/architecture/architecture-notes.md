@@ -55,5 +55,5 @@ The network and security settings are recorded and verified in `docs/staging.md`
 | Point | Settled by |
 | --- | --- |
 | Whether WebSocket traffic goes through Static Web Apps or straight to App Service | Spike T1.17 (Socket.IO over WSS on App Service) |
-| How the HTTPS stream proxy handles the Icecast and SHOUTcast formats and CORS | Spike T1.16 (Radio Browser API, Icecast formats, CORS and mixed content) |
+| How the HTTPS stream proxy handles the Icecast and SHOUTcast formats and CORS | Settled by spike T1.16 ([report](../spikes/t1.16-radio-streaming.md)): play `url_resolved` over HTTPS directly, try an `https://` rewrite of `http://` addresses next, and use the proxy only for stations with no working HTTPS; the proxy passes Icecast and SHOUTcast audio through unchanged and does not handle HLS. Whether long audio responses pass through Static Web Apps is tested at the start of T2.03 |
 | How many proxy hops sit in front of the API, so login throttling sees the real client IP | Settled in the T1.09 follow-up: two hops (Static Web Apps, then the App Service front end), confirmed with temporary staging logging (PR #39) and configured in PR #41 |

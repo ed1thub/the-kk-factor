@@ -140,14 +140,14 @@ The allowed file types and size limits are set in T2.12.
 | --- | --- | --- |
 | `radioBrowserUuid` | String | Required, unique; the station's `stationuuid` in the Radio Browser API [7] |
 | `name` | String | Required |
-| `streamUrl` | String | Required; the resolved stream URL (`url_resolved`). An `http://` URL is played through the HTTPS stream proxy (T2.03) |
+| `streamUrl` | String | Required; the resolved stream URL (`url_resolved`). An `http://` URL is first tried as `https://`, and played through the HTTPS stream proxy (T2.03) only if that fails (spike T1.16) |
 | `homepage` | String | Optional |
 | `countryCode` | String | Optional |
 | `tags` | Array of String | Genres, used by the radio page filters |
 | `featuredOrder` | Number | Position in the featured list |
 | `addedBy` | Ref User | Required; an Admin |
 
-Stored stations are the Admin's featured list and also serve as the curated fallback stations in risk R1. The radio spike (T1.16) confirms which Radio Browser fields are worth keeping before T2.01 builds the model.
+Stored stations are the Admin's featured list and also serve as the curated fallback stations in risk R1. The radio spike (T1.16, [report](../spikes/t1.16-radio-streaming.md)) suggests also keeping `favicon`, `codec`, `hls` and `lastcheckok`; T2.01 updates the model.
 
 ### 3.8 Track
 
@@ -278,7 +278,7 @@ No story in the plan deletes user accounts. If one is added, its rules are agree
 
 | Point | Settled by |
 | --- | --- |
-| Which Radio Browser fields to keep for featured stations | Spike T1.16, then T2.01 |
+| Which Radio Browser fields to keep for featured stations | Spike T1.16 suggests adding `favicon`, `codec`, `hls` and `lastcheckok`; decided in T2.01 |
 | Allowed media types and size limits | T2.12 |
 | Whether keyword search uses a text index (as planned) or Atlas Search | T2.14 |
 | Whether overlap checks also apply between a radio show and a live coverage slot, or only within one kind (this model assumes within one kind) | Confirm with the client before T3.07 |
