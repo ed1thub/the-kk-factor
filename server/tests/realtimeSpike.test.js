@@ -112,7 +112,23 @@ describe('T1.17 real-time spike endpoint', () => {
     await expect(openClient({ origin: 'https://evil.example' })).rejects.toThrow('websocket error')
   })
 
-  it('refuses connections without an Origin header', async () => {
+  it('refuses an empty Origin header', async () => {
     await expect(openClient({ origin: '' })).rejects.toThrow('websocket error')
+  })
+
+  it('allows long-polling without an Origin header, as a same-origin browser request', async () => {
+    const client = connect(url, { path: SOCKET_PATH, transports: ['polling'], reconnection: false, forceNew: true })
+    clients.push(client)
+    await new Promise((resolve, reject) => {
+      client.on('connect', resolve)
+      client.on('connect_error', reject)
+    })
+    const reply = await client.timeout(2000).emitWithAck('spike:ping')
+
+    expect(reply.transport).toBe('polling')
+  })
+
+  it('refuses long-polling from a foreign Origin', async () => {
+    await expect(openClient({ origin: 'https://evil.example', transports: ['polling'] })).rejects.toThrow('xhr poll error')
   })
 })
