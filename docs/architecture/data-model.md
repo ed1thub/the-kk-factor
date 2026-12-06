@@ -147,7 +147,7 @@ The allowed file types and size limits are set in T2.12.
 | `featuredOrder` | Number | Position in the featured list |
 | `addedBy` | Ref User | Required; an Admin |
 
-Stored stations are the Admin's featured list and also serve as the curated fallback stations in risk R1. The radio spike (T1.16) confirms which Radio Browser fields are worth keeping before T2.01 builds the model.
+Stored stations are the Admin's featured list and also serve as the curated fallback stations in risk R1. The radio spike (T1.16, [report](../spikes/t1.16-radio-streaming.md)) suggests also keeping `favicon`, `codec`, `hls` and `lastcheckok`; T2.01 updates the model.
 
 ### 3.8 Track
 
@@ -278,7 +278,7 @@ No story in the plan deletes user accounts. If one is added, its rules are agree
 
 | Point | Settled by |
 | --- | --- |
-| Which Radio Browser fields to keep for featured stations | Spike T1.16, then T2.01 |
+| Which Radio Browser fields to keep for featured stations | Spike T1.16 suggests adding `favicon`, `codec`, `hls` and `lastcheckok`; decided in T2.01 |
 | Allowed media types and size limits | T2.12 |
 | Whether keyword search uses a text index (as planned) or Atlas Search | T2.14 |
 | Whether overlap checks also apply between a radio show and a live coverage slot, or only within one kind (this model assumes within one kind) | Confirm with the client before T3.07 |
