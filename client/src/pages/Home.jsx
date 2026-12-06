@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import ArticleCard from "../components/ArticleCard";
 import { getArticles } from "../lib/news";
+import LoadingState from "../components/LoadingState";
 
 export default function Home() {
   const [articles, setArticles] = useState([]);
@@ -27,7 +28,7 @@ export default function Home() {
   }, []);
 
   if (loading) {
-    return <p role="status">Loading news...</p>;
+    return <LoadingState>Loading news...</LoadingState>;
   }
 
   if (error) {
