@@ -14,7 +14,7 @@ for The KK Factor online news portal (T1.22).
 - Current authenticated user
 - Admin and Editor role-protected access
 - News articles and categories
-- Article pagination and category filtering
+- Article pagination, category filtering and the breaking news filter
 - Request and response schemas
 - HTTP status codes and error responses
 - JWT cookie-based authentication

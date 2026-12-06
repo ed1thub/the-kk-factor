@@ -140,7 +140,7 @@ The allowed file types and size limits are set in T2.12.
 | --- | --- | --- |
 | `radioBrowserUuid` | String | Required, unique; the station's `stationuuid` in the Radio Browser API [7] |
 | `name` | String | Required |
-| `streamUrl` | String | Required; the resolved stream URL (`url_resolved`). An `http://` URL is played through the HTTPS stream proxy (T2.03) |
+| `streamUrl` | String | Required; the resolved stream URL (`url_resolved`). An `http://` URL is first tried as `https://`, and played through the HTTPS stream proxy (T2.03) only if that fails (spike T1.16) |
 | `homepage` | String | Optional |
 | `countryCode` | String | Optional |
 | `tags` | Array of String | Genres, used by the radio page filters |
