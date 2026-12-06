@@ -29,7 +29,7 @@ From the project proposal:
 ## Technology stack
 
 - Front end: React, built with Vite
-- Back end: Node.js and Express, with Socket.IO for real-time updates over WebSockets
+- Back end: Node.js and Express, with Socket.IO for real-time updates (Sprint 3; spike T1.17 found that WebSocket does not pass through Static Web Apps, so long-polling through `/api` is recommended)
 - Database: MongoDB Atlas (a local MongoDB in Docker for development)
 - Streaming: radio stations from the Radio Browser API; Icecast/SHOUTcast streams played through the HTML5 Audio API
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)

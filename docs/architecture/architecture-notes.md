@@ -11,6 +11,8 @@ Task T1.05 (US-02). These notes explain the four diagrams in this folder: the ta
 
 The data model and ER diagram (T1.06) are in [data-model.md](data-model.md).
 
+`system-architecture.png` was updated on 06/12/2026 to show the Sprint 1 components now in place on staging (public news pages, authentication and roles, news API) and the long-polling route found in spike T1.17.
+
 Each `.png` is exported from the `.drawio` file of the same name. To change a diagram, open the `.drawio` file in [diagrams.net](https://app.diagrams.net/), edit it, then export it again with File > Export as > PNG so the image and the source stay the same.
 
 ## 1. Components
@@ -20,7 +22,7 @@ Each `.png` is exported from the `.drawio` file of the same name. To change a di
 | Client | React (Vite) on Azure Static Web Apps | Public site (home, six categories, articles, breaking news, live updates, schedule), radio and music players, CMS screens | US-04 (S1), US-05 and US-06 (S2), US-07 (S2), US-11 (S3) |
 | API | Node.js and Express on Azure App Service (Linux B1) | REST endpoints from the OpenAPI contract (`server/docs/openapi.yaml`) | US-03 and US-04 (S1), later stories |
 | Authentication and roles | bcrypt, JWT access and refresh tokens in httpOnly cookies, login throttling, role checks | Login for Readers, Editors and Admins; Readers refused (403) on admin APIs | US-03 (S1) |
-| Real-time updates | Socket.IO over WSS | Breaking-news ticker and live updates page | US-11 (S3) |
+| Real-time updates | Socket.IO; HTTPS long-polling through `/api` on staging (spike T1.17), WSS only if the client approves a direct route | Breaking-news ticker and live updates page | US-11 (S3) |
 | Database | MongoDB Atlas (M0, AWS Sydney) through Mongoose | Users, articles, categories, playlists, saved articles, schedules, live updates | S1 onwards |
 | Media storage | Azure Blob Storage, private container `media` | Article images and music tracks, shared through time-limited SAS URLs | US-08 (S2) |
 | Radio sources | Radio Browser API; Icecast and SHOUTcast streams | Station directory and live audio | US-05 (S2) |
@@ -46,7 +48,7 @@ The client asked for one new feature in T1.04: Readers can save news articles. I
 | Deployments sign in with OpenID Connect as a managed identity with Website Contributor rights on the API only | No stored Azure password; the identity can manage only the API web app, and only from this repository's staging environment |
 | Private media container with time-limited SAS URLs | Files cannot be listed or downloaded without a link issued by the API |
 | Article HTML sanitised on the server when saved | Stops stored cross-site scripting (US-07) |
-| HTTP-only radio streams proxied over HTTPS | Avoids mixed-content blocking and warnings (US-05) |
+| HTTP-only radio streams proxied over HTTPS, only when the `https://` address fails (spike T1.16); the proxy route cannot sit behind the Static Web Apps `/api` path because of its 45 s request limit (spike T1.17) | Avoids mixed-content blocking and warnings (US-05) |
 
 The network and security settings are recorded and verified in `docs/staging.md`.
 
