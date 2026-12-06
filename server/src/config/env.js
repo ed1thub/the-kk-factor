@@ -16,6 +16,9 @@ const env = {
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || '',
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || '',
 
+  // TEMPORARY (T1.17 spike): set REALTIME_SPIKE=true to attach the Socket.IO test endpoint.
+  realtimeSpike: process.env.REALTIME_SPIKE === 'true',
+
   // Token lifetimes in seconds.
   accessTokenLifetime: 15 * 60,
   refreshTokenLifetime: 7 * 24 * 60 * 60,
