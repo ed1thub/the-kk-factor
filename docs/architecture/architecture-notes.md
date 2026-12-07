@@ -47,7 +47,7 @@ The client asked for one new feature in T1.04: Readers can save news articles. I
 | Secrets only in App Service settings and GitHub environment secrets | No secrets in the repository; Gitleaks and push protection check every change |
 | Deployments sign in with OpenID Connect as a managed identity with Website Contributor rights on the API only | No stored Azure password; the identity can manage only the API web app, and only from this repository's staging environment |
 | Private media container with time-limited SAS URLs | Files cannot be listed or downloaded without a link issued by the API |
-| Article HTML sanitised on the server when saved | Stops stored cross-site scripting (US-07) |
+| Article HTML sanitised on the server when saved (US-07), and again in the browser before display (DOMPurify allow-list, PR #58) | Stops stored cross-site scripting; the browser layer protects readers even if a bad record reaches the database |
 | HTTP-only radio streams proxied over HTTPS, only when the `https://` address fails (spike T1.16); the proxy route cannot sit behind the Static Web Apps `/api` path because of its 45 s request limit (spike T1.17) | Avoids mixed-content blocking and warnings (US-05) |
 
 The network and security settings are recorded and verified in `docs/staging.md`.
