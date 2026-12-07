@@ -1,9 +1,11 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { categories } from "../data/categories";
+import { useAuth } from "../context/AuthContext";
 
 export default function Menu() {
   const dialogRef = useRef(null);
+  const { user, loading } = useAuth();
 
   function openMenu() {
     dialogRef.current?.showModal();
@@ -91,6 +93,12 @@ export default function Menu() {
 
             <p className="menu-label">ACCOUNT</p>
 
+          {loading ? (
+           <p role="status">Checking session...</p>
+          ) : user ? (
+             <p>Signed in as {user.name}</p>
+          ) : (
+           <>
             <Link to="/login" onClick={closeMenu}>
               Log in
             </Link>
@@ -98,6 +106,8 @@ export default function Menu() {
             <Link to="/register" onClick={closeMenu}>
               Create account
             </Link>
+            </>
+          )}
           </nav>
 
           <p className="menu-footer">

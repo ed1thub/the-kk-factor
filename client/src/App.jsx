@@ -10,6 +10,8 @@ import Home from "./pages/Home";
 import Category from "./pages/Category";
 import Article from "./pages/Article";
 import BreakingNews from "./pages/BreakingNews";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
 
 export default function App() {
   return (
@@ -32,6 +34,9 @@ export default function App() {
             path="breaking-news"
             element={<BreakingNews />}
           />
+
+          <Route path="login" element={<Login />} />
+          <Route path="register" element={<Register />} />
 
           <Route
             path="*"
