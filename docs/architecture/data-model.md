@@ -97,7 +97,7 @@ The content fields are the seven agreed in Q3. The workflow fields come from Q1 
 | --- | --- | --- | --- |
 | `title` | String | Required | Q3 |
 | `summary` | String | Required | Q3 |
-| `content` | String | Required; rich-text HTML sanitised on the server before it is saved (US-07) | Q3 (body) |
+| `content` | String | Required; rich-text HTML sanitised on the server before it is saved (US-07). The client also sanitises it before display (PR #58) | Q3 (body) |
 | `image` | Ref Media | Optional; an image file | Q3 |
 | `category` | Ref Category | Required | Q3 |
 | `author` | Ref User | Required; an Editor or Admin | Q3 |

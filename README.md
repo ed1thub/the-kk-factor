@@ -59,7 +59,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
-| [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence and the T1.27 security test summary |
+| [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 
 ## Local setup
@@ -200,6 +200,11 @@ header matching the configured allowlist.
 JWT tokens are managed through HttpOnly cookies rather than
 browser localStorage.
 
+Article bodies arrive from the API as HTML. The article page cleans them with
+DOMPurify and an allow-list of formatting tags before display
+(`client/src/lib/articleHtml.js`, PR #58). This is an extra layer; the API must
+still sanitise article HTML when Editors save it (US-07, Sprint 2).
+
 ### Security considerations
 
 Previously issued access tokens may remain valid until their
@@ -244,7 +249,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status on `main` (06/12/2026): `npm test` passes 187 tests with 1 skipped, across 12 test suites. The skipped test is the wrapper for the 10 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+Current status on `main` (07/12/2026): `npm test` passes 187 tests with 1 skipped, across 12 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 10 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
