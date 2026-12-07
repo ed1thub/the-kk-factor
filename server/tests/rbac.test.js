@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken')
 const app = require('../src/app')
 const env = require('../src/config/env')
 const User = require('../src/models/User')
+const RefreshSession = require('../src/models/RefreshSession')
 const authorize = require('../src/middleware/authorize')
 
 const {
@@ -19,6 +20,11 @@ const userId = '507f1f77bcf86cd799439011'
 const sessionId = '507f1f77bcf86cd799439012'
 const endpoint = '/api/admin/access'
 
+// Access tokens are only accepted while their session is active (issue #67).
+beforeEach(() => {
+  jest.spyOn(RefreshSession, 'exists').mockResolvedValue({ _id: sessionId })
+})
+
 afterEach(() => {
   jest.restoreAllMocks()
 })
@@ -32,7 +38,7 @@ describe('GET /api/admin/access - RBAC', () => {
         role,
       })
 
-      const token = generateAccessToken(userId)
+      const token = generateAccessToken(userId, sessionId)
 
       const res = await request(app)
         .get(endpoint)
@@ -53,7 +59,7 @@ describe('GET /api/admin/access - RBAC', () => {
       role: 'reader',
     })
 
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     const res = await request(app)
       .get(endpoint)
@@ -110,7 +116,7 @@ describe('GET /api/admin/access - RBAC', () => {
   })
 
   it('rejects a token with a manipulated role claim (ST13)', async () => {
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
     const parts = token.split('.')
 
     const payload = JSON.parse(
@@ -144,6 +150,7 @@ describe('GET /api/admin/access - RBAC', () => {
     const token = jwt.sign(
       {
         type: 'access',
+        sid: sessionId,
         role: 'admin',
       },
       env.jwtAccessSecret,
@@ -172,7 +179,7 @@ describe('GET /api/admin/access - RBAC', () => {
         role: 'reader',
       })
 
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     const before = await request(app)
       .get(endpoint)
@@ -190,7 +197,7 @@ describe('GET /api/admin/access - RBAC', () => {
   it('rejects access when the user no longer exists', async () => {
     jest.spyOn(User, 'findById').mockResolvedValue(null)
 
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     const res = await request(app)
       .get(endpoint)
@@ -205,7 +212,7 @@ describe('GET /api/admin/access - RBAC', () => {
       role: 'unknown',
     })
 
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     const res = await request(app)
       .get(endpoint)
@@ -220,7 +227,7 @@ describe('GET /api/admin/access - RBAC', () => {
       role: 'reader',
     })
 
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     const res = await request(app)
       .get(endpoint)

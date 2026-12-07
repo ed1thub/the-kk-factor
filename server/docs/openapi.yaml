@@ -618,7 +618,7 @@ components:
             $ref: '#/components/schemas/Error'
 
     Unauthorized:
-      description: Invalid credentials or missing authentication
+      description: Invalid credentials, missing authentication, or an access token whose session has ended (logged out, revoked or expired)
       content:
         application/json:
           schema:
