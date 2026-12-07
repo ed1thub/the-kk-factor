@@ -151,21 +151,37 @@
   }
 }
 
+/* Keep the header bar one line tall before and after the session check, so the page
+   does not move down when "Log in" changes to the reader's name (layout shift, see #60). */
+.utility-bar > span {
+  flex: none;
+  white-space: nowrap;
+}
+
 .account-controls {
+  flex: 0 1 auto;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
   gap: 12px;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.account-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .account-logout {
   background: transparent;
   border: none;
-  padding: 4px;
+  padding: 0;
   color: var(--ink);
   font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
   text-decoration: underline;
   cursor: pointer;
 }

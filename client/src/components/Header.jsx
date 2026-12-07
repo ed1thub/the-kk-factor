@@ -43,7 +43,7 @@ export default function Header() {
             <span role="status">Checking session...</span>
           ) : user ? (
             <>
-              <span>Welcome, {user.name}</span>
+              <span className="account-name">Welcome, {user.name}</span>
 
               <button
                 type="button"
