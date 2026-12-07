@@ -249,7 +249,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status on `main` (07/12/2026): `npm test` passes 187 tests with 1 skipped, across 12 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 10 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+Current status on `main` (07/12/2026): `npm test` passes 191 tests with 1 skipped, across 12 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 10 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 

@@ -19,12 +19,20 @@ function validateJwtSecrets() {
   }
 }
 
-function generateAccessToken(userId) {
+// The access token carries the refresh session ID (sid) so the API can reject it
+// as soon as that session is revoked at logout, instead of accepting it until it
+// expires (issue #67).
+function generateAccessToken(userId, sessionId) {
   validateJwtSecrets()
+
+  if (!/^[a-fA-F0-9]{24}$/.test(String(sessionId))) {
+    throw new Error('Invalid session ID')
+  }
 
   return jwt.sign(
     {
       type: 'access',
+      sid: String(sessionId),
     },
     env.jwtAccessSecret,
     {
@@ -69,6 +77,8 @@ function verifyAccessToken(token) {
     payload.type !== 'access' ||
     typeof payload.sub !== 'string' ||
     !/^[a-fA-F0-9]{24}$/.test(payload.sub) ||
+    typeof payload.sid !== 'string' ||
+    !/^[a-fA-F0-9]{24}$/.test(payload.sid) ||
     !Number.isInteger(payload.exp)
   ) {
     throw new Error('Invalid access token')

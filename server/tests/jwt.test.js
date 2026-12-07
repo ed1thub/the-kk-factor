@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken')
 const app = require('../src/app')
 const env = require('../src/config/env')
 const User = require('../src/models/User')
+const RefreshSession = require('../src/models/RefreshSession')
 
 const {
   generateAccessToken,
@@ -26,13 +27,18 @@ const publicUser = {
   role: 'reader',
 }
 
+// Access tokens are only accepted while their session is active (issue #67).
+beforeEach(() => {
+  jest.spyOn(RefreshSession, 'exists').mockResolvedValue({ _id: sessionId })
+})
+
 afterEach(() => {
   jest.restoreAllMocks()
 })
 
 describe('JWT token utilities', () => {
   it('generates an access token with a 15-minute lifetime', () => {
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
     const payload = verifyAccessToken(token)
 
     expect(payload.sub).toBe(userId)
@@ -91,8 +97,8 @@ describe('JWT token utilities', () => {
   })
 
   it('generates unique tokens for the same user', () => {
-    expect(generateAccessToken(userId))
-      .not.toBe(generateAccessToken(userId))
+    expect(generateAccessToken(userId, sessionId))
+      .not.toBe(generateAccessToken(userId, sessionId))
 
     expect(generateRefreshToken(userId, sessionId))
       .not.toBe(generateRefreshToken(userId, sessionId))
@@ -105,7 +111,7 @@ describe('JWT token utilities', () => {
   })
 
   it('rejects an access token used as a refresh token', () => {
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     expect(() => verifyRefreshToken(token)).toThrow('invalid signature')
   })
@@ -137,7 +143,7 @@ describe('GET /api/auth/me', () => {
       toPublicJSON: () => publicUser,
     })
 
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     const res = await request(app)
       .get('/api/auth/me')
@@ -175,7 +181,7 @@ describe('GET /api/auth/me', () => {
   })
 
   it('rejects a tampered access token', async () => {
-    const parts = generateAccessToken(userId).split('.')
+    const parts = generateAccessToken(userId, sessionId).split('.')
 
     parts[2] =
       (parts[2][0] === 'A' ? 'B' : 'A') +
@@ -203,7 +209,7 @@ describe('GET /api/auth/me', () => {
   it('rejects authentication when the user no longer exists', async () => {
     jest.spyOn(User, 'findById').mockResolvedValue(null)
 
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     const res = await request(app)
       .get('/api/auth/me')

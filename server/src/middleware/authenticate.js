@@ -1,4 +1,5 @@
 const User = require('../models/User')
+const RefreshSession = require('../models/RefreshSession')
 const {
   validateJwtSecrets,
   verifyAccessToken,
@@ -24,6 +25,21 @@ async function authenticate(req, res, next) {
     } catch {
       return res.status(401).json({
         error: 'Invalid or expired access token',
+      })
+    }
+
+    // Reject the token once its session has been revoked (logout) or has expired,
+    // even if the browser still sends the cookie (issue #67, threat model ST10).
+    const activeSession = await RefreshSession.exists({
+      _id: payload.sid,
+      userId: payload.sub,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+
+    if (!activeSession) {
+      return res.status(401).json({
+        error: 'Session has ended',
       })
     }
 

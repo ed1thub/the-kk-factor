@@ -66,7 +66,7 @@ The seed script (T1.14) creates one Editor, `The KK Factor Newsroom` (`seed.news
 | `expiresAt` | Date | Required; TTL index removes the record when it passes |
 | `revokedAt` | Date | Null until logout revokes the session |
 
-The session's `_id` is a stable session ID that the signed refresh token carries in its `sid` claim. Each successful refresh keeps the same `_id` and replaces `tokenHash` with the hash of the new token, so an old token can no longer obtain new tokens. Logout revokes the session by `_id` and `userId`, so a refresh running at the same moment cannot keep it alive.
+The session's `_id` is a stable session ID that the signed refresh token carries in its `sid` claim. The access token carries the same `sid`, and every authenticated request checks that the session is still active (not revoked, not expired), so logout ends access immediately (issue #67). Each successful refresh keeps the same `_id` and replaces `tokenHash` with the hash of the new token, so an old token can no longer obtain new tokens. Logout revokes the session by `_id` and `userId`, so a refresh running at the same moment cannot keep it alive.
 
 ### 3.3 LoginAttempt (implemented in T1.09)
 

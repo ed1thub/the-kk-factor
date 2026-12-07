@@ -165,7 +165,7 @@ describe('T1.12 and T1.24 authentication with real MongoDB', () => {
     let expired
     try {
       env.accessTokenLifetime = -60
-      expired = generateAccessToken(userId)
+      expired = generateAccessToken(userId, verifyRefreshToken(oldRefresh.split('=')[1]).sid)
     } finally {
       env.accessTokenLifetime = originalLifetime
     }
@@ -180,6 +180,22 @@ describe('T1.12 and T1.24 authentication with real MongoDB', () => {
     const replay = await request(app).post('/api/auth/refresh').set('Origin', origin).set('Cookie', oldRefresh)
     assert.equal(replay.status, 401)
     assert.equal(replay.headers['set-cookie'], undefined)
+  })
+
+  it('ST10 logout ends the session, so the old access token is rejected (issue #67)', async () => {
+    assert.equal((await register()).status, 201)
+    const loggedIn = await login()
+    assert.equal(loggedIn.status, 200)
+    const access = loggedIn.headers['set-cookie'].find(value => value.startsWith('accessToken=')).split(';')[0]
+    const refresh = loggedIn.headers['set-cookie'].find(value => value.startsWith('refreshToken=')).split(';')[0]
+    assert.equal((await request(app).get('/api/auth/me').set('Cookie', access)).status, 200)
+    const loggedOut = await request(app).post('/api/auth/logout').set('Origin', origin).set('Cookie', refresh)
+    assert.equal(loggedOut.status, 200)
+    // Even if a browser keeps sending the old access cookie, the API refuses it.
+    const after = await request(app).get('/api/auth/me').set('Cookie', access)
+    assert.equal(after.status, 401)
+    assert.deepEqual(after.body, { error: 'Session has ended' })
+    assert.equal((await request(app).post('/api/auth/refresh').set('Origin', origin).set('Cookie', refresh)).status, 401)
   })
 
   it('TC-03-10 local production-mode error response hides internal details', async () => {

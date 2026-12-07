@@ -12,7 +12,7 @@ const {
 async function createSession(userId) {
   const sessionId = new mongoose.Types.ObjectId()
 
-  const accessToken = generateAccessToken(userId)
+  const accessToken = generateAccessToken(userId, sessionId)
   const refreshToken = generateRefreshToken(userId, sessionId)
 
   const payload = verifyRefreshToken(refreshToken)
@@ -34,7 +34,7 @@ async function rotateSession(oldToken, userId) {
     return null
   }
 
-  const accessToken = generateAccessToken(userId)
+  const accessToken = generateAccessToken(userId, oldPayload.sid)
 
   const refreshToken = generateRefreshToken(
     userId,

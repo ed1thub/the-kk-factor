@@ -21,6 +21,11 @@ env.clientOrigins = [allowedOrigin]
 const userId = '507f1f77bcf86cd799439011'
 const sessionId = '507f1f77bcf86cd799439012'
 
+// Access tokens are only accepted while their session is active (issue #67).
+beforeEach(() => {
+  jest.spyOn(RefreshSession, 'exists').mockResolvedValue({ _id: sessionId })
+})
+
 afterEach(() => {
   jest.restoreAllMocks()
 })
@@ -73,7 +78,7 @@ describe('POST /api/auth/refresh', () => {
   })
 
   it('does not revoke sessions using an access token', async () => {
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     const updateMock = jest
       .spyOn(RefreshSession, 'updateOne')
@@ -108,7 +113,7 @@ describe('POST /api/auth/refresh', () => {
   })
 
   it('rejects an access token used for refresh', async () => {
-    const token = generateAccessToken(userId)
+    const token = generateAccessToken(userId, sessionId)
 
     const res = await request(app)
       .post('/api/auth/refresh')
@@ -314,4 +319,61 @@ describe('CSRF Origin protection', () => {
       expect(res.body.error).toBe('Forbidden origin')
     },
   )
+})
+
+// Issue #67 / ST10: an access token stops working as soon as its session is revoked.
+describe('Access tokens and revoked sessions', () => {
+  it('rejects an access token whose session has been revoked', async () => {
+    RefreshSession.exists.mockResolvedValue(null)
+    const findUser = jest.spyOn(User, 'findById')
+
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', `accessToken=${generateAccessToken(userId, sessionId)}`)
+
+    expect(res.status).toBe(401)
+    expect(res.body).toEqual({ error: 'Session has ended' })
+    expect(findUser).not.toHaveBeenCalled()
+  })
+
+  it('checks that the session belongs to the user, is not revoked and has not expired', async () => {
+    jest.spyOn(User, 'findById').mockResolvedValue({
+      _id: userId,
+      role: 'reader',
+      toPublicJSON: () => ({ id: userId }),
+    })
+
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', `accessToken=${generateAccessToken(userId, sessionId)}`)
+
+    expect(res.status).toBe(200)
+
+    const [filter] = RefreshSession.exists.mock.calls[0]
+
+    expect(filter._id).toBe(sessionId)
+    expect(filter.userId).toBe(userId)
+    expect(filter.revokedAt).toBeNull()
+    expect(filter.expiresAt.$gt).toBeInstanceOf(Date)
+  })
+
+  it('rejects an access token without a session ID', async () => {
+    const jwt = require('jsonwebtoken')
+    const token = jwt.sign({ type: 'access' }, env.jwtAccessSecret, {
+      algorithm: 'HS256',
+      subject: userId,
+      expiresIn: 900,
+    })
+
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', `accessToken=${token}`)
+
+    expect(res.status).toBe(401)
+    expect(RefreshSession.exists).not.toHaveBeenCalled()
+  })
+
+  it('refuses to create an access token without a valid session ID', () => {
+    expect(() => generateAccessToken(userId)).toThrow('Invalid session ID')
+  })
 })
