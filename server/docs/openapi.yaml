@@ -372,6 +372,830 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /tracks:
+    get:
+      summary: GET tracks
+      operationId: getTrackCollection
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: POST tracks
+      operationId: postTrackCollection
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackCreate'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /tracks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}
+  securitySchemes:
+
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: accessToken
+      description: |
+        JWT access token stored in an HttpOnly cookie.
+        Expires after 15 minutes.
+        Uses SameSite=Lax, Path=/api and Secure in production.
+
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+      description: |
+        JWT refresh token stored in an HttpOnly cookie.
+        Expires after seven days.
+        Uses SameSite=Lax, Path=/api/auth and Secure in production.
+        Contains a signed, stable session identifier.
+        Rotated on successful refresh while preserving the session identifier.
+        Only the SHA-256 token hash, not the raw token, is stored in MongoDB.
+
+  schemas:
+
+    TrackCreate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"required":["title","artist","audio","licence"]}
+    TrackUpdate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"minProperties":1}
+    Track: {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}},"audioUrl":{"type":"string","nullable":true,"format":"uri"}}}
+    PlaylistCreate: {"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","minLength":1,"maxLength":100},"tracks":{"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"}}},"required":["name"]}
+    PlaylistUpdate: {"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","minLength":1,"maxLength":100},"tracks":{"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"}}},"minProperties":1}
+    Playlist: {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"name":{"type":"string","minLength":1,"maxLength":100},"tracks":{"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"}}}}
+
+    Health:
+      type: object
+      required:
+        - status
+        - database
+      properties:
+        status:
+          type: string
+          example: ok
+        database:
+          type: string
+          enum:
+            - connected
+            - disconnected
+          example: connected
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Test Reader
+        email:
+          type: string
+          format: email
+          example: reader@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          writeOnly: true
+          description: Must not exceed bcrypt's 72-byte password limit.
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: reader@example.com
+        password:
+          type: string
+          format: password
+          maxLength: 72
+          writeOnly: true
+          description: Must not exceed bcrypt's 72-byte password limit.
+
+    User:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - role
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439011
+        name:
+          type: string
+          example: Test Reader
+        email:
+          type: string
+          format: email
+          example: reader@example.com
+        role:
+          type: string
+          enum:
+            - admin
+            - editor
+            - reader
+          example: reader
+
+    AuthResponse:
+      type: object
+      required:
+        - message
+        - user
+      properties:
+        message:
+          type: string
+          example: Login successful
+        user:
+          $ref: '#/components/schemas/User'
+
+    UserResponse:
+      type: object
+      required:
+        - user
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+
+    Message:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: Operation successful
+
+    Category:
+      type: object
+      required:
+        - id
+        - name
+        - slug
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439012
+        name:
+          type: string
+          example: Technology
+        slug:
+          type: string
+          example: technology
+
+    Article:
+      type: object
+      required:
+        - id
+        - title
+        - summary
+        - content
+        - category
+        - author
+        - publishedAt
+        - isBreaking
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439013
+        title:
+          type: string
+          example: Latest Technology News
+        summary:
+          type: string
+          example: Latest developments in technology.
+        content:
+          type: string
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+        category:
+          $ref: '#/components/schemas/Category'
+        author:
+          type: string
+          example: News Editor
+        publishedAt:
+          type: string
+          format: date-time
+        isBreaking:
+          type: boolean
+          description: True when an Editor has flagged the article as breaking news (requirements Q8)
+          example: false
+
+    ArticleList:
+      type: object
+      required:
+        - articles
+        - pagination
+      properties:
+        articles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Article'
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 10
+            total:
+              type: integer
+              example: 25
+            totalPages:
+              type: integer
+              example: 3
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: Invalid request
+        stack:
+          type: string
+          description: Optional diagnostic information in development only.
+
+  responses:
+
+    BadRequest:
+      description: Invalid request or validation failure
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Unauthorized:
+      description: Invalid credentials, missing authentication, or an access token whose session has ended (logged out, revoked or expired)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Forbidden:
+      description: Insufficient role permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    ForbiddenOrigin:
+      description: Missing or untrusted request Origin
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Forbidden origin
+
+    NotFound:
+      description: Requested resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Not found
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    get:
+      summary: GET tracks by ID
+      operationId: getTrackById
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      summary: PATCH tracks by ID
+      operationId: patchTrackById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackUpdate'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: DELETE tracks by ID
+      operationId: deleteTrackById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /playlists:
+    get:
+      summary: GET playlists
+      operationId: getPlaylistCollection
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: POST playlists
+      operationId: postPlaylistCollection
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaylistCreate'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /playlists/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}
+  securitySchemes:
+
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: accessToken
+      description: |
+        JWT access token stored in an HttpOnly cookie.
+        Expires after 15 minutes.
+        Uses SameSite=Lax, Path=/api and Secure in production.
+
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+      description: |
+        JWT refresh token stored in an HttpOnly cookie.
+        Expires after seven days.
+        Uses SameSite=Lax, Path=/api/auth and Secure in production.
+        Contains a signed, stable session identifier.
+        Rotated on successful refresh while preserving the session identifier.
+        Only the SHA-256 token hash, not the raw token, is stored in MongoDB.
+
+  schemas:
+
+    Health:
+      type: object
+      required:
+        - status
+        - database
+      properties:
+        status:
+          type: string
+          example: ok
+        database:
+          type: string
+          enum:
+            - connected
+            - disconnected
+          example: connected
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Test Reader
+        email:
+          type: string
+          format: email
+          example: reader@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          writeOnly: true
+          description: Must not exceed bcrypt's 72-byte password limit.
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: reader@example.com
+        password:
+          type: string
+          format: password
+          maxLength: 72
+          writeOnly: true
+          description: Must not exceed bcrypt's 72-byte password limit.
+
+    User:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - role
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439011
+        name:
+          type: string
+          example: Test Reader
+        email:
+          type: string
+          format: email
+          example: reader@example.com
+        role:
+          type: string
+          enum:
+            - admin
+            - editor
+            - reader
+          example: reader
+
+    AuthResponse:
+      type: object
+      required:
+        - message
+        - user
+      properties:
+        message:
+          type: string
+          example: Login successful
+        user:
+          $ref: '#/components/schemas/User'
+
+    UserResponse:
+      type: object
+      required:
+        - user
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+
+    Message:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: Operation successful
+
+    Category:
+      type: object
+      required:
+        - id
+        - name
+        - slug
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439012
+        name:
+          type: string
+          example: Technology
+        slug:
+          type: string
+          example: technology
+
+    Article:
+      type: object
+      required:
+        - id
+        - title
+        - summary
+        - content
+        - category
+        - author
+        - publishedAt
+        - isBreaking
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439013
+        title:
+          type: string
+          example: Latest Technology News
+        summary:
+          type: string
+          example: Latest developments in technology.
+        content:
+          type: string
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+        category:
+          $ref: '#/components/schemas/Category'
+        author:
+          type: string
+          example: News Editor
+        publishedAt:
+          type: string
+          format: date-time
+        isBreaking:
+          type: boolean
+          description: True when an Editor has flagged the article as breaking news (requirements Q8)
+          example: false
+
+    ArticleList:
+      type: object
+      required:
+        - articles
+        - pagination
+      properties:
+        articles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Article'
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 10
+            total:
+              type: integer
+              example: 25
+            totalPages:
+              type: integer
+              example: 3
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: Invalid request
+        stack:
+          type: string
+          description: Optional diagnostic information in development only.
+
+  responses:
+
+    BadRequest:
+      description: Invalid request or validation failure
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Unauthorized:
+      description: Invalid credentials, missing authentication, or an access token whose session has ended (logged out, revoked or expired)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Forbidden:
+      description: Insufficient role permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    ForbiddenOrigin:
+      description: Missing or untrusted request Origin
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Forbidden origin
+
+    NotFound:
+      description: Requested resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Not found
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    get:
+      summary: GET playlists by ID
+      operationId: getPlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      summary: PATCH playlists by ID
+      operationId: patchPlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaylistUpdate'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: DELETE playlists by ID
+      operationId: deletePlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
 
   securitySchemes:
