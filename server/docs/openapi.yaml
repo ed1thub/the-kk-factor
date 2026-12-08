@@ -155,7 +155,8 @@ paths:
         Logout prevents further refreshes even when token rotation occurs
         concurrently.
         A previously rotated but still valid refresh token can revoke its own session.
-        Previously issued access tokens may remain valid until expiry.
+        Access tokens issued for the revoked session are rejected from then on, so
+        logout ends access immediately even if the browser keeps the cookie (issue #67).
         Logout succeeds even without an active refresh session.
         Requests require an Origin header matching the configured allowlist.
       operationId: logoutUser

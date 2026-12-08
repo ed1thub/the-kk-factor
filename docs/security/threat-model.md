@@ -74,7 +74,7 @@ See [US-03 test evidence](../test-evidence/sprint-1/us-03.md) for the detailed H
 | ST07 | HTTPS cookie attributes pass; cookie-only response behaviour also covered in CI. |
 | ST08 | Missing/expired session rejected with 401; refresh restores access. Explicit expired and modified JWT rejection covered by automated tests; expired cookie may have been removed by the staging client. |
 | ST09 | Refresh rotation and old refresh replay rejection pass. |
-| ST10 | Logout and previous refresh token rejection pass; cookie clearing not separately inspected. |
+| ST10 | Logout and previous refresh token rejection pass (02/12). On 07/12 the old access cookie still worked after logout for all three roles (issue #67, High); fixed in PR #69, which rejects access tokens for a revoked session. Retest passed for the Reader (07/12) and the Editor and Admin (09/12). |
 | ST11 | Disallowed Origin returns 403 and existing session remains usable; exact state equality not independently checked. |
 | ST12 | Reader 403, unauthenticated 401, Admin and Editor 200 pass. |
 | ST14 | Team lead reported sanitised 400/413/404 responses on staging (PR #36); controlled 500 passes in CI only. Direct access denial was reverified on 05/12/2026 (see the update below). |
