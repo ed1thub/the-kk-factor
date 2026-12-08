@@ -207,8 +207,7 @@ still sanitise article HTML when Editors save it (US-07, Sprint 2).
 
 ### Security considerations
 
-Previously issued access tokens may remain valid until their
-15-minute expiry after logout.
+Since PR #69 (issue #67), each access token carries its session ID and the API rejects it as soon as that session is revoked or expires, so logout ends access immediately even if the browser still sends the old cookie. Retested on staging for the Reader (07/12/2026) and the Editor and Admin (09/12/2026); see [US-03 test evidence](docs/test-evidence/sprint-1/us-03.md), ST10.
 
 Refresh tokens contain a signed, stable session identifier
 that is preserved during token rotation. Logout revokes the
@@ -249,7 +248,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status on `main` (07/12/2026): `npm test` passes 191 tests with 1 skipped, across 12 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 10 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+Current status on `main` (09/12/2026): `npm test` passes 191 tests with 1 skipped, across 12 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
@@ -342,7 +341,7 @@ If enabled but MongoDB is unavailable, the suite fails rather than silently
 skipping. Without the opt-in variable the real-database suite is skipped.
 The native integration file enables production-mode settings (`env.isProduction = true`) for all tests, including secure cookie flags and sanitised errors. It does not connect to a production database.
 
-T1.24 adds cookie attribute checks, email throttling and simulated cooldown recovery, IP throttling across distinct emails, expired access tokens and refresh replay rejection, current database role enforcement (including demotion using the same token), unauthenticated access rejection and a controlled local server error. All nine native cases passed in [CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320). The T1.09 follow-up (PR #41) adds a tenth case for the per-IP limit behind the Azure proxy chain. HTTPS staging results from 02/12 and 03/12/2026 are recorded in [US-03 test evidence](docs/test-evidence/sprint-1/us-03.md).
+T1.24 adds cookie attribute checks, email throttling and simulated cooldown recovery, IP throttling across distinct emails, expired access tokens and refresh replay rejection, current database role enforcement (including demotion using the same token), unauthenticated access rejection and a controlled local server error. All nine native cases passed in [CI run 46760739320](https://github.com/ed1thub/the-kk-factor/actions/runs/46760739320). The T1.09 follow-up (PR #41) adds a tenth case for the per-IP limit behind the Azure proxy chain, and PR #69 adds an eleventh for ST10 (logout ends the session, issue #67). HTTPS staging results from 02/12 and 03/12/2026 are recorded in [US-03 test evidence](docs/test-evidence/sprint-1/us-03.md).
 
 See [API documentation](server/docs/README.md) and the
 [OpenAPI contract](server/docs/openapi.yaml) for further details.

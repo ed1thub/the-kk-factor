@@ -46,7 +46,8 @@ for The KK Factor online news portal (T1.22).
 - SHA-256 hashed refresh tokens stored in MongoDB.
 - Logout revokes the identified session even when refresh token
   rotation occurs concurrently.
-- Previously issued access tokens may remain valid until expiry.
+- Access tokens are rejected once their session is revoked or expired, so logout
+  ends access immediately (PR #69, issue #67).
 - Independent email and IP-based login throttling.
 - Five failed login attempts per email address trigger a 15-minute cooldown.
 - Twenty failed login attempts per IP address trigger a 15-minute cooldown.

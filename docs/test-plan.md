@@ -7,7 +7,7 @@ The KK Factor: Online News Portal (BN304, Group G1_Mel)
 | Task | T1.20 (US-01) |
 | Owner | Nur Siamul Hasan (Team Lead / Scrum Master) |
 | Sprint | Sprint 1: Foundation, Security and Core News (23/11/2026 to 13/12/2026) |
-| Acceptance | Product Owner (Dr Osamah A. Mahdi) at the Sprint Review on 14/12/2026 |
+| Acceptance | Product Owner (Dr Osamah A. Mahdi) at the Sprint Review. Planned for 14/12/2026; brought forward to 07/12/2026, where US-01 to US-04 were accepted and Sprint 1 closed |
 | Status | Baseline for Sprint 1. Extended at each Sprint Planning for Sprints 2 and 3. |
 
 The structure of this plan follows the test plan content set out in ISO/IEC/IEEE 29119-3 [1]: context and scope, approach, environments, criteria, test cases, defect handling, roles, schedule, risks and deliverables.
@@ -187,7 +187,7 @@ Owners follow the current Sprint 1 plan.
 | Week 1 | 23/11 to 29/11 | Branch protection, CI and secret scanning in place; staging deployment tests TC-01-05 and TC-01-06 passed (docs/staging.md, Section 4); test plan baselined |
 | Week 2 | 30/11 to 06/12 | Design reviews (5.2); branch protection tests TC-01-01 to TC-01-03 from a team member's account; unit and integration tests written alongside features; cookie, throttling and token refresh tests (TC-03-03, TC-03-05, TC-03-06) once T1.09 is merged; news API tests TC-04-01 and TC-04-02 on seeded staging once T1.13 and T1.14 are merged |
 | Week 3 | 07/12 to 13/12 | Role tests (TC-03-07 to TC-03-09) once T1.11 is merged; TC-03-10; responsive, Lighthouse and axe checks; regression suite; security test summary |
-| Sprint Review | 14/12 | Live demo of each acceptance criterion to the Product Owner |
+| Sprint Review | 14/12 (held 07/12) | Live demo of each acceptance criterion to the Product Owner. Brought forward to 07/12, when US-01 to US-04 were accepted; the remaining Week 3 checks were completed by 07/12 and the A7 follow-ups (Editor and Admin ST10 retest, real-phone evidence) on 09/12 |
 
 Progress against this plan is checked at the Monday workshops on 30/11 and 07/12.
 
