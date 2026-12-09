@@ -233,7 +233,7 @@ Article publish times are not copied here. They stay in `Article.scheduledFor`, 
 | `fetchedAt` | Date | Required; when this copy was last retrieved |
 | `expiresAt` | Date | Required; `fetchedAt` plus 23 hours |
 
-Readers read the full article on the portal. The Guardian Open Platform terms allow the developer key's content, including the full text, to be shown to readers for personal, non-commercial use, unchanged, with the headline, byline and copyright notice kept, a link to the original article and "Powered by The Guardian" on the same page, and require every item to be replaced or deleted within 24 hours of retrieval [8]. The scheduled refresh replaces each item it still receives, and the TTL index deletes the rest [4]. An older article that a reader opens is fetched again from the provider and stored under the same 24-hour rule, so there is no long-term archive of provider content. ExternalArticle has no reference to Category: it stores the slug, so a missing or renamed category never breaks the feed.
+Readers read the full article on the portal. The Guardian Open Platform terms allow the developer key's content, including the full text, to be shown to readers for personal, non-commercial use, unchanged, with the headline, byline and copyright notice kept, a link to the original article and the official "Powered by The Guardian" logo on the same page (shown as text until the logo file is added), and require every item to be replaced or deleted within 24 hours of retrieval [8]. The scheduled refresh replaces each item it still receives, and the TTL index deletes the rest [4]. An older article that a reader opens is fetched again from the provider and stored under the same 24-hour rule, so there is no long-term archive of provider content. ExternalArticle has no reference to Category: it stores the slug, so a missing or renamed category never breaks the feed.
 
 ## 4. Relationships and indexes
 
@@ -321,4 +321,4 @@ No story in the plan deletes user accounts. If one is added, its rules are agree
 
 [7] Radio Browser, "API.radio-browser.info docs." [Online]. Available: https://api.radio-browser.info/
 
-[8] Guardian News & Media Ltd, "Open Platform terms and conditions," *The Guardian*. [Online]. Available: https://www.theguardian.com/open-platform/terms-and-conditions. [Accessed: Dec. 9, 2026].
+[8] Guardian News & Media Ltd, "Open Platform terms and conditions," *The Guardian*. [Online]. Available: https://www.theguardian.com/open-platform/terms-and-conditions

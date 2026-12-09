@@ -131,6 +131,15 @@ describe('Guardian client: requests', () => {
     expect(items[0].category).toBe('health')
   })
 
+  test('leaves out items with no readable body, such as live blogs', async () => {
+    const liveBlog = guardianResult({ id: 'sport/live/2026/dec/09/match-live', fields: { trailText: 'Live' } })
+    const fetchImpl = jest.fn(async () => okResponse([liveBlog, guardianResult()]))
+
+    const items = await guardian.fetchCategory('sports', fetchImpl)
+
+    expect(items.map((item) => item.externalId)).toEqual(['technology/2026/dec/09/example-headline'])
+  })
+
   test('refuses to call the provider without a key', async () => {
     env.guardianApiKey = ''
     const fetchImpl = jest.fn()

@@ -235,7 +235,9 @@ async function fetchCategory(category, fetchImpl = fetch) {
     throw new GuardianError(`Response for ${category} had no results list`)
   }
 
-  return results.map((result) => mapResult(result, category)).filter(Boolean)
+  // Only articles that can be read on the portal are listed: live blogs, galleries and
+  // other formats with no article body are left out, so no headline leads to "not found".
+  return results.map((result) => mapResult(result, category)).filter((item) => item && item.body)
 }
 
 module.exports = {

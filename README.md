@@ -32,6 +32,7 @@ From the project proposal:
 - Back end: Node.js and Express, with Socket.IO for real-time updates (Sprint 3). Spike T1.17 found that WebSocket does not pass through Static Web Apps, and the client approved Socket.IO over HTTPS long-polling through `/api` instead of WSS (see [docs/requirements.md](docs/requirements.md))
 - Database: MongoDB Atlas (a local MongoDB in Docker for development)
 - Streaming: radio stations from the Radio Browser API; Icecast/SHOUTcast streams played through the HTML5 Audio API
+- External news: The Guardian Open Platform Content API, called only from the server (T2.22)
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
 - Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build and a Gitleaks secret scan on every pull request; merges to `main` deploy to Azure staging)
 
@@ -53,7 +54,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
 | [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
-| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the Sprint 1 API (T1.22) |
+| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news added in T2.22) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
@@ -185,9 +186,9 @@ Current headlines from The Guardian Open Platform for the six categories, shown 
 
 - **Key on the server only.** `GUARDIAN_API_KEY` is set in App Service settings (and in `server/.env` locally). Without it the feature is off and the endpoint returns an empty list. Requests that contain the key are never logged or returned in errors.
 - **Scheduled, not per visitor.** The server refreshes all six categories every `EXTERNAL_NEWS_REFRESH_MINUTES` (default 30, so 288 requests a day), and the category lists read the stored copies only. Opening an article that is no longer stored fetches it once, up to `EXTERNAL_NEWS_ON_DEMAND_DAILY_LIMIT` a day (default 150), so the refresh keeps most of the daily quota and the article page cannot be used to exhaust it.
-- **Open Platform terms.** Each article (headline, trail text, byline, body, thumbnail link, link to the original and publication time) is stored for less than 24 hours, then deleted. The article page shows the headline, byline and body unchanged, the copyright notice, a credit link to the original and "Powered by The Guardian". See the [data model](docs/architecture/data-model.md), Section 3.14.
+- **Open Platform terms.** Each article (headline, trail text, byline, body, thumbnail link, link to the original and publication time) is stored for less than 24 hours, then deleted. The article page shows the headline, byline and body unchanged, the copyright notice, a credit link to the original and "Powered by The Guardian". The terms ask for the official "Powered by The Guardian" logo; the pages show the attribution as text until the logo file is added. See the [data model](docs/architecture/data-model.md), Section 3.14.
 - **Sanitised body.** The server keeps only text formatting, links, figures and `https` images (js-xss allow-list) before storing the body, and the browser cleans it again with DOMPurify before showing it. Scripts, iframes, embeds, styles and event handlers never reach the page.
-- **Category mapping.** Sports, Business, Technology and Travel use the Guardian sections of the same name, Entertainment uses `culture` and Health uses the `society/health` tag. After setting a key, run `npm run news:check -w server` to confirm that every category returns headlines.
+- **Category mapping.** Sports uses the Guardian `sport` section; Business, Technology and Travel use the sections of the same name; Entertainment uses `culture`; Health uses the `society/health` tag. Live blogs, galleries and other items with no article body are not listed. After setting a key, run `npm run news:check -w server` to confirm that every category returns headlines.
 
 ### Security features
 
@@ -264,7 +265,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (09/12/2026, T2.22): `npm test` passes 233 tests with 1 skipped, across 13 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+Current status (09/12/2026, T2.22): `npm test` passes 234 tests with 1 skipped, across 13 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
