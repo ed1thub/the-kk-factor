@@ -219,4 +219,4 @@ Public registration only creates Readers, so the Admin, Editor and Reader accoun
 
 The script can only change these three accounts. It never changes or deletes any other user.
 
-The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. Create them again only for a later retest that needs them, and remove them afterwards.
+The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. They were created again for the 07/12/2026 staging checks (US-04 smoke checks and ST10) and the 09/12/2026 ST10 Editor and Admin retest, and removed after each run. Create them again only for a later retest that needs them, and remove them afterwards.
