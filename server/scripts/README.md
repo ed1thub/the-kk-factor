@@ -30,3 +30,7 @@ Creates the synthetic role test accounts that security testing needs, because pu
 `create` makes any missing account and gives all three a new random 32-character password, printed once in the console of the person running it and never stored or logged elsewhere. It also signs out any existing sessions of these accounts. `remove` deletes the three accounts and their sessions. The script cannot change any other user.
 
 Locally: `npm run test-accounts -- create` (or `remove`). On staging: see [docs/staging.md](../../docs/staging.md), Section 8. With `NODE_ENV=production` it needs `--yes`, and `--app-service-env` works as for the seed.
+
+## checkExternalNews.js (T2.22)
+
+`npm run news:check -w server` asks The Guardian for the newest headlines in each of the six categories and prints how many came back and the newest headline, so the category mapping can be confirmed after `GUARDIAN_API_KEY` is set. It does not use the database and never prints the key.

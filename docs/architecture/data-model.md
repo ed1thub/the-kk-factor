@@ -20,7 +20,7 @@ The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. T
 
 ## 2. Entities
 
-Thirteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 06/12/2026.
+Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 09/12/2026.
 
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |
@@ -37,6 +37,7 @@ Thirteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | LiveStory | A developing story with active or closed status | O1, FR-08, Q8 | T3.01 (S3) | Planned |
 | LiveUpdate | A short, timestamped update posted to a live story | O1, FR-08, Q8 | T3.01 (S3) | Planned |
 | ScheduleItem | Scheduled radio shows and live coverage slots | O4, FR-09, Q9 | T3.07 (S3) | Planned |
+| ExternalArticle | Articles from The Guardian Open Platform, read on the portal, kept for less than 24 hours | O1 (categories, real-time updates); Sprint 1 Review feedback (US-15) | T2.22 (S2) | Implemented (`ExternalArticle.js`) |
 
 The radio directory itself is not stored. Visitors search the Radio Browser API live [7]; only the stations an Admin features are saved (Q7).
 
@@ -215,6 +216,25 @@ Updates are a separate collection because a developing story can collect any num
 
 Article publish times are not copied here. They stay in `Article.scheduledFor`, and the public schedule page (T3.09) reads both collections. FR-09 requires overlapping slots to be rejected. MongoDB cannot enforce this with an index, so T3.07 checks it in the API before saving. A new slot overlaps an existing slot of the same kind when it starts before the existing slot ends and ends after the existing slot starts.
 
+### 3.14 ExternalArticle (implemented in T2.22)
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `source` | String | Required; `guardian` |
+| `externalId` | String | Required; the provider's content ID |
+| `category` | String | Required; one of the six category slugs, or `other` for an article opened by ID from another section |
+| `title` | String | Required; the headline exactly as published |
+| `summary` | String | The provider's trail text as plain text, or null |
+| `byline` | String | Or null |
+| `imageUrl` | String | HTTPS thumbnail link, or null |
+| `body` | String | The article HTML, sanitised before it is stored (text formatting, links, figures and HTTPS images only); never returned by the list endpoint |
+| `url` | String | Required; HTTPS link to the original article, shown as the credit link |
+| `publishedAt` | Date | Required |
+| `fetchedAt` | Date | Required; when this copy was last retrieved |
+| `expiresAt` | Date | Required; `fetchedAt` plus 23 hours |
+
+Readers read the full article on the portal. The Guardian Open Platform terms allow the developer key's content, including the full text, to be shown to readers for personal, non-commercial use, unchanged, with the headline, byline and copyright notice kept, a link to the original article and the official "Powered by The Guardian" logo on the same page (shown as text until the logo file is added), and require every item to be replaced or deleted within 24 hours of retrieval [8]. The scheduled refresh replaces each item it still receives, and the TTL index deletes the rest [4]. An older article that a reader opens is fetched again from the provider and stored under the same 24-hour rule, so there is no long-term archive of provider content. ExternalArticle has no reference to Category: it stores the slug, so a missing or renamed category never breaks the feed.
+
 ## 4. Relationships and indexes
 
 Figure 1 draws the relationships in crow's foot notation. To keep it readable, it does not draw the record-keeping references (`addedBy`, `uploadedBy`, `createdBy`, and `author` on LiveUpdate); they are listed in the schemas above.
@@ -255,6 +275,7 @@ Indexes, apart from the unique index MongoDB creates on every `_id`:
 | LiveStory | `status` | Active stories for the LIVE badge |
 | LiveUpdate | `{ story, _id }` | Feed order and replay of missed updates (T3.03) |
 | ScheduleItem | `{ kind, startsAt }` | Overlap checks and the public schedule |
+| ExternalArticle | `{ source, externalId, category }` (unique); `{ category, publishedAt: -1 }`; `expiresAt` (TTL) | No duplicates per category; newest headlines per category; deletion within 24 hours (T2.22) |
 
 Each index is created with the model that needs it, not all in Sprint 1.
 
@@ -299,3 +320,5 @@ No story in the plan deletes user accounts. If one is added, its rules are agree
 [6] Mongoose, "Populate," *Mongoose documentation*. [Online]. Available: https://mongoosejs.com/docs/populate.html
 
 [7] Radio Browser, "API.radio-browser.info docs." [Online]. Available: https://api.radio-browser.info/
+
+[8] Guardian News & Media Ltd, "Open Platform terms and conditions," *The Guardian*. [Online]. Available: https://www.theguardian.com/open-platform/terms-and-conditions

@@ -54,4 +54,9 @@ Mongoose schemas for The KK Factor API.
 - Indexes for category pages, latest news, the scheduler and breaking news.
 - The public API returns only published articles, with the author's name only.
 
+`ExternalArticle.js` (T2.22):
+
+- Articles from The Guardian Open Platform: headline, trail text, byline, sanitised body, thumbnail link, link to the original and publication time.
+- A TTL index on `expiresAt` deletes every item within 24 hours of retrieval, as the Open Platform terms require.
+
 Every model, implemented or planned, is specified in [docs/architecture/data-model.md](../../../docs/architecture/data-model.md) (T1.06). Each task builds the models it needs from there.
