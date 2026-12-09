@@ -36,3 +36,12 @@ export async function getBreakingArticles({ limit = 10 } = {}) {
   const data = await apiGet(articlesPath({ limit, breaking: true }));
   return data.articles;
 }
+
+// GET /api/external-news: current headlines from The Guardian (T2.22).
+// Returns { source, items, updatedAt }; items is empty when the feed is unavailable.
+export function getExternalNews({ category, limit = 6 } = {}) {
+  const params = new URLSearchParams();
+  if (category) params.set("category", category);
+  params.set("limit", String(limit));
+  return apiGet(`/api/external-news?${params}`);
+}

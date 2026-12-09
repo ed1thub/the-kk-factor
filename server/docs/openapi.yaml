@@ -8,8 +8,8 @@ info:
     BN304 Industry Based Project 2 - Group G1_Mel.
     Task T1.22 - Sprint 1.
 
-    The health, authentication (T1.08, T1.09) and public news
-    (T1.13) endpoints are implemented.
+    The health, authentication (T1.08, T1.09), public news
+    (T1.13) and external news (T2.22) endpoints are implemented.
     The role-protected endpoint implements Sprint 1
     role-based access control (T1.11).
 servers:
@@ -26,6 +26,8 @@ tags:
     description: Published news articles
   - name: Categories
     description: News categories
+  - name: External news
+    description: Current headlines from The Guardian Open Platform, by category
 
 paths:
 
@@ -373,6 +375,57 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /external-news:
+    get:
+      tags:
+        - External news
+      summary: Retrieve current external headlines by category
+      description: |
+        Current headlines from The Guardian Open Platform for the six portal
+        categories (T2.22). No login is needed. The server refreshes them on a
+        schedule and stores only the headline, summary (trail text), byline,
+        thumbnail link, link to the original article and publication time; never
+        the full article text. Items are deleted within 24 hours of retrieval, as
+        the Open Platform terms require.
+
+        Every headline must be shown linked to its original article (url), with
+        its byline and the "Powered by The Guardian" attribution on the same page.
+
+        If the news API is unavailable or no key is set, the list is empty
+        (200, not an error), so pages still show the portal's own articles.
+        The Guardian API key stays on the server and never appears in a response.
+      operationId: getExternalNews
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Category slug. Without it, the newest items across all categories are returned.
+          schema:
+            type: string
+            enum: [sports, business, health, technology, entertainment, travel]
+          example: technology
+
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+
+      responses:
+        '200':
+          description: External headlines retrieved successfully (possibly an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalNewsList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
 
   securitySchemes:
@@ -596,6 +649,71 @@ components:
             totalPages:
               type: integer
               example: 3
+
+    ExternalArticle:
+      type: object
+      required: [id, category, title, url, publishedAt]
+      properties:
+        id:
+          type: string
+          description: The provider's content ID
+          example: technology/2026/dec/09/example-headline
+        category:
+          type: string
+          example: technology
+        title:
+          type: string
+          description: Headline as published by the provider, unchanged
+        summary:
+          type: string
+          nullable: true
+          description: Plain-text trail text as published by the provider
+        byline:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: HTTPS thumbnail link from the provider, or null
+        url:
+          type: string
+          format: uri
+          description: HTTPS link to the original article; every headline must link here
+        publishedAt:
+          type: string
+          format: date-time
+
+    NewsSource:
+      type: object
+      required: [name, url, attribution]
+      properties:
+        name:
+          type: string
+          example: The Guardian
+        url:
+          type: string
+          format: uri
+          example: https://www.theguardian.com
+        attribution:
+          type: string
+          example: Powered by The Guardian
+
+    ExternalNewsList:
+      type: object
+      required: [source, items, updatedAt]
+      properties:
+        source:
+          $ref: '#/components/schemas/NewsSource'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExternalArticle'
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest returned item was last retrieved, or null when the list is empty
 
     Error:
       type: object

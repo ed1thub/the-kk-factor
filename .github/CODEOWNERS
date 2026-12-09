@@ -31,5 +31,7 @@
 /docs/architecture/data-model*                @raghav235119
 /server/src/models/Article.js                 @raghav235119
 /server/src/models/Category.js                @raghav235119
+/server/src/services/                         @ed1thub @AnasDelowar21
+/server/src/models/ExternalArticle.js         @ed1thub
 /server/scripts/                              @raghav235119
 /server/scripts/testAccounts.js               @Shryzen @AnasDelowar21

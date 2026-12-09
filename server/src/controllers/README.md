@@ -27,3 +27,6 @@ authentication cookies and protect user sessions.
   - Confirms privileged access for authenticated Admin and Editor users.
   - Works with authentication and reusable authorisation middleware.
   - Returns HTTP 200 after successful role verification.
+- `externalNewsController.js` (T2.22):
+  - Serves current Guardian headlines from the database, newest first, by category.
+  - Never calls the provider during a request; the scheduled refresh in `src/services/` does that.

@@ -120,10 +120,11 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, admin and news)
-    controllers/    Request handlers (health, auth, admin and news)
+    routes/         Route files, mounted under /api (health, auth, admin, news and external news)
+    controllers/    Request handlers (health, auth, admin, news and external news)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation and Origin validation
-    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category and Article)
+    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article and ExternalArticle)
+    services/       External news client and scheduled refresh (T2.22)
     utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
   scripts/          One-off scripts such as the database seed
   integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
@@ -172,6 +173,19 @@ Public and read-only; no login needed. Only published articles are returned.
 | GET | `/api/categories` | List categories in navigation order |
 | GET | `/api/articles?category=&page=&limit=&breaking=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10); `breaking=true` returns only breaking news (any other value returns 400) |
 | GET | `/api/articles/{id}` | Read one published article (404 if missing or not published) |
+
+### External news (T2.22)
+
+Current headlines from The Guardian Open Platform for the six categories, shown below the portal's own articles on each category page.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/external-news?category=&limit=` | Current headlines, newest first; `category` is one of the six slugs (all categories when left out); `limit` 1 to 50 (default 10). Returns an empty list, not an error, when the feed is unavailable |
+
+- **Key on the server only.** `GUARDIAN_API_KEY` is set in App Service settings (and in `server/.env` locally). Without it the feature is off and the endpoint returns an empty list. Requests that contain the key are never logged or returned in errors.
+- **Scheduled, not per visitor.** The server refreshes all six categories every `EXTERNAL_NEWS_REFRESH_MINUTES` (default 30, so 288 requests a day), and page views read the stored copies only.
+- **Open Platform terms.** Only the headline, trail text, byline, thumbnail link, link to the original and publication time are stored, never the full text, and every item is deleted within 24 hours. Each headline links to the original article with its byline, and "Powered by The Guardian" is shown on the page. See the [data model](docs/architecture/data-model.md), Section 3.14.
+- **Category mapping.** Sports, Business, Technology and Travel use the Guardian sections of the same name, Entertainment uses `culture` and Health uses the `society/health` tag. After setting a key, run `npm run news:check -w server` to confirm that every category returns headlines.
 
 ### Security features
 
@@ -248,7 +262,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status on `main` (09/12/2026): `npm test` passes 191 tests with 1 skipped, across 12 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+Current status (09/12/2026, T2.22): `npm test` passes 214 tests with 1 skipped, across 13 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 

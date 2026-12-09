@@ -19,6 +19,16 @@ const env = {
   // Token lifetimes in seconds.
   accessTokenLifetime: 15 * 60,
   refreshTokenLifetime: 7 * 24 * 60 * 60,
+
+  // External news (T2.22). The Guardian Open Platform developer key is set in App Service
+  // settings on Azure and in server/.env locally. It is only ever used on the server.
+  // Without a key the external news feature stays off and the API serves an empty list.
+  guardianApiKey: process.env.GUARDIAN_API_KEY || '',
+
+  // How often the server refreshes external headlines, in minutes (minimum 15).
+  // At the default 30 minutes, six categories use 288 requests a day, well within the
+  // developer key's daily quota.
+  externalNewsRefreshMinutes: Math.max(15, Number(process.env.EXTERNAL_NEWS_REFRESH_MINUTES) || 30),
 }
 
 env.isProduction = env.nodeEnv === 'production'
