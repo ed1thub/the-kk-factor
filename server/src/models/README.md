@@ -56,7 +56,7 @@ Mongoose schemas for The KK Factor API.
 
 `ExternalArticle.js` (T2.22):
 
-- Current headlines from The Guardian Open Platform: headline, trail text, byline, thumbnail link, link to the original and publication time; never the full text.
+- Articles from The Guardian Open Platform: headline, trail text, byline, sanitised body, thumbnail link, link to the original and publication time.
 - A TTL index on `expiresAt` deletes every item within 24 hours of retrieval, as the Open Platform terms require.
 
 Every model, implemented or planned, is specified in [docs/architecture/data-model.md](../../../docs/architecture/data-model.md) (T1.06). Each task builds the models it needs from there.

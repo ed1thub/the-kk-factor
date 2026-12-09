@@ -1,10 +1,13 @@
+const { FilterXSS } = require('xss')
 const env = require('../config/env')
 
 // Server-side client for the Guardian Open Platform Content API (T2.22).
 // The API key is read from the environment and only ever sent to content.guardianapis.com.
 // Request URLs contain the key, so they are never logged or returned in errors.
 
-const BASE_URL = 'https://content.guardianapis.com/search'
+const API_ORIGIN = 'https://content.guardianapis.com'
+const BASE_URL = `${API_ORIGIN}/search`
+const SHOW_FIELDS = 'trailText,byline,thumbnail,body'
 const TIMEOUT_MS = 10_000
 const PAGE_SIZE = 20
 
@@ -28,7 +31,73 @@ const CATEGORY_QUERIES = Object.freeze({
 
 const CATEGORIES = Object.freeze(Object.keys(CATEGORY_QUERIES))
 
+// Guardian section -> portal category, for articles fetched one at a time by ID.
+// Articles from any other section are stored as "other" and never appear in the
+// category lists, but can still be read on the portal.
+const SECTION_CATEGORIES = Object.freeze({
+  sport: 'sports',
+  football: 'sports',
+  business: 'business',
+  society: 'health',
+  technology: 'technology',
+  culture: 'entertainment',
+  film: 'entertainment',
+  music: 'entertainment',
+  'tv-and-radio': 'entertainment',
+  stage: 'entertainment',
+  books: 'entertainment',
+  travel: 'travel',
+})
+
+// Guardian content IDs look like "technology/2026/dec/09/some-headline".
+const CONTENT_ID_PATTERN = /^[a-z0-9-]+(?:\/[a-z0-9-]+){1,8}$/
+const MAX_CONTENT_ID_LENGTH = 300
+
+function isContentId(value) {
+  return typeof value === 'string' && value.length <= MAX_CONTENT_ID_LENGTH && CONTENT_ID_PATTERN.test(value)
+}
+
 class GuardianError extends Error {}
+class GuardianNotFoundError extends GuardianError {}
+
+// The article body is shown on the portal's own article page. It is sanitised before it is
+// stored: only text formatting, links, figures and HTTPS images are kept. Scripts, styles,
+// iframes, embeds, forms, event handlers and style attributes are removed, so a bad or
+// compromised feed can never run code on the portal. The browser cleans it again on display.
+// js-xss is an allow-list sanitiser: every tag and attribute not listed is removed.
+const TEXT_TAGS = ['p', 'br', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'blockquote', 'ul', 'ol', 'li', 'figure', 'figcaption']
+const bodyFilter = new FilterXSS({
+  whiteList: {
+    ...Object.fromEntries(TEXT_TAGS.map((tag) => [tag, []])),
+    a: ['href'],
+    img: ['src', 'alt', 'width', 'height'],
+  },
+  // Tags not on the list are removed (their text is kept), and these are removed with their content.
+  stripIgnoreTag: true,
+  stripIgnoreTagBody: ['script', 'style', 'iframe', 'noscript', 'object', 'embed', 'svg', 'math', 'template'],
+  css: false,
+  // Links and images must be absolute https URLs; anything else loses the attribute.
+  onTagAttr(tag, name, value) {
+    if (name === 'href' || name === 'src') {
+      try {
+        if (new URL(value).protocol !== 'https:') return ''
+      } catch {
+        return ''
+      }
+    }
+    return undefined
+  },
+})
+
+function sanitizeBody(html) {
+  if (typeof html !== 'string' || !html.trim()) return null
+  // An image whose src was removed would only show as a broken image, so it is dropped.
+  const clean = bodyFilter
+    .process(html)
+    .replace(/<img(?![^>]*\ssrc=)[^>]*>/g, '')
+    .trim()
+  return clean || null
+}
 
 // Trail text can contain inline HTML (for example <strong>). The portal shows it as plain
 // text: tags are removed and the common entities decoded, and the words are not changed.
@@ -62,6 +131,7 @@ function httpsUrlOrNull(value) {
 // required field is missing or invalid.
 function mapResult(result, category) {
   if (!result || typeof result !== 'object') return null
+  if (!isContentId(result.id)) return null
 
   const fields = result.fields || {}
   const title = typeof result.webTitle === 'string' ? result.webTitle.trim() : ''
@@ -78,6 +148,7 @@ function mapResult(result, category) {
     summary: toPlainText(fields.trailText),
     byline: toPlainText(fields.byline),
     imageUrl: httpsUrlOrNull(fields.thumbnail),
+    body: sanitizeBody(fields.body),
     url,
     publishedAt,
   }
@@ -88,10 +159,64 @@ function buildSearchUrl(category) {
     ...CATEGORY_QUERIES[category],
     'order-by': 'newest',
     'page-size': String(PAGE_SIZE),
-    'show-fields': 'trailText,byline,thumbnail',
+    'show-fields': SHOW_FIELDS,
     'api-key': env.guardianApiKey,
   })
   return `${BASE_URL}?${params}`
+}
+
+// Sends one request and returns the parsed JSON. `label` names the request in errors.
+// Errors never include the request URL, because it contains the key.
+async function requestJson(url, label, fetchImpl) {
+  let response
+  try {
+    response = await fetchImpl(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+  } catch (err) {
+    // The original error can include the request URL, and so the key: report the type only.
+    throw new GuardianError(`Request for ${label} failed (${err.name || 'network error'})`)
+  }
+
+  if (response.status === 404) {
+    throw new GuardianNotFoundError(`${label} was not found`)
+  }
+  if (!response.ok) {
+    throw new GuardianError(`Request for ${label} returned HTTP ${response.status}`)
+  }
+
+  try {
+    return await response.json()
+  } catch {
+    throw new GuardianError(`Response for ${label} was not valid JSON`)
+  }
+}
+
+// Fetches one article by its Guardian content ID, for the portal's article page when the
+// article is no longer (or not yet) stored. Returns the mapped item with its category.
+async function fetchArticle(id, fetchImpl = fetch) {
+  if (!isContentId(id)) {
+    throw new GuardianNotFoundError('Invalid content ID')
+  }
+  if (!env.guardianApiKey) {
+    throw new GuardianError('GUARDIAN_API_KEY is not set')
+  }
+
+  const params = new URLSearchParams({ 'show-fields': SHOW_FIELDS, 'api-key': env.guardianApiKey })
+  const body = await requestJson(`${API_ORIGIN}/${id}?${params}`, 'article', fetchImpl)
+  const content = body?.response?.status === 'ok' ? body.response.content : null
+  if (!content) {
+    throw new GuardianNotFoundError('article was not found')
+  }
+
+  const category = SECTION_CATEGORIES[content.sectionId] || 'other'
+  const item = mapResult(content, category)
+  if (!item || !item.body) {
+    // Live blogs, galleries and other formats with no article body are not shown on the portal.
+    throw new GuardianNotFoundError('article has no readable body')
+  }
+  return item
 }
 
 // Fetches the newest articles for one portal category.
@@ -104,28 +229,7 @@ async function fetchCategory(category, fetchImpl = fetch) {
     throw new GuardianError('GUARDIAN_API_KEY is not set')
   }
 
-  let response
-  try {
-    response = await fetchImpl(buildSearchUrl(category), {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-  } catch (err) {
-    // The original error can include the request URL, and so the key: report the type only.
-    throw new GuardianError(`Request for ${category} failed (${err.name || 'network error'})`)
-  }
-
-  if (!response.ok) {
-    throw new GuardianError(`Request for ${category} returned HTTP ${response.status}`)
-  }
-
-  let body
-  try {
-    body = await response.json()
-  } catch {
-    throw new GuardianError(`Response for ${category} was not valid JSON`)
-  }
-
+  const body = await requestJson(buildSearchUrl(category), category, fetchImpl)
   const results = body?.response?.status === 'ok' ? body.response.results : null
   if (!Array.isArray(results)) {
     throw new GuardianError(`Response for ${category} had no results list`)
@@ -138,8 +242,13 @@ module.exports = {
   SOURCE,
   CATEGORIES,
   CATEGORY_QUERIES,
+  SECTION_CATEGORIES,
   GuardianError,
+  GuardianNotFoundError,
+  isContentId,
+  sanitizeBody,
   fetchCategory,
+  fetchArticle,
   mapResult,
   toPlainText,
   buildSearchUrl,

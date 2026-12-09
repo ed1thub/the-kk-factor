@@ -932,3 +932,35 @@ input:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* External article page (T2.22): figures and photos inside the article body. */
+.article-body figure {
+  margin: 30px 0;
+}
+
+.article-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.article-body figcaption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.external-credit {
+  max-width: 700px;
+  margin: 40px auto 30px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.external-credit p {
+  margin: 0 0 8px;
+}

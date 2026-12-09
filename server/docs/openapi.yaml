@@ -383,13 +383,14 @@ paths:
       description: |
         Current headlines from The Guardian Open Platform for the six portal
         categories (T2.22). No login is needed. The server refreshes them on a
-        schedule and stores only the headline, summary (trail text), byline,
-        thumbnail link, link to the original article and publication time; never
-        the full article text. Items are deleted within 24 hours of retrieval, as
-        the Open Platform terms require.
+        schedule and stores each article (headline, trail text, byline, sanitised
+        body, thumbnail link, link to the original and publication time) for less
+        than 24 hours, as the Open Platform terms require. This list leaves out the
+        body and never calls the provider.
 
-        Every headline must be shown linked to its original article (url), with
-        its byline and the "Powered by The Guardian" attribution on the same page.
+        Each headline opens the article on the portal (GET /external-news/article),
+        shown with its byline, the copyright notice, a credit link to the original
+        (url) and the "Powered by The Guardian" attribution.
 
         If the news API is unavailable or no key is set, the list is empty
         (200, not an error), so pages still show the portal's own articles.
@@ -423,6 +424,59 @@ paths:
                 $ref: '#/components/schemas/ExternalNewsList'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /external-news/article:
+    get:
+      tags:
+        - External news
+      summary: Retrieve one external article with its body
+      description: |
+        One Guardian article for the portal's own article page (T2.22). No login is needed.
+        The stored copy is used when there is a current one. Otherwise the server fetches the
+        article from the provider once and stores it for less than 24 hours, within a daily
+        limit, so older articles can still be read. The body is sanitised HTML: text
+        formatting, links, figures and HTTPS images only.
+
+        404 when the provider has no such article or it has no readable body (for example a
+        live blog or gallery). 503 when the provider cannot be reached, no key is set or the
+        daily limit is used up; the page can then offer the credit link to the original.
+      operationId: getExternalArticle
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The provider's content ID (from ExternalArticle.id)
+          schema:
+            type: string
+            pattern: '^[a-z0-9-]+(?:/[a-z0-9-]+){1,8}$'
+            maxLength: 300
+          example: technology/2026/dec/09/example-headline
+
+      responses:
+        '200':
+          description: Article retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source, article]
+                properties:
+                  source:
+                    $ref: '#/components/schemas/NewsSource'
+                  article:
+                    $ref: '#/components/schemas/ExternalArticleDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: The article cannot be fetched right now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -660,6 +714,7 @@ components:
           example: technology/2026/dec/09/example-headline
         category:
           type: string
+          description: Portal category slug, or "other" for an article opened by ID from another section
           example: technology
         title:
           type: string
@@ -679,10 +734,20 @@ components:
         url:
           type: string
           format: uri
-          description: HTTPS link to the original article; every headline must link here
+          description: HTTPS link to the original article, shown as the credit link
         publishedAt:
           type: string
           format: date-time
+
+    ExternalArticleDetail:
+      allOf:
+        - $ref: '#/components/schemas/ExternalArticle'
+        - type: object
+          required: [body]
+          properties:
+            body:
+              type: string
+              description: Article HTML, sanitised on the server (text formatting, links, figures and HTTPS images only)
 
     NewsSource:
       type: object

@@ -4,6 +4,7 @@ const env = require('../src/config/env')
 const ExternalArticle = require('../src/models/ExternalArticle')
 const guardian = require('../src/services/guardianClient')
 const { refreshExternalNews } = require('../src/services/externalNewsRefresh')
+const { resetOnDemandBudget } = require('../src/controllers/externalNewsController')
 
 // Tests for external news (T2.22): the Guardian client, the scheduled refresh and
 // GET /api/external-news. The provider and the database are replaced by Jest mocks,
@@ -22,6 +23,7 @@ function guardianResult(overrides = {}) {
       trailText: 'A <strong>short</strong> trail &amp; summary',
       byline: 'Jane Reporter',
       thumbnail: 'https://media.guim.co.uk/example/500.jpg',
+      body: '<p>First paragraph.</p><figure><img src="https://i.guim.co.uk/img/a.jpg" alt="A photo" width="1000" height="600"><figcaption>Caption</figcaption></figure>',
     },
     ...overrides,
   }
@@ -33,6 +35,8 @@ function okResponse(results) {
 
 beforeEach(() => {
   env.guardianApiKey = TEST_KEY
+  env.externalNewsOnDemandDailyLimit = 150
+  resetOnDemandBudget()
 })
 
 afterEach(() => {
@@ -51,10 +55,34 @@ describe('Guardian client: mapping', () => {
       summary: 'A short trail & summary',
       byline: 'Jane Reporter',
       imageUrl: 'https://media.guim.co.uk/example/500.jpg',
+      body: '<p>First paragraph.</p><figure><img src="https://i.guim.co.uk/img/a.jpg" alt="A photo" width="1000" height="600"><figcaption>Caption</figcaption></figure>',
       url: 'https://www.theguardian.com/technology/2026/dec/09/example-headline',
       publishedAt: new Date('2026-12-09T08:30:00Z'),
     })
-    expect(item).not.toHaveProperty('body')
+  })
+
+  test('sanitises the body: no scripts, frames, handlers, styles, http images or unsafe links', () => {
+    const dirty = [
+      '<p onclick="steal()" style="color:red">Safe <strong>text</strong></p>',
+      '<script>alert(1)</script>',
+      '<iframe src="https://evil.example"></iframe>',
+      '<img src="http://insecure.example/x.jpg" onerror="alert(1)">',
+      '<img src="//cdn.example/x.jpg">',
+      '<a href="javascript:alert(1)">bad</a>',
+      '<a href="https://www.theguardian.com/x" target="_blank">good</a>',
+      '<div class="element-rich-link"><span>kept words</span></div>',
+    ].join('')
+
+    const clean = guardian.sanitizeBody(dirty)
+
+    expect(clean).toBe('<p>Safe <strong>text</strong></p><a>bad</a><a href="https://www.theguardian.com/x">good</a>kept words')
+    expect(clean).not.toMatch(/script|iframe|onclick|onerror|style|javascript|http:|\/\/cdn/)
+  })
+
+  test('treats an empty body as no body', () => {
+    expect(guardian.sanitizeBody('   ')).toBeNull()
+    expect(guardian.sanitizeBody('<script>x</script>')).toBeNull()
+    expect(guardian.sanitizeBody(undefined)).toBeNull()
   })
 
   test('drops an http thumbnail but keeps the item', () => {
@@ -73,6 +101,7 @@ describe('Guardian client: mapping', () => {
     ['no headline', { webTitle: '' }],
     ['no id', { id: undefined }],
     ['an invalid date', { webPublicationDate: 'not a date' }],
+    ['an ID that is not a content path', { id: '../../etc/passwd' }],
   ])('rejects a result with %s', (_label, overrides) => {
     expect(guardian.mapResult(guardianResult(overrides), 'technology')).toBeNull()
   })
@@ -96,7 +125,7 @@ describe('Guardian client: requests', () => {
     expect(url.origin + url.pathname).toBe('https://content.guardianapis.com/search')
     expect(url.searchParams.get('tag')).toBe('society/health')
     expect(url.searchParams.get('order-by')).toBe('newest')
-    expect(url.searchParams.get('show-fields')).toBe('trailText,byline,thumbnail')
+    expect(url.searchParams.get('show-fields')).toBe('trailText,byline,thumbnail,body')
     expect(url.searchParams.get('api-key')).toBe(TEST_KEY)
     expect(items).toHaveLength(1)
     expect(items[0].category).toBe('health')
@@ -137,6 +166,47 @@ describe('Guardian client: requests', () => {
     const fetchImpl = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ response: { status: 'error' } }) }))
 
     await expect(guardian.fetchCategory('sports', fetchImpl)).rejects.toThrow('had no results list')
+  })
+})
+
+describe('Guardian client: one article by ID', () => {
+  function itemResponse(content) {
+    return { ok: true, status: 200, json: async () => ({ response: { status: 'ok', content } }) }
+  }
+
+  test('fetches the article by its content ID and maps its section to a portal category', async () => {
+    const fetchImpl = jest.fn(async () => itemResponse(guardianResult({ sectionId: 'film' })))
+
+    const item = await guardian.fetchArticle('technology/2026/dec/09/example-headline', fetchImpl)
+
+    const url = new URL(fetchImpl.mock.calls[0][0])
+    expect(url.origin + url.pathname).toBe('https://content.guardianapis.com/technology/2026/dec/09/example-headline')
+    expect(url.searchParams.get('show-fields')).toBe('trailText,byline,thumbnail,body')
+    expect(item.category).toBe('entertainment')
+    expect(item.body).toContain('<p>First paragraph.</p>')
+  })
+
+  test('stores an article from another section as "other"', async () => {
+    const fetchImpl = jest.fn(async () => itemResponse(guardianResult({ sectionId: 'environment' })))
+
+    const item = await guardian.fetchArticle('technology/2026/dec/09/example-headline', fetchImpl)
+
+    expect(item.category).toBe('other')
+  })
+
+  test('reports a missing article or one with no body as not found', async () => {
+    const missing = jest.fn(async () => ({ ok: false, status: 404, json: async () => ({}) }))
+    const noBody = jest.fn(async () => itemResponse(guardianResult({ fields: { trailText: 'Live' } })))
+
+    await expect(guardian.fetchArticle('sport/2026/dec/09/x', missing)).rejects.toBeInstanceOf(guardian.GuardianNotFoundError)
+    await expect(guardian.fetchArticle('sport/2026/dec/09/x', noBody)).rejects.toBeInstanceOf(guardian.GuardianNotFoundError)
+  })
+
+  test('never requests an invalid ID', async () => {
+    const fetchImpl = jest.fn()
+
+    await expect(guardian.fetchArticle('https://evil.example/x', fetchImpl)).rejects.toBeInstanceOf(guardian.GuardianNotFoundError)
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 })
 
@@ -191,6 +261,7 @@ describe('GET /api/external-news', () => {
   function mockFind(result) {
     const calls = {}
     const query = {
+      select: jest.fn((arg) => ((calls.select = arg), query)),
       sort: jest.fn((arg) => ((calls.sort = arg), query)),
       limit: jest.fn((arg) => ((calls.limit = arg), query)),
       lean: jest.fn(() => Promise.resolve(result)),
@@ -225,6 +296,7 @@ describe('GET /api/external-news', () => {
     expect(res.status).toBe(200)
     expect(calls.filter.category).toBe('sports')
     expect(calls.filter.expiresAt.$gt).toBeInstanceOf(Date)
+    expect(calls.select).toBe('-body')
     expect(calls.sort).toEqual({ publishedAt: -1, _id: -1 })
     expect(calls.limit).toBe(5)
     expect(res.body).toEqual({
@@ -252,7 +324,7 @@ describe('GET /api/external-news', () => {
     const res = await request(app).get('/api/external-news')
 
     expect(res.status).toBe(200)
-    expect(calls.filter).not.toHaveProperty('category')
+    expect(calls.filter.category).toEqual({ $in: guardian.CATEGORIES })
     expect(calls.limit).toBe(10)
     expect(res.body.items).toEqual([])
     expect(res.body.updatedAt).toBeNull()
@@ -271,5 +343,122 @@ describe('GET /api/external-news', () => {
 
     expect(res.status).toBe(400)
     expect(find).not.toHaveBeenCalled()
+  })
+})
+
+describe('GET /api/external-news/article', () => {
+  const ID = 'technology/2026/dec/09/example-headline'
+
+  function mockFindOne(result) {
+    const query = { sort: jest.fn(() => query), lean: jest.fn(() => Promise.resolve(result)) }
+    return jest.spyOn(ExternalArticle, 'findOne').mockReturnValue(query)
+  }
+
+  const storedArticle = {
+    source: 'guardian',
+    externalId: ID,
+    category: 'technology',
+    title: 'Example headline',
+    summary: 'Trail',
+    byline: 'Jane Reporter',
+    imageUrl: null,
+    body: '<p>Stored body</p>',
+    url: 'https://www.theguardian.com/' + ID,
+    publishedAt: new Date('2026-12-09T08:30:00Z'),
+    fetchedAt: new Date(),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  }
+
+  test('serves a current stored copy without calling the provider', async () => {
+    const findOne = mockFindOne(storedArticle)
+    const fetchArticle = jest.spyOn(guardian, 'fetchArticle')
+
+    const res = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
+
+    expect(res.status).toBe(200)
+    expect(findOne.mock.calls[0][0]).toMatchObject({ source: 'guardian', externalId: ID, body: { $ne: null } })
+    expect(fetchArticle).not.toHaveBeenCalled()
+    expect(res.body.source.attribution).toBe('Powered by The Guardian')
+    expect(res.body.article).toMatchObject({ id: ID, title: 'Example headline', body: '<p>Stored body</p>' })
+    expect(res.body.article).not.toHaveProperty('expiresAt')
+  })
+
+  test('fetches an article that is no longer stored and keeps it for less than 24 hours', async () => {
+    mockFindOne(null)
+    const item = guardian.mapResult(guardianResult(), 'technology')
+    jest.spyOn(guardian, 'fetchArticle').mockResolvedValue(item)
+    const updateOne = jest.spyOn(ExternalArticle, 'updateOne').mockResolvedValue({})
+
+    const res = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.article.body).toContain('First paragraph')
+    const [filter, update, options] = updateOne.mock.calls[0]
+    expect(filter).toEqual({ source: 'guardian', externalId: ID, category: 'technology' })
+    expect(options).toEqual({ upsert: true })
+    expect(update.$set.expiresAt - update.$set.fetchedAt).toBeLessThan(24 * 60 * 60 * 1000)
+    expect(JSON.stringify(res.body)).not.toContain(TEST_KEY)
+  })
+
+  test('returns 404 when the provider has no such article', async () => {
+    mockFindOne(null)
+    jest.spyOn(guardian, 'fetchArticle').mockRejectedValue(new guardian.GuardianNotFoundError('missing'))
+
+    const res = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
+
+    expect(res.status).toBe(404)
+  })
+
+  test('returns 503 without details when the provider fails', async () => {
+    mockFindOne(null)
+    jest.spyOn(guardian, 'fetchArticle').mockRejectedValue(new guardian.GuardianError('Request for article returned HTTP 500'))
+
+    const res = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
+
+    expect(res.status).toBe(503)
+    expect(res.body).toEqual({ error: 'This article is not available right now' })
+  })
+
+  test('stops fetching once the daily limit is used up', async () => {
+    env.externalNewsOnDemandDailyLimit = 2
+    mockFindOne(null)
+    const item = guardian.mapResult(guardianResult(), 'technology')
+    const fetchArticle = jest.spyOn(guardian, 'fetchArticle').mockResolvedValue(item)
+    jest.spyOn(ExternalArticle, 'updateOne').mockResolvedValue({})
+
+    const statuses = []
+    for (let i = 0; i < 3; i += 1) {
+      statuses.push((await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)).status)
+    }
+
+    expect(statuses).toEqual([200, 200, 503])
+    expect(fetchArticle).toHaveBeenCalledTimes(2)
+  })
+
+  test('returns 503 without calling the provider when no key is set', async () => {
+    env.guardianApiKey = ''
+    mockFindOne(null)
+    const fetchArticle = jest.spyOn(guardian, 'fetchArticle')
+
+    const res = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
+
+    expect(res.status).toBe(503)
+    expect(fetchArticle).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['no id', ''],
+    ['a path traversal', 'id=..%2F..%2Fetc%2Fpasswd'],
+    ['a full URL', `id=${encodeURIComponent('https://evil.example/a/b')}`],
+    ['upper case', 'id=Technology%2F2026'],
+    ['a single segment', 'id=technology'],
+    ['a repeated id', `id=${encodeURIComponent(ID)}&id=${encodeURIComponent(ID)}`],
+  ])('rejects %s with 400', async (_label, query) => {
+    const findOne = mockFindOne(null)
+
+    const res = await request(app).get(`/api/external-news/article?${query}`)
+
+    expect(res.status).toBe(400)
+    expect(findOne).not.toHaveBeenCalled()
   })
 })

@@ -1,9 +1,10 @@
 const mongoose = require('mongoose')
 
-// A current headline from an external news provider (T2.22). Only the fields the
-// Guardian Open Platform terms let the portal show are stored: headline, trail text,
-// byline, thumbnail link, link to the original and publication time. The full article
-// text is never stored. See docs/architecture/data-model.md, Section 3.6.
+// An article from an external news provider (T2.22), read on the portal's own article page.
+// Stored as the Guardian Open Platform terms allow: headline, trail text, byline and body
+// unchanged (the body sanitised for safety), thumbnail link, link to the original and
+// publication time, and never for longer than 24 hours. See docs/architecture/data-model.md,
+// Section 3.14.
 
 // The Open Platform terms require every item to be replaced or deleted within 24 hours.
 // Each refresh moves expiresAt forward for items the provider still returns; MongoDB's
@@ -24,7 +25,8 @@ const externalArticleSchema = new mongoose.Schema(
       required: true,
     },
 
-    // Portal category slug (sports, business, health, technology, entertainment, travel).
+    // Portal category slug (sports, business, health, technology, entertainment, travel),
+    // or "other" for an article opened by ID from a section outside the six.
     category: {
       type: String,
       required: true,
@@ -34,6 +36,8 @@ const externalArticleSchema = new mongoose.Schema(
     summary: { type: String, default: null },
     byline: { type: String, default: null },
     imageUrl: { type: String, default: null },
+    // Sanitised article HTML (guardianClient.sanitizeBody). Never returned by the list endpoint.
+    body: { type: String, default: null },
     url: { type: String, required: true },
     publishedAt: { type: Date, required: true },
 
@@ -44,7 +48,7 @@ const externalArticleSchema = new mongoose.Schema(
   { versionKey: false },
 )
 
-// One copy per provider item and category.
+// One copy per provider item and category; also finds one article by its provider ID.
 externalArticleSchema.index({ source: 1, externalId: 1, category: 1 }, { unique: true })
 // Category pages and the home page: newest first.
 externalArticleSchema.index({ category: 1, publishedAt: -1 })
@@ -65,8 +69,15 @@ function toExternalArticleResponse(item) {
   }
 }
 
+// The shape returned by GET /api/external-news/article (server/docs/openapi.yaml,
+// ExternalArticleDetail): the list fields plus the sanitised body.
+function toExternalArticleDetail(item) {
+  return { ...toExternalArticleResponse(item), body: item.body }
+}
+
 const ExternalArticle = mongoose.model('ExternalArticle', externalArticleSchema)
 
 module.exports = ExternalArticle
 module.exports.RETENTION_MS = RETENTION_MS
 module.exports.toExternalArticleResponse = toExternalArticleResponse
+module.exports.toExternalArticleDetail = toExternalArticleDetail

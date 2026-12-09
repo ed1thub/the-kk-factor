@@ -1,4 +1,4 @@
-const { CATEGORIES } = require('../services/guardianClient')
+const { CATEGORIES, isContentId } = require('../services/guardianClient')
 
 // Input validation for GET /api/external-news (T2.22), matching server/docs/openapi.yaml.
 const DEFAULT_LIMIT = 10
@@ -24,4 +24,16 @@ function validateExternalNewsQuery(req, res, next) {
   return next()
 }
 
-module.exports = { validateExternalNewsQuery, DEFAULT_LIMIT, MAX_LIMIT }
+// GET /api/external-news/article?id=
+function validateExternalArticleQuery(req, res, next) {
+  const { id } = req.query
+
+  if (!isContentId(id)) {
+    return res.status(400).json({ error: 'id must be a content ID such as technology/2026/dec/09/headline' })
+  }
+
+  res.locals.externalArticleQuery = { id }
+  return next()
+}
+
+module.exports = { validateExternalNewsQuery, validateExternalArticleQuery, DEFAULT_LIMIT, MAX_LIMIT }

@@ -29,6 +29,11 @@ const env = {
   // At the default 30 minutes, six categories use 288 requests a day, well within the
   // developer key's daily quota.
   externalNewsRefreshMinutes: Math.max(15, Number(process.env.EXTERNAL_NEWS_REFRESH_MINUTES) || 30),
+
+  // Most articles fetched one at a time per day (UTC), when a reader opens an article that is
+  // no longer stored. Keeps the provider's daily quota for the scheduled refresh, and stops
+  // anyone using the article page to exhaust it.
+  externalNewsOnDemandDailyLimit: Math.max(0, Number(process.env.EXTERNAL_NEWS_ON_DEMAND_DAILY_LIMIT ?? 150) || 0),
 }
 
 env.isProduction = env.nodeEnv === 'production'

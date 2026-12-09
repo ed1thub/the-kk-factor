@@ -37,7 +37,7 @@ Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | LiveStory | A developing story with active or closed status | O1, FR-08, Q8 | T3.01 (S3) | Planned |
 | LiveUpdate | A short, timestamped update posted to a live story | O1, FR-08, Q8 | T3.01 (S3) | Planned |
 | ScheduleItem | Scheduled radio shows and live coverage slots | O4, FR-09, Q9 | T3.07 (S3) | Planned |
-| ExternalArticle | Current headlines from The Guardian Open Platform, by category, kept for less than 24 hours | O1 (categories, real-time updates); Sprint 1 Review feedback (US-15) | T2.22 (S2) | Implemented (`ExternalArticle.js`) |
+| ExternalArticle | Articles from The Guardian Open Platform, read on the portal, kept for less than 24 hours | O1 (categories, real-time updates); Sprint 1 Review feedback (US-15) | T2.22 (S2) | Implemented (`ExternalArticle.js`) |
 
 The radio directory itself is not stored. Visitors search the Radio Browser API live [7]; only the stations an Admin features are saved (Q7).
 
@@ -222,17 +222,18 @@ Article publish times are not copied here. They stay in `Article.scheduledFor`, 
 | --- | --- | --- |
 | `source` | String | Required; `guardian` |
 | `externalId` | String | Required; the provider's content ID |
-| `category` | String | Required; one of the six category slugs |
+| `category` | String | Required; one of the six category slugs, or `other` for an article opened by ID from another section |
 | `title` | String | Required; the headline exactly as published |
 | `summary` | String | The provider's trail text as plain text, or null |
 | `byline` | String | Or null |
 | `imageUrl` | String | HTTPS thumbnail link, or null |
-| `url` | String | Required; HTTPS link to the original article |
+| `body` | String | The article HTML, sanitised before it is stored (text formatting, links, figures and HTTPS images only); never returned by the list endpoint |
+| `url` | String | Required; HTTPS link to the original article, shown as the credit link |
 | `publishedAt` | Date | Required |
 | `fetchedAt` | Date | Required; when this copy was last retrieved |
 | `expiresAt` | Date | Required; `fetchedAt` plus 23 hours |
 
-The full article text is never stored. The Guardian Open Platform terms require every item to be replaced or deleted within 24 hours of retrieval, to keep the headline and byline, to link each headline to the original article and to show "Powered by The Guardian" on the same page; the content is for personal, non-commercial use [8]. The scheduled refresh replaces each item it still receives, and the TTL index deletes the rest [4]. ExternalArticle has no reference to Category: it stores the slug, so a missing or renamed category never breaks the feed.
+Readers read the full article on the portal. The Guardian Open Platform terms allow the developer key's content, including the full text, to be shown to readers for personal, non-commercial use, unchanged, with the headline, byline and copyright notice kept, a link to the original article and "Powered by The Guardian" on the same page, and require every item to be replaced or deleted within 24 hours of retrieval [8]. The scheduled refresh replaces each item it still receives, and the TTL index deletes the rest [4]. An older article that a reader opens is fetched again from the provider and stored under the same 24-hour rule, so there is no long-term archive of provider content. ExternalArticle has no reference to Category: it stores the slug, so a missing or renamed category never breaks the feed.
 
 ## 4. Relationships and indexes
 
