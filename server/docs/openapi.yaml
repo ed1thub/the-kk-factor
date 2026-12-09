@@ -440,8 +440,10 @@ paths:
         formatting, links, figures and HTTPS images only.
 
         404 when the provider has no such article or it has no readable body (for example a
-        live blog or gallery). 503 when the provider cannot be reached, no key is set or the
-        daily limit is used up; the page can then offer the credit link to the original.
+        live blog or gallery). 403 when the article is outside the key's tier: the free
+        developer key only reaches recent articles, so older ones can only be read on the
+        provider's site. 503 when the provider cannot be reached, no key is set or the daily
+        limit is used up. For 403 and 503 the page offers the link to the original.
       operationId: getExternalArticle
       parameters:
         - name: id
@@ -469,6 +471,12 @@ paths:
                     $ref: '#/components/schemas/ExternalArticleDetail'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          description: The article can only be read on the provider's site (outside the key's tier)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
         '503':

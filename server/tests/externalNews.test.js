@@ -149,12 +149,12 @@ describe('Guardian client: requests', () => {
   })
 
   test('reports an HTTP error without the key or the request URL', async () => {
-    const fetchImpl = jest.fn(async () => ({ ok: false, status: 403, json: async () => ({}) }))
+    const fetchImpl = jest.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }))
 
     const error = await guardian.fetchCategory('sports', fetchImpl).catch((err) => err)
 
     expect(error).toBeInstanceOf(guardian.GuardianError)
-    expect(error.message).toBe('Request for sports returned HTTP 403')
+    expect(error.message).toBe('Request for sports returned HTTP 500')
     expect(error.message).not.toContain(TEST_KEY)
   })
 
@@ -209,6 +209,16 @@ describe('Guardian client: one article by ID', () => {
 
     await expect(guardian.fetchArticle('sport/2026/dec/09/x', missing)).rejects.toBeInstanceOf(guardian.GuardianNotFoundError)
     await expect(guardian.fetchArticle('sport/2026/dec/09/x', noBody)).rejects.toBeInstanceOf(guardian.GuardianNotFoundError)
+  })
+
+  test('reports a tier refusal (HTTP 403) separately from other errors', async () => {
+    const fetchImpl = jest.fn(async () => ({ ok: false, status: 403, json: async () => ({}) }))
+
+    const error = await guardian.fetchArticle('technology/2026/nov/24/older-article', fetchImpl).catch((err) => err)
+
+    expect(error).toBeInstanceOf(guardian.GuardianTierError)
+    expect(error.message).toBe("article is not available on this key's tier (HTTP 403)")
+    expect(error.message).not.toContain(TEST_KEY)
   })
 
   test('never requests an invalid ID', async () => {
@@ -420,12 +430,26 @@ describe('GET /api/external-news/article', () => {
 
   test('returns 503 without details when the provider fails', async () => {
     mockFindOne(null)
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
     jest.spyOn(guardian, 'fetchArticle').mockRejectedValue(new guardian.GuardianError('Request for article returned HTTP 500'))
 
     const res = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
 
     expect(res.status).toBe(503)
     expect(res.body).toEqual({ error: 'This article is not available right now' })
+  })
+
+  test('returns 403 for an article outside the key tier, and does not ask again the same day', async () => {
+    mockFindOne(null)
+    const fetchArticle = jest.spyOn(guardian, 'fetchArticle').mockRejectedValue(new guardian.GuardianTierError('tier'))
+
+    const first = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
+    const second = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
+
+    expect(first.status).toBe(403)
+    expect(first.body).toEqual({ error: 'This article can only be read on The Guardian' })
+    expect(second.status).toBe(403)
+    expect(fetchArticle).toHaveBeenCalledTimes(1)
   })
 
   test('stops fetching once the daily limit is used up', async () => {

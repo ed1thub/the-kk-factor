@@ -35,7 +35,9 @@ function ExternalArticleContent({ id }) {
           setError(
             err.message === "HTTP 404" || err.message === "HTTP 400"
               ? "Article not found."
-              : "This article is not available right now."
+              : err.message === "HTTP 403"
+                ? "This article can only be read on The Guardian."
+                : "This article is not available right now."
           );
         }
       })
@@ -56,6 +58,8 @@ function ExternalArticleContent({ id }) {
     return (
       <section className="page-message">
         <h1>{error || "Article not found."}</h1>
+        {/* Older Guardian articles are outside the free key's tier, and a provider outage is
+            temporary: in both cases the reader can still read the article at its source. */}
         {error.startsWith("This article") && (
           <p>
             <a href={`${ORIGINAL_BASE}${id}`} rel="noopener noreferrer">

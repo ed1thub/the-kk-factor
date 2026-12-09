@@ -47,12 +47,19 @@ function takeOnDemandFetch(now = new Date()) {
   return true
 }
 
+// Articles the provider refused for the key's tier today, so the same refusal is not paid
+// for twice. Cleared with the budget each UTC day; capped so it cannot grow without limit.
+const tierRefused = new Set()
+const MAX_TIER_REFUSED = 1000
+
 function resetOnDemandBudget() {
   onDemand.day = ''
   onDemand.used = 0
+  tierRefused.clear()
 }
 
 const UNAVAILABLE = { error: 'This article is not available right now' }
+const PROVIDER_ONLY = { error: 'This article can only be read on The Guardian' }
 
 // GET /api/external-news/article?id= (T2.22)
 // One article with its body, for the portal's own article page. Uses the stored copy when
@@ -75,6 +82,11 @@ async function getExternalArticle(req, res) {
     return res.json({ source: SOURCE, article: toExternalArticleDetail(stored) })
   }
 
+  const day = now.toISOString().slice(0, 10)
+  if (onDemand.day === day && tierRefused.has(id)) {
+    return res.status(403).json(PROVIDER_ONLY)
+  }
+
   if (!env.guardianApiKey || !takeOnDemandFetch(now)) {
     return res.status(503).json(UNAVAILABLE)
   }
@@ -86,7 +98,13 @@ async function getExternalArticle(req, res) {
     if (err instanceof guardian.GuardianNotFoundError) {
       return res.status(404).json({ error: 'Not found' })
     }
+    if (err instanceof guardian.GuardianTierError) {
+      if (tierRefused.size < MAX_TIER_REFUSED) tierRefused.add(id)
+      return res.status(403).json(PROVIDER_ONLY)
+    }
     if (err instanceof guardian.GuardianError) {
+      // The message holds the status code only; request URLs (which contain the key) never do.
+      console.warn(`[news] On-demand article fetch failed: ${err.message}`)
       return res.status(503).json(UNAVAILABLE)
     }
     throw err

@@ -182,11 +182,12 @@ Current headlines from The Guardian Open Platform for the six categories, shown 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/api/external-news?category=&limit=` | Current headlines, newest first, without the body; `category` is one of the six slugs (all categories when left out); `limit` 1 to 50 (default 10). Returns an empty list, not an error, when the feed is unavailable |
-| GET | `/api/external-news/article?id=` | One article with its sanitised body. Uses the stored copy, or fetches an older article from the provider once (within a daily limit) and stores it for less than 24 hours. 404 if the provider has no readable article; 503 if it cannot be fetched now |
+| GET | `/api/external-news/article?id=` | One article with its sanitised body. Uses the stored copy, or fetches the article from the provider once (within a daily limit) and stores it for less than 24 hours. 403 if the article is outside the key's tier (see below); 404 if the provider has no readable article; 503 if it cannot be fetched now |
 
 - **Key on the server only.** `GUARDIAN_API_KEY` is set in App Service settings (and in `server/.env` locally). Without it the feature is off and the endpoint returns an empty list. Requests that contain the key are never logged or returned in errors.
 - **Scheduled, not per visitor.** The server refreshes all six categories every `EXTERNAL_NEWS_REFRESH_MINUTES` (default 30, so 288 requests a day), and the category lists read the stored copies only. Opening an article that is no longer stored fetches it once, up to `EXTERNAL_NEWS_ON_DEMAND_DAILY_LIMIT` a day (default 150), so the refresh keeps most of the daily quota and the article page cannot be used to exhaust it.
 - **Open Platform terms.** Each article (headline, trail text, byline, body, thumbnail link, link to the original and publication time) is stored for less than 24 hours, then deleted. The article page shows the headline, byline and body unchanged, the copyright notice, a credit link to the original and "Powered by The Guardian". The terms ask for the official "Powered by The Guardian" logo; the pages show the attribution as text until the logo file is added. See the [data model](docs/architecture/data-model.md), Section 3.14.
+- **Free key tier.** The developer key only reaches recent Guardian articles; an older one answers HTTP 403 ("not permitted ... via your current user tier"), confirmed on 10/12/2026 with a 24/11/2026 article. Everything in the category lists is recent, so it opens in full on the portal. An older article reached another way (for example a link inside an article body) shows "This article can only be read on The Guardian" with a link to the original, and the same article is not requested again that day.
 - **Sanitised body.** The server keeps only text formatting, links, figures and `https` images (js-xss allow-list) before storing the body, and the browser cleans it again with DOMPurify before showing it. Scripts, iframes, embeds, styles and event handlers never reach the page.
 - **Category mapping.** Sports uses the Guardian `sport` section; Business, Technology and Travel use the sections of the same name; Entertainment uses `culture`; Health uses the `society/health` tag. Live blogs, galleries and other items with no article body are not listed. After setting a key, run `npm run news:check -w server` to confirm that every category returns headlines.
 
@@ -265,7 +266,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (09/12/2026, T2.22): `npm test` passes 234 tests with 1 skipped, across 13 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+Current status (09/12/2026, T2.22): `npm test` passes 236 tests with 1 skipped, across 13 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
