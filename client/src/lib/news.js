@@ -47,7 +47,8 @@ export function getExternalNews({ category, limit = 6 } = {}) {
 }
 
 // GET /api/external-news/article?id=: one Guardian article with its body (T2.22).
-// Throws "HTTP 404" when the article does not exist and "HTTP 503" when it cannot be
+// Throws "HTTP 404" when the article does not exist, "HTTP 403" when it can only be read on
+// The Guardian (older articles, outside the free key's tier) and "HTTP 503" when it cannot be
 // fetched right now.
 export function getExternalArticle(id) {
   return apiGet(`/api/external-news/article?id=${encodeURIComponent(id)}`);

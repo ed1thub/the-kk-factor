@@ -59,6 +59,9 @@ function isContentId(value) {
 
 class GuardianError extends Error {}
 class GuardianNotFoundError extends GuardianError {}
+// The key's tier does not cover this content. The free developer key only reaches recent
+// articles; older ones answer HTTP 403 "not permitted ... via your current user tier".
+class GuardianTierError extends GuardianError {}
 
 // The article body is shown on the portal's own article page. It is sanitised before it is
 // stored: only text formatting, links, figures and HTTPS images are kept. Scripts, styles,
@@ -182,6 +185,9 @@ async function requestJson(url, label, fetchImpl) {
   if (response.status === 404) {
     throw new GuardianNotFoundError(`${label} was not found`)
   }
+  if (response.status === 403) {
+    throw new GuardianTierError(`${label} is not available on this key's tier (HTTP 403)`)
+  }
   if (!response.ok) {
     throw new GuardianError(`Request for ${label} returned HTTP ${response.status}`)
   }
@@ -247,6 +253,7 @@ module.exports = {
   SECTION_CATEGORIES,
   GuardianError,
   GuardianNotFoundError,
+  GuardianTierError,
   isContentId,
   sanitizeBody,
   fetchCategory,
