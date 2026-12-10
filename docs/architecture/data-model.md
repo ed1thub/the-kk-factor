@@ -8,6 +8,8 @@ The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. T
 
 *Figure 1: Entity relationship diagram of The KK Factor (source: created by the team).*
 
+Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalArticle (T2.22) or the Station fields added in T2.01; the tables in Section 3 are the current model until the diagram is redrawn.
+
 ## 1. Design rules
 
 1. **One Mongoose model per entity, one collection per model.** Models live in `server/src/models/` and are added by the task that first needs them (Section 2).
@@ -20,7 +22,7 @@ The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. T
 
 ## 2. Entities
 
-Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 09/12/2026.
+Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 11/12/2026.
 
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |
@@ -30,7 +32,7 @@ Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
 | Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Planned |
-| Station | Featured radio stations picked by an Admin | O2, FR-03, Q7 | T2.01 (S2) | Planned |
+| Station | Featured radio stations picked by an Admin | O2, FR-03, Q7 | T2.01 (S2) | Implemented (`Station.js`) |
 | Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Planned |
 | Playlist | A Reader's playlists | O3, FR-04, Q5 | T2.05 (S2) | Planned |
 | SavedArticle | Articles a Reader saves to read later | Q5 (new backlog item) | Sprint 2 or 3, when the client prioritises it | Planned |
@@ -135,7 +137,7 @@ The public endpoints return only articles whose `status` is `published`. `isBrea
 
 The allowed file types and size limits are set in T2.12.
 
-### 3.7 Station
+### 3.7 Station (implemented in T2.01)
 
 | Field | Type | Rules |
 | --- | --- | --- |

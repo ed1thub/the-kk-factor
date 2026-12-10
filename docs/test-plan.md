@@ -27,6 +27,8 @@ This plan defines how the team proves that each Sprint 1 user story meets its ac
 
 **Not in this plan:** features planned for Sprints 2 and 3 (radio, music player, CMS, search, live updates) and the tests that belong to them, such as dependency scanning and CodeQL (T2.16), OWASP ZAP scanning (T3.11), load testing (T3.12), end-to-end testing (T3.13) and user acceptance testing (T3.15). They are added to this plan when their sprint starts.
 
+**Sprint 2 status (11/12/2026):** Sprint 2 started on 07/12/2026, but its test cases (TC-05-xx onwards) have not yet been added to this plan. Until they are, the tests for the Sprint 2 work merged so far are recorded with their evidence: [T2.22 external news](test-evidence/sprint-2/t2.22-external-news.md) and [T2.01 radio stations](test-evidence/sprint-2/t2.01-radio-stations.md).
+
 ## 2. Test approach
 
 Testing is built into the development workflow rather than left to the end of the sprint. Every pull request runs the automated checks in CI, and every story is checked against its acceptance criteria before the Sprint Review.
@@ -43,9 +45,9 @@ Testing is built into the development workflow rather than left to the end of th
 | Performance tests | Page load performance on staging | Lighthouse [5] | Week 3 (T1.26) |
 | Responsive and manual checks | Layout at 360, 768 and 1280 px; main user journeys | Chrome DevTools device mode, one real phone | Week 3 (T1.26) |
 | Design reviews | Wireframes, ERD, topology and workflow diagrams, spike reports | Review at the Monday workshop | Week 1 and 2 |
-| Acceptance | Each story against its acceptance criteria | Live demo on staging | Sprint Review, 14/12/2026 |
+| Acceptance | Each story against its acceptance criteria | Live demo on staging | Sprint Review, planned for 14/12/2026 and held on 07/12/2026 |
 
-Tests TC-01-01 to TC-01-03 are run from a team member's account, because the repository owner can bypass branch protection in an emergency.
+Tests TC-01-01 to TC-01-03 were planned to run from a team member's account, because the repository owner can bypass branch protection in an emergency. On 07/12/2026 they were instead verified from the branch protection configuration and the pull request history ([US-01 evidence](test-evidence/sprint-1/us-01.md)).
 
 **Regression suite (T1.21):** all automated tests in CI plus the manual smoke checks in Section 5.5, run on staging after the last Sprint 1 merge.
 
@@ -185,7 +187,7 @@ Owners follow the current Sprint 1 plan.
 | Week | Dates | Testing activities |
 | --- | --- | --- |
 | Week 1 | 23/11 to 29/11 | Branch protection, CI and secret scanning in place; staging deployment tests TC-01-05 and TC-01-06 passed (docs/staging.md, Section 4); test plan baselined |
-| Week 2 | 30/11 to 06/12 | Design reviews (5.2); branch protection tests TC-01-01 to TC-01-03 from a team member's account; unit and integration tests written alongside features; cookie, throttling and token refresh tests (TC-03-03, TC-03-05, TC-03-06) once T1.09 is merged; news API tests TC-04-01 and TC-04-02 on seeded staging once T1.13 and T1.14 are merged |
+| Week 2 | 30/11 to 06/12 | Design reviews (5.2); branch protection tests TC-01-01 to TC-01-03 (verified from the configuration on 07/12 instead); unit and integration tests written alongside features; cookie, throttling and token refresh tests (TC-03-03, TC-03-05, TC-03-06) once T1.09 is merged; news API tests TC-04-01 and TC-04-02 on seeded staging once T1.13 and T1.14 are merged |
 | Week 3 | 07/12 to 13/12 | Role tests (TC-03-07 to TC-03-09) once T1.11 is merged; TC-03-10; responsive, Lighthouse and axe checks; regression suite; security test summary |
 | Sprint Review | 14/12 (held 07/12) | Live demo of each acceptance criterion to the Product Owner. Brought forward to 07/12, when US-01 to US-04 were accepted; the remaining Week 3 checks were completed by 07/12 and the A7 follow-ups (Editor and Admin ST10 retest, real-phone evidence) on 09/12 |
 

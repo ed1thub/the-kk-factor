@@ -2,7 +2,7 @@
 
 The KK Factor: Online News Portal (BN304, Group G1_Mel). Task T1.04 (US-02): requirements validation with the client and backlog refinement.
 
-**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8) and 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8).
+**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8) and 11/12/2026 (Section 7 wireframe note; Section 8 implementation note).
 
 This document is the requirements baseline for the project. It traces every requirement to the project proposal and the approved backlog, and records the decisions the client made on the points the proposal left open (Section 6). Design and build tasks start from it, in particular T1.06 (data model), T1.07 (wireframes), T1.13 (news API) and the Sprint 2 and 3 stories.
 
@@ -109,11 +109,11 @@ The 14 approved stories cover every requirement above except one new request fro
 
 Changes to these requirements follow change control: a new request goes to the Product Backlog for the client to prioritise, and this document is updated when it is accepted.
 
-The five Sprint 1 wireframes cover the public site and login. The CMS screens (US-07, US-08) and the radio and music player screens (US-05, US-06) need approved wireframes before those stories enter Sprint 2, as the Definition of Ready requires.
+The five Sprint 1 wireframes cover the public site and login. The CMS screens (US-07, US-08) and the radio and music player screens (US-05, US-06) need approved wireframes, as the Definition of Ready requires. These were deferred to Sprint 2 (T2.18). The Sprint 2 plan starts UI work on these screens only after T2.18 is signed off; the server tasks that need no screens (T2.01, T2.05, T2.12) started first. At 11/12/2026, T2.18 is not yet done.
 
 ## 8. Change log
 
 | Date | Change | Reason | Approved by |
 | --- | --- | --- | --- |
 | 06/12/2026 | Live news transport: Socket.IO over HTTPS long-polling through the static web app's `/api` route, instead of WSS (Section 2 and FR-08). The 2 s ticker target, reconnection and replay of missed updates are unchanged. | Spike T1.17: Azure Static Web Apps carries only HTTP requests to the linked API, not WebSocket, and the API accepts only traffic through the static web app (ST14). Long-polling delivered 30 of 30 test updates with a median of 292 ms ([report](spikes/t1.17-realtime-messaging.md)). | Dr Osamah A. Mahdi (Product Owner), as reported by the team lead on 06/12/2026 |
-| 09/12/2026 | Proposed: current news per category from an external news API (The Guardian Open Platform), read in full on the portal beside the portal's own articles (US-15, T2.22). The portal's own articles and CMS are unchanged. | Product Owner's request at the Sprint 1 Review on 07/12/2026 for news fetched from APIs for each category | To be confirmed by Dr Osamah A. Mahdi (Product Owner) at the 14/12/2026 workshop |
+| 09/12/2026 | Proposed: current news per category from an external news API (The Guardian Open Platform), read in full on the portal beside the portal's own articles (US-15, T2.22). The portal's own articles and CMS are unchanged. | Product Owner's request at the Sprint 1 Review on 07/12/2026 for news fetched from APIs for each category | To be confirmed by Dr Osamah A. Mahdi (Product Owner) at the 14/12/2026 workshop (Sprint 2 plan, action A6). T2.22 was built ahead of that confirmation (PRs #76 to #78, merged 09/12/2026), because Dr Mahdi asked to see news fetched per category at the 14/12 workshop |
