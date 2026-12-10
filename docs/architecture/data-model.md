@@ -141,14 +141,20 @@ The allowed file types and size limits are set in T2.12.
 | --- | --- | --- |
 | `radioBrowserUuid` | String | Required, unique; the station's `stationuuid` in the Radio Browser API [7] |
 | `name` | String | Required |
-| `streamUrl` | String | Required; the resolved stream URL (`url_resolved`). An `http://` URL is first tried as `https://`, and played through the HTTPS stream proxy (T2.03) only if that fails (spike T1.16) |
-| `homepage` | String | Optional |
-| `countryCode` | String | Optional |
-| `tags` | Array of String | Genres, used by the radio page filters |
-| `featuredOrder` | Number | Position in the featured list |
+| `streamUrl` | String | Required; always `https`. The resolved stream URL (`url_resolved`); an `http://` URL on the default port is stored as `https://` and played through the HTTPS stream proxy (T2.03) only if that fails (spike T1.16). Stations with no possible HTTPS address are not stored |
+| `streamUpgraded` | Boolean | True when the stream was listed as `http://` and rewritten to `https://` (added in T2.01) |
+| `homepage` | String | Optional; `http` or `https` link |
+| `favicon` | String | Optional; the logo, `https` only (added in T2.01, spike T1.16) |
+| `countryCode` | String | Optional; two uppercase letters (ISO 3166-1) |
+| `tags` | Array of String | Genres, used by the radio page filters; lowercase, at most 10 |
+| `codec` | String | Optional, for example MP3 or AAC (added in T2.01, spike T1.16) |
+| `bitrate` | Number | Optional, as reported by Radio Browser (added in T2.01) |
+| `hls` | Boolean | True for an HLS stream (added in T2.01, spike T1.16) |
+| `lastCheckOk` | Boolean | Whether the station passed Radio Browser's last check (`lastcheckok`) (added in T2.01, spike T1.16) |
+| `featuredOrder` | Number | Position in the featured list (lowest first); index with `name` |
 | `addedBy` | Ref User | Required; an Admin |
 
-Stored stations are the Admin's featured list and also serve as the curated fallback stations in risk R1. The radio spike (T1.16, [report](../spikes/t1.16-radio-streaming.md)) suggests also keeping `favicon`, `codec`, `hls` and `lastcheckok`; T2.01 updates the model.
+Stored stations are the Admin's featured list and also serve as the curated fallback stations in risk R1. The details are copied from Radio Browser by the server when an Admin adds a station by its UUID; directory search results are not stored. T2.01 added the fields the radio spike (T1.16, [report](../spikes/t1.16-radio-streaming.md)) recommended.
 
 ### 3.8 Track
 

@@ -4,6 +4,7 @@ const authRoutes = require('./authRoutes')
 const adminRoutes = require('./adminRoutes')
 const { articleRouter, categoryRouter } = require('./newsRoutes')
 const externalNewsRoutes = require('./externalNewsRoutes')
+const radioRoutes = require('./radioRoutes')
 
 // Mounts every API route under /api.
 const router = Router()
@@ -14,5 +15,6 @@ router.use('/admin', adminRoutes)
 router.use('/articles', articleRouter)
 router.use('/categories', categoryRouter)
 router.use('/external-news', externalNewsRoutes)
+router.use('/radio', radioRoutes)
 
 module.exports = router
