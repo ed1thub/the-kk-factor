@@ -1,9 +1,12 @@
 const { Router } = require('express')
 const authenticate = require('../middleware/authenticate')
 const authorize = require('../middleware/authorize')
+const validateOrigin = require('../middleware/validateOrigin')
+const { validateStationId, validateFeaturedStation } = require('../middleware/validateRadio')
 const {
   checkAdminAccess,
 } = require('../controllers/adminController')
+const { addFeaturedStation, removeFeaturedStation } = require('../controllers/radioController')
 
 const router = Router()
 
@@ -13,6 +16,26 @@ router.get(
   authenticate,
   authorize('admin', 'editor'),
   checkAdminAccess,
+)
+
+// Featured radio stations (T2.01). Admin only; the Origin is checked first because
+// these requests change data.
+router.post(
+  '/radio/stations',
+  validateOrigin,
+  authenticate,
+  authorize('admin'),
+  validateFeaturedStation,
+  addFeaturedStation,
+)
+
+router.delete(
+  '/radio/stations/:id',
+  validateOrigin,
+  authenticate,
+  authorize('admin'),
+  validateStationId,
+  removeFeaturedStation,
 )
 
 module.exports = router

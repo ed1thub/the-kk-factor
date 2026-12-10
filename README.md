@@ -192,6 +192,22 @@ Current headlines from The Guardian Open Platform for the six categories, shown 
 - **Sanitised body.** The server keeps only text formatting, links, figures and `https` images (js-xss allow-list) before storing the body, and the browser cleans it again with DOMPurify before showing it. Scripts, iframes, embeds, styles and event handlers never reach the page.
 - **Category mapping.** Sports uses the Guardian `sport` section; Business, Technology and Travel use the sections of the same name; Entertainment uses `culture`; Health uses the `society/health` tag. Live blogs, galleries and other items with no article body are not listed. After setting a key, run `npm run news:check -w server` to confirm that every category returns headlines.
 
+### Radio stations (T2.01)
+
+Live radio comes from the public [Radio Browser](https://www.radio-browser.info) directory, searched through the API, plus a featured list an Admin picks (decision Q7). Visitors need no login.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/radio/stations?q=&tag=&country=&limit=&offset=` | Directory search, most-clicked first; `q` part of the name, `tag` a genre, `country` a two-letter code; `limit` 1 to 50 (default 20), `offset` 0 to 1000. 503 when Radio Browser cannot be reached |
+| GET | `/api/radio/stations/featured` | The featured list in order, from the database, so it still works when Radio Browser is down |
+| POST | `/api/radio/stations/{id}/click` | Counts a listener starting a station (Radio Browser asks for this). Always 204 after validation |
+| POST | `/api/admin/radio/stations` | Admin only: add a featured station by its Radio Browser UUID (`radioBrowserUuid`, optional `featuredOrder`). The server looks up the station's details itself |
+| DELETE | `/api/admin/radio/stations/{id}` | Admin only: remove a featured station |
+
+- **HTTPS only.** Every `streamUrl` is `https`, so the site never requests `http` content. An `http` stream on the default port is rewritten to `https` (`streamUpgraded: true`), because 12 of 15 such stations served HTTPS in the T1.16 spike; the HTTPS stream proxy (T2.03) will be the fallback. Stations on an IP address, a non-standard port, or HLS over `http` are left out. Logos are kept only when they are `https`.
+- **Radio Browser usage rules.** The server finds Radio Browser's servers through the `_api._tcp.radio-browser.info` DNS record (falling back to `all.api.radio-browser.info`), tries up to three in random order, sends the User-Agent `TheKKFactor/0.1.0`, asks only for stations that passed the last check (`hidebroken`), and caches each search for 5 minutes. No key is needed.
+- **Clicks.** Radio Browser counts one click per IP address per station per day, and all clicks come from the server, so the server sends at most one click per station per day, and only for stations a recent search returned or the featured list holds, so made-up IDs cause no request to Radio Browser.
+
 ### Security features
 
 - Bcrypt password hashing with 12 salt rounds.
