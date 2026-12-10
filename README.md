@@ -31,7 +31,7 @@ From the project proposal:
 - Front end: React, built with Vite
 - Back end: Node.js and Express, with Socket.IO for real-time updates (Sprint 3). Spike T1.17 found that WebSocket does not pass through Static Web Apps, and the client approved Socket.IO over HTTPS long-polling through `/api` instead of WSS (see [docs/requirements.md](docs/requirements.md))
 - Database: MongoDB Atlas (a local MongoDB in Docker for development)
-- Streaming: radio stations from the Radio Browser API; Icecast/SHOUTcast streams played through the HTML5 Audio API
+- Streaming: radio stations from the Radio Browser API, searched through the server (T2.01); Icecast/SHOUTcast streams played through the HTML5 Audio API (radio page and player from T2.02 and T2.04)
 - External news: The Guardian Open Platform Content API, called only from the server (T2.22)
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
 - Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build and a Gitleaks secret scan on every pull request; merges to `main` deploy to Azure staging)
@@ -54,14 +54,14 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
 | [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
-| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news added in T2.22) |
+| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news added in T2.22, radio stations in T2.01) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results, starting with the T2.22 external news staging evidence |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news and T2.01 radio stations |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 
 ## Local setup
@@ -122,11 +122,11 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, admin, news and external news)
-    controllers/    Request handlers (health, auth, admin, news and external news)
+    routes/         Route files, mounted under /api (health, auth, admin, news, external news and radio)
+    controllers/    Request handlers (health, auth, admin, news, external news and radio)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation and Origin validation
-    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article and ExternalArticle)
-    services/       External news client and scheduled refresh (T2.22)
+    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle and Station)
+    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01)
     utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
   scripts/          One-off scripts such as the database seed
   integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
@@ -283,7 +283,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (09/12/2026, T2.22): `npm test` passes 236 tests with 1 skipped, across 13 test suites. The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+Current status (10/12/2026, after T2.01): locally, `npm test` passes 310 tests with 1 skipped, across 13 of 14 test suites. CI also runs the MongoDB integration cases, so it reports 311 passed and 0 skipped across 14 suites ([run 48542488236](https://github.com/ed1thub/the-kk-factor/actions/runs/48542488236) on `5bc5c1f`). The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
