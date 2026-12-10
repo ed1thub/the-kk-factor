@@ -22,6 +22,12 @@ const mediaId = '507f1f77bcf86cd799439013'
 
 const endpoint = '/api/media'
 const signedUrl = 'https://example.invalid/media/test?sp=r'
+const expectedActiveFilter = {
+  $or: [
+    { deletionState: 'active' },
+    { deletionState: { $exists: false } },
+  ],
+}
 
 function makeMedia(overrides = {}) {
   return {
@@ -91,7 +97,7 @@ beforeEach(() => {
   jest.spyOn(Media, 'countDocuments')
     .mockResolvedValue(1)
 
-  jest.spyOn(Media, 'findById')
+  jest.spyOn(Media, 'findOne')
     .mockReturnValue(fakeQuery(makeMedia()))
 
   jest.spyOn(storage, 'generateReadUrl')
@@ -147,7 +153,11 @@ describe('GET /api/media (T2.12)', () => {
         totalPages: 1,
       })
 
-      expect(Media.find).toHaveBeenCalledWith({})
+      expect(Media.find)
+        .toHaveBeenCalledWith(expectedActiveFilter)
+
+      expect(Media.countDocuments)
+        .toHaveBeenCalledWith(expectedActiveFilter)
 
       expect(query.calls.sort).toEqual({
         createdAt: -1,
@@ -179,13 +189,14 @@ describe('GET /api/media (T2.12)', () => {
     expect(response.status).toBe(200)
 
     // Special regex characters must be treated literally.
-    const expectedFilter = {
-      kind: 'image',
-      originalName: {
-        $regex: 'news\\.\\*',
-        $options: 'i',
-      },
-    }
+     const expectedFilter = {
+       ...expectedActiveFilter,
+       kind: 'image',
+       originalName: {
+         $regex: 'news\\.\\*',
+         $options: 'i',
+    },
+}
 
     expect(Media.find)
       .toHaveBeenCalledWith(expectedFilter)
@@ -275,7 +286,7 @@ describe('Media Library access protection (T2.12)', () => {
     expect(response.status).toBe(401)
 
     expect(Media.find).not.toHaveBeenCalled()
-    expect(Media.findById).not.toHaveBeenCalled()
+    expect(Media.findOne).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -292,7 +303,7 @@ describe('Media Library access protection (T2.12)', () => {
     expect(response.status).toBe(403)
 
     expect(Media.find).not.toHaveBeenCalled()
-    expect(Media.findById).not.toHaveBeenCalled()
+    expect(Media.findOne).not.toHaveBeenCalled()
   })
 })
 
@@ -318,8 +329,11 @@ describe('GET /api/media/:id (T2.12)', () => {
     expect(response.body)
       .not.toHaveProperty('blobName')
 
-    expect(Media.findById)
-      .toHaveBeenCalledWith(mediaId)
+    expect(Media.findOne)
+      .toHaveBeenCalledWith({
+        _id: mediaId,
+    ...expectedActiveFilter,
+    })
 
     expect(storage.generateReadUrl)
       .toHaveBeenCalledWith('test-blob-001')
@@ -332,12 +346,12 @@ describe('GET /api/media/:id (T2.12)', () => {
 
     expect(response.status).toBe(400)
 
-    expect(Media.findById)
+    expect(Media.findOne)
       .not.toHaveBeenCalled()
   })
 
   test('returns 404 for missing media', async () => {
-    Media.findById.mockReturnValue(fakeQuery(null))
+    Media.findOne.mockReturnValue(fakeQuery(null))
 
     const response = await authenticatedGet(
       `${endpoint}/${mediaId}`,
@@ -362,5 +376,99 @@ describe('GET /api/media/:id (T2.12)', () => {
 
     expect(response.body.error)
       .toBe('Media storage is unavailable')
+  })
+})
+
+describe('Media lifecycle protection (T2.12)', () => {
+  test('applies lifecycle filtering to listing and pagination', async () => {
+    const response = await authenticatedGet()
+
+    expect(response.status).toBe(200)
+
+    expect(Media.find)
+      .toHaveBeenCalledWith(expectedActiveFilter)
+
+    expect(Media.countDocuments)
+      .toHaveBeenCalledWith(expectedActiveFilter)
+  })
+
+  test('returns active media without exposing lifecycle fields', async () => {
+    Media.findOne.mockReturnValue(
+      fakeQuery(makeMedia({
+        deletionState: 'active',
+        referenceVersion: 5,
+      })),
+    )
+
+    const response = await authenticatedGet(
+      `${endpoint}/${mediaId}`,
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.body.id).toBe(mediaId)
+
+    expect(response.body)
+      .not.toHaveProperty('deletionState')
+
+    expect(response.body)
+      .not.toHaveProperty('referenceVersion')
+  })
+
+  test('supports legacy media without lifecycle fields', async () => {
+    Media.findOne.mockReturnValue(
+      fakeQuery(makeMedia()),
+    )
+
+    const response = await authenticatedGet(
+      `${endpoint}/${mediaId}`,
+    )
+
+    expect(response.status).toBe(200)
+
+    expect(Media.findOne)
+      .toHaveBeenCalledWith({
+        _id: mediaId,
+        ...expectedActiveFilter,
+      })
+
+    expect(response.body.url).toBe(signedUrl)
+  })
+
+  test('does not generate a signed URL for excluded media', async () => {
+    // Simulate the database excluding a deleting record.
+    Media.findOne.mockReturnValue(fakeQuery(null))
+
+    const response = await authenticatedGet(
+      `${endpoint}/${mediaId}`,
+    )
+
+    expect(response.status).toBe(404)
+
+    expect(Media.findOne)
+      .toHaveBeenCalledWith({
+        _id: mediaId,
+        ...expectedActiveFilter,
+      })
+
+    expect(storage.generateReadUrl)
+      .not.toHaveBeenCalled()
+  })
+
+  test('does not generate signed URLs when no active media remains', async () => {
+    Media.find.mockReturnValue(fakeQuery([]))
+    Media.countDocuments.mockResolvedValue(0)
+
+    const response = await authenticatedGet()
+
+    expect(response.status).toBe(200)
+    expect(response.body.media).toEqual([])
+
+    expect(response.body.pagination.total).toBe(0)
+
+    expect(Media.find)
+      .toHaveBeenCalledWith(expectedActiveFilter)
+
+    expect(storage.generateReadUrl)
+      .not.toHaveBeenCalled()
   })
 })

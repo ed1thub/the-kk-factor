@@ -343,6 +343,140 @@ async function run() {
 
     console.log('PASS: Invalid and missing media IDs handled')
 
+    stage = 'Media lifecycle filtering'
+
+    await Media.updateOne(
+      { _id: media._id },
+      {
+        $set: {
+          deletionState: 'deleting',
+        },
+      },
+    )
+
+    const deletingListing = await getMediaRequest()
+
+    assert.equal(deletingListing.status, 200)
+    assert.equal(deletingListing.body.media.length, 0)
+
+    assert.deepEqual(deletingListing.body.pagination, {
+      page: 1,
+      limit: 10,
+      total: 0,
+      totalPages: 0,
+    })
+
+    console.log('PASS: Deleting media excluded from library')
+
+    stage = 'Deleting media detail protection'
+
+    const deletingDetail = await getMediaRequest(
+      `/api/media/${media._id}`,
+    )
+
+    assert.equal(deletingDetail.status, 404)
+
+    assert.equal(
+      Object.hasOwn(deletingDetail.body, 'url'),
+      false,
+    )
+
+    console.log('PASS: Deleting media detail rejected')
+
+    stage = 'Deleting media search protection'
+
+    const deletingSearch = await getMediaRequest()
+      .query({
+        kind: 'image',
+        search: 'integration-image',
+      })
+
+    assert.equal(deletingSearch.status, 200)
+    assert.equal(deletingSearch.body.media.length, 0)
+    assert.equal(deletingSearch.body.pagination.total, 0)
+
+    console.log('PASS: Deleting media excluded from search')
+
+    stage = 'Legacy media compatibility'
+
+    // Simulate media uploaded before lifecycle fields
+    // were introduced.
+    await Media.collection.updateOne(
+      { _id: media._id },
+      {
+        $unset: {
+          deletionState: '',
+          referenceVersion: '',
+        },
+      },
+    )
+
+    const legacyListing = await getMediaRequest()
+
+    assert.equal(legacyListing.status, 200)
+    assert.equal(legacyListing.body.media.length, 1)
+    assert.equal(legacyListing.body.pagination.total, 1)
+
+    assert.equal(
+      legacyListing.body.media[0].id,
+      String(media._id),
+    )
+
+    const legacyDetail = await getMediaRequest(
+      `/api/media/${media._id}`,
+    )
+
+    assert.equal(legacyDetail.status, 200)
+    assert.equal(legacyDetail.body.id, String(media._id))
+
+    assert.equal(
+      Object.hasOwn(legacyDetail.body, 'deletionState'),
+      false,
+    )
+
+    assert.equal(
+      Object.hasOwn(legacyDetail.body, 'referenceVersion'),
+      false,
+    )
+
+    console.log('PASS: Legacy media remains accessible')
+
+    stage = 'Restore active media state'
+
+    await Media.updateOne(
+      { _id: media._id },
+      {
+        $set: {
+          deletionState: 'active',
+          referenceVersion: 0,
+        },
+      },
+    )
+
+    const restoredListing = await getMediaRequest()
+
+    assert.equal(restoredListing.status, 200)
+    assert.equal(restoredListing.body.media.length, 1)
+
+    const restoredDetail = await getMediaRequest(
+      `/api/media/${media._id}`,
+    )
+
+    assert.equal(restoredDetail.status, 200)
+
+    const restoredDownload = await fetch(
+      restoredDetail.body.url,
+    )
+
+    assert.equal(restoredDownload.status, 200)
+
+    assert.deepEqual(
+      Buffer.from(await restoredDownload.arrayBuffer()),
+      pngBuffer,
+    )
+
+    console.log('PASS: Active media and original file preserved')
+
     stage = 'Reject fake image'
 
     const fake = await uploadRequest(

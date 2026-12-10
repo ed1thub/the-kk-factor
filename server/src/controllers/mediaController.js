@@ -1,8 +1,12 @@
 const Media = require('../models/Media')
 const storage = require('../services/blobStorage')
 
+const {
+  activeMediaFilter,
+} = require('../services/mediaReferences')
+
 // Only return fields needed by the media library and players.
-// Never return storage credentials or the internal blob name.
+// Do not expose storage credentials or a separate blobName field.
 function toMediaResponse(media, url) {
   return {
     id: String(media._id),
@@ -83,6 +87,7 @@ async function createMedia(req, res) {
     toMediaResponse(media, url),
   )
 }
+
 // Escape user input so searches are treated as literal text,
 // rather than executable regular expression patterns.
 function escapeRegex(value) {
@@ -116,7 +121,9 @@ async function listMedia(req, res) {
     limit,
   } = res.locals.mediaQuery
 
-  const filter = {}
+  // Exclude media undergoing deletion while supporting
+  // legacy records without a deletionState field.
+  const filter = activeMediaFilter()
 
   if (kind) {
     filter.kind = kind
@@ -168,9 +175,11 @@ async function listMedia(req, res) {
 
 // GET /api/media/:id (T2.12).
 async function getMedia(req, res) {
-  const media = await Media.findById(
-    req.params.id,
-  ).lean()
+  // Do not return media that is undergoing deletion.
+  const media = await Media.findOne({
+    _id: req.params.id,
+    ...activeMediaFilter(),
+  }).lean()
 
   if (!media) {
     return res.status(404).json({
