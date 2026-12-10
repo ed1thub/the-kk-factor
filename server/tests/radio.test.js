@@ -233,6 +233,16 @@ describe('Radio Browser client: servers and requests', () => {
     await expect(makeClient(fetchImpl).getStation(UUID)).resolves.toBeNull()
   })
 
+  test('remembers the stations a search returned, for click checks', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse([rawStation()]))
+    const client = makeClient(fetchImpl)
+    expect(client.wasSeen(UUID)).toBe(false)
+    await client.searchStations({ limit: 20, offset: 0 })
+    expect(client.wasSeen(UUID)).toBe(true)
+    expect(client.wasSeen(OTHER_UUID)).toBe(false)
+    expect(client.wasSeen('not-a-uuid')).toBe(false)
+  })
+
   test('sends the click to /json/url/<uuid>', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(jsonResponse({ ok: true }))
     await makeClient(fetchImpl).countClick(UUID)
@@ -325,6 +335,11 @@ describe('GET /api/radio/stations/featured', () => {
 })
 
 describe('POST /api/radio/stations/:id/click', () => {
+  // Most tests use a station a recent search returned.
+  beforeEach(() => {
+    jest.spyOn(radioBrowser, 'wasSeen').mockReturnValue(true)
+  })
+
   test('counts the click with Radio Browser and answers 204', async () => {
     jest.spyOn(radioBrowser, 'countClick').mockResolvedValue()
     const res = await request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN)
@@ -344,6 +359,33 @@ describe('POST /api/radio/stations/:id/click', () => {
     jest.spyOn(radioBrowser, 'countClick').mockRejectedValue(new radioBrowser.RadioBrowserError('down'))
     const res = await request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN)
     expect(res.status).toBe(204)
+  })
+
+  test('counts a featured station that no search has returned', async () => {
+    radioBrowser.wasSeen.mockReturnValue(false)
+    jest.spyOn(Station, 'exists').mockResolvedValue({ _id: 'x' })
+    jest.spyOn(radioBrowser, 'countClick').mockResolvedValue()
+    const res = await request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN)
+    expect(res.status).toBe(204)
+    expect(radioBrowser.countClick).toHaveBeenCalledWith(UUID)
+  })
+
+  test('sends nothing for a station the site never showed, so made-up IDs cost no requests', async () => {
+    radioBrowser.wasSeen.mockReturnValue(false)
+    jest.spyOn(Station, 'exists').mockResolvedValue(null)
+    jest.spyOn(radioBrowser, 'countClick')
+    const res = await request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN)
+    expect(res.status).toBe(204)
+    expect(radioBrowser.countClick).not.toHaveBeenCalled()
+  })
+
+  test('an ignored unknown station does not block a later real click', async () => {
+    radioBrowser.wasSeen.mockReturnValueOnce(false).mockReturnValue(true)
+    jest.spyOn(Station, 'exists').mockResolvedValue(null)
+    jest.spyOn(radioBrowser, 'countClick').mockResolvedValue()
+    await request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN)
+    await request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN)
+    expect(radioBrowser.countClick).toHaveBeenCalledTimes(1)
   })
 
   test('rejects an invalid station ID with 400', async () => {

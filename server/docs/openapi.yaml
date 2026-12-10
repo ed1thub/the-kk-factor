@@ -602,7 +602,9 @@ paths:
       description: |
         Called when a listener presses play, so Radio Browser can rank popular
         stations, as its documentation asks. No login is needed. The server
-        sends at most one click per station per UTC day, because Radio Browser
+        sends a click only for a station a search returned in the last 24
+        hours or one on the featured list, so made-up IDs cause no outbound
+        request. It sends at most one click per station per UTC day, because Radio Browser
         counts one click per IP address per day and every request comes from
         the server's address. Always answers 204 after validation, even if
         Radio Browser fails, so playback is never held up.

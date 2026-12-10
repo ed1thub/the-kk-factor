@@ -21,6 +21,9 @@ const MAX_ATTEMPTS = 3
 const SERVER_LIST_TTL_MS = 60 * 60 * 1000
 const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000
 const SEARCH_CACHE_MAX = 200
+// Stations returned by recent searches, so clicks are only sent for real stations.
+const SEEN_TTL_MS = 24 * 60 * 60 * 1000
+const SEEN_MAX = 10_000
 
 const SOURCE = Object.freeze({ name: 'Radio Browser', url: 'https://www.radio-browser.info' })
 
@@ -124,6 +127,24 @@ function createClient({ fetchImpl = (...args) => fetch(...args), resolveSrv = (n
   let servers = null
   let serversAt = 0
   const searchCache = new Map()
+  const seenStations = new Map()
+
+  function rememberStations(items) {
+    for (const item of items) {
+      seenStations.delete(item.radioBrowserUuid)
+      if (seenStations.size >= SEEN_MAX) {
+        seenStations.delete(seenStations.keys().next().value)
+      }
+      seenStations.set(item.radioBrowserUuid, now())
+    }
+  }
+
+  // True when a search in the last 24 hours returned this station.
+  function wasSeen(uuid) {
+    if (!isUuid(uuid)) return false
+    const at = seenStations.get(uuid.toLowerCase())
+    return at !== undefined && now() - at < SEEN_TTL_MS
+  }
 
   async function getServers() {
     if (servers && now() - serversAt < SERVER_LIST_TTL_MS) return servers
@@ -199,6 +220,7 @@ function createClient({ fetchImpl = (...args) => fetch(...args), resolveSrv = (n
     const body = await requestJson('/json/stations/search', params)
     if (!Array.isArray(body)) throw new RadioBrowserError('Search did not return a list')
     const items = body.map(mapStation).filter(Boolean)
+    rememberStations(items)
 
     if (searchCache.size >= SEARCH_CACHE_MAX) {
       searchCache.delete(searchCache.keys().next().value)
@@ -224,10 +246,11 @@ function createClient({ fetchImpl = (...args) => fetch(...args), resolveSrv = (n
 
   function clearCaches() {
     searchCache.clear()
+    seenStations.clear()
     servers = null
   }
 
-  return { searchStations, getStation, countClick, clearCaches }
+  return { searchStations, getStation, countClick, wasSeen, clearCaches }
 }
 
 // One shared client for the app. Controllers call its methods through this object,

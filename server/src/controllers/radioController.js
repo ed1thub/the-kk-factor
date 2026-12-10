@@ -39,8 +39,17 @@ function resetClickLog() {
   clickLog.sent.clear()
 }
 
+// Only stations the site has shown can be clicked: ones a recent search returned, or the
+// featured list. Made-up IDs therefore cause no request to Radio Browser and do not use up
+// the daily cap.
+async function isKnownStation(id) {
+  if (radioBrowser.wasSeen(id)) return true
+  return Boolean(await Station.exists({ radioBrowserUuid: id }))
+}
+
 // POST /api/radio/stations/:id/click (T2.01)
-// Always 204 after validation: a failed click must never hold up playback.
+// Always 204 after validation: a failed or ignored click must never hold up playback, and
+// the answer does not reveal whether the station was known.
 async function countStationClick(req, res) {
   const id = res.locals.stationId
   const day = new Date().toISOString().slice(0, 10)
@@ -49,7 +58,7 @@ async function countStationClick(req, res) {
     clickLog.sent.clear()
   }
 
-  if (!clickLog.sent.has(id) && clickLog.sent.size < MAX_CLICKS_PER_DAY) {
+  if (!clickLog.sent.has(id) && clickLog.sent.size < MAX_CLICKS_PER_DAY && (await isKnownStation(id))) {
     clickLog.sent.add(id)
     try {
       await radioBrowser.countClick(id)

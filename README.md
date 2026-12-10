@@ -206,7 +206,7 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 
 - **HTTPS only.** Every `streamUrl` is `https`, so the site never requests `http` content. An `http` stream on the default port is rewritten to `https` (`streamUpgraded: true`), because 12 of 15 such stations served HTTPS in the T1.16 spike; the HTTPS stream proxy (T2.03) will be the fallback. Stations on an IP address, a non-standard port, or HLS over `http` are left out. Logos are kept only when they are `https`.
 - **Radio Browser usage rules.** The server finds Radio Browser's servers through the `_api._tcp.radio-browser.info` DNS record (falling back to `all.api.radio-browser.info`), tries up to three in random order, sends the User-Agent `TheKKFactor/0.1.0`, asks only for stations that passed the last check (`hidebroken`), and caches each search for 5 minutes. No key is needed.
-- **Clicks.** Radio Browser counts one click per IP address per station per day, and all clicks come from the server, so the server sends at most one click per station per day.
+- **Clicks.** Radio Browser counts one click per IP address per station per day, and all clicks come from the server, so the server sends at most one click per station per day, and only for stations a recent search returned or the featured list holds, so made-up IDs cause no request to Radio Browser.
 
 ### Security features
 
