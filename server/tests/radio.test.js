@@ -379,6 +379,31 @@ describe('POST /api/radio/stations/:id/click', () => {
     expect(radioBrowser.countClick).not.toHaveBeenCalled()
   })
 
+  test('two clicks arriving together send one click (slot reserved before the lookup)', async () => {
+    radioBrowser.wasSeen.mockReturnValue(false)
+    // A slow database lookup, so both requests are in flight at once.
+    jest.spyOn(Station, 'exists').mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ _id: 'x' }), 50)))
+    jest.spyOn(radioBrowser, 'countClick').mockResolvedValue()
+    const [first, second] = await Promise.all([
+      request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN),
+      request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN),
+    ])
+    expect([first.status, second.status]).toEqual([204, 204])
+    expect(radioBrowser.countClick).toHaveBeenCalledTimes(1)
+  })
+
+  test('a failed lookup gives the slot back, so a later click is still sent', async () => {
+    radioBrowser.wasSeen.mockReturnValue(false)
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    jest.spyOn(Station, 'exists').mockRejectedValueOnce(new Error('db down')).mockResolvedValue({ _id: 'x' })
+    jest.spyOn(radioBrowser, 'countClick').mockResolvedValue()
+    const failed = await request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN)
+    expect(failed.status).toBe(500)
+    const res = await request(app).post(`/api/radio/stations/${UUID}/click`).set('Origin', ORIGIN)
+    expect(res.status).toBe(204)
+    expect(radioBrowser.countClick).toHaveBeenCalledTimes(1)
+  })
+
   test('an ignored unknown station does not block a later real click', async () => {
     radioBrowser.wasSeen.mockReturnValueOnce(false).mockReturnValue(true)
     jest.spyOn(Station, 'exists').mockResolvedValue(null)

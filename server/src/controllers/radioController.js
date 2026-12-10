@@ -58,13 +58,25 @@ async function countStationClick(req, res) {
     clickLog.sent.clear()
   }
 
-  if (!clickLog.sent.has(id) && clickLog.sent.size < MAX_CLICKS_PER_DAY && (await isKnownStation(id))) {
-    clickLog.sent.add(id)
-    try {
-      await radioBrowser.countClick(id)
-    } catch (err) {
-      console.warn(`[radio] Click count failed: ${err.message}`)
-    }
+  if (clickLog.sent.has(id) || clickLog.sent.size >= MAX_CLICKS_PER_DAY) {
+    return res.status(204).end()
+  }
+
+  // Reserve the slot before the lookup, so two requests arriving together cannot both
+  // send a click. An unknown station, or a failed lookup, gives the slot back.
+  clickLog.sent.add(id)
+  let known = false
+  try {
+    known = await isKnownStation(id)
+  } finally {
+    if (!known) clickLog.sent.delete(id)
+  }
+  if (!known) return res.status(204).end()
+
+  try {
+    await radioBrowser.countClick(id)
+  } catch (err) {
+    console.warn(`[radio] Click count failed: ${err.message}`)
   }
   return res.status(204).end()
 }
