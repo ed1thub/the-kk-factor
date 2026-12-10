@@ -55,6 +55,21 @@ const mediaSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+        // Internal lifecycle state for safe media deletion.
+    deletionState: {
+      type: String,
+      enum: ['active', 'deleting'],
+      default: 'active',
+      select: false,
+    },
+
+    // Shared write guard for concurrent reference operations.
+    referenceVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
+    },
   },
   {
     timestamps: true,
