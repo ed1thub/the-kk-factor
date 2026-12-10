@@ -26,7 +26,7 @@ Each `.png` is exported from the `.drawio` file of the same name. To change a di
 | Database | MongoDB Atlas (M0, AWS Sydney) through Mongoose | Users, articles, categories, playlists, saved articles, schedules, live updates | S1 onwards |
 | Media storage | Azure Blob Storage, private container `media` | Article images and music tracks, shared through time-limited SAS URLs | US-08 (S2) |
 | Radio sources | Radio Browser API; Icecast and SHOUTcast streams | Station directory and live audio | US-05 (S2) |
-| External news | The Guardian Open Platform Content API, called only by the API with the key in App Service settings | Current headlines per category, refreshed every 30 minutes, and full articles read on the portal, stored for less than 24 hours ([data model](data-model.md), Section 3.14) | US-15 (S2), proposed |
+| External news | The Guardian Open Platform Content API, called only by the API with the key in App Service settings | Current headlines per category, refreshed every 30 minutes, and recent articles read in full on the portal (older ones link to the original, outside the free key's tier), stored for less than 24 hours ([data model](data-model.md), Section 3.14) | US-15 (S2), proposed |
 
 The client asked for one new feature in T1.04: Readers can save news articles. It is in the Product Backlog and is shown in the architecture under "Music and saved items".
 
