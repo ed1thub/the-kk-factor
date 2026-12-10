@@ -194,6 +194,155 @@ async function run() {
 
     console.log('PASS: Anonymous blob access rejected')
 
+    stage = 'Media Library listing'
+
+    function getMediaRequest(path = '/api/media') {
+      return request(app)
+        .get(path)
+        .set('Cookie', `accessToken=${token}`)
+    }
+
+    const listing = await getMediaRequest()
+
+    assert.equal(listing.status, 200)
+    assert.equal(listing.headers['cache-control'], 'no-store')
+    assert.equal(listing.body.media.length, 1)
+
+    assert.equal(
+      listing.body.media[0].id,
+      String(media._id),
+    )
+
+    assert.deepEqual(listing.body.pagination, {
+      page: 1,
+      limit: 10,
+      total: 1,
+      totalPages: 1,
+    })
+
+    assert.equal(
+      Object.hasOwn(listing.body.media[0], 'blobName'),
+      false,
+    )
+
+    console.log('PASS: Media Library returned stored media')
+
+    stage = 'Media type filtering'
+
+    const images = await getMediaRequest()
+      .query({ kind: 'image' })
+
+    assert.equal(images.status, 200)
+    assert.equal(images.body.media.length, 1)
+
+    const audio = await getMediaRequest()
+      .query({ kind: 'audio' })
+
+    assert.equal(audio.status, 200)
+    assert.equal(audio.body.media.length, 0)
+
+    console.log('PASS: Media type filtering works')
+
+    stage = 'Filename searching'
+
+    const search = await getMediaRequest()
+      .query({ search: 'INTEGRATION-IMAGE' })
+
+    assert.equal(search.status, 200)
+    assert.equal(search.body.media.length, 1)
+
+    const unmatched = await getMediaRequest()
+      .query({ search: 'nonexistent-file' })
+
+    assert.equal(unmatched.status, 200)
+    assert.equal(unmatched.body.media.length, 0)
+
+    console.log('PASS: Case-insensitive filename search works')
+
+    stage = 'Literal search protection'
+
+    const regexSearch = await getMediaRequest()
+      .query({ search: '.*' })
+
+    assert.equal(regexSearch.status, 200)
+    assert.equal(regexSearch.body.media.length, 0)
+
+    console.log('PASS: Regex characters treated as literal text')
+
+    stage = 'Media pagination'
+
+    const secondPage = await getMediaRequest()
+      .query({ page: 2, limit: 1 })
+
+    assert.equal(secondPage.status, 200)
+    assert.equal(secondPage.body.media.length, 0)
+
+    assert.deepEqual(secondPage.body.pagination, {
+      page: 2,
+      limit: 1,
+      total: 1,
+      totalPages: 1,
+    })
+
+    console.log('PASS: Media pagination works')
+
+    stage = 'Media detail retrieval'
+
+    const detail = await getMediaRequest(
+      `/api/media/${media._id}`,
+    )
+
+    assert.equal(detail.status, 200)
+    assert.equal(detail.headers['cache-control'], 'no-store')
+    assert.equal(detail.body.id, String(media._id))
+    assert.equal(detail.body.kind, 'image')
+
+    assert.equal(
+      Object.hasOwn(detail.body, 'blobName'),
+      false,
+    )
+
+    console.log('PASS: Individual media details returned')
+
+    stage = 'Media detail signed URL'
+
+    const detailUrl = new URL(detail.body.url)
+
+    assert.equal(detailUrl.protocol, 'http:')
+    assert(['127.0.0.1', 'localhost'].includes(detailUrl.hostname))
+    assert.equal(detailUrl.port, '10000')
+    assert.equal(detailUrl.searchParams.get('sp'), 'r')
+
+    const detailDownload = await fetch(detailUrl)
+
+    assert.equal(detailDownload.status, 200)
+
+    const detailBytes = Buffer.from(
+      await detailDownload.arrayBuffer(),
+    )
+
+    assert.deepEqual(detailBytes, pngBuffer)
+
+    console.log('PASS: Media detail SAS URL returned original file')
+
+    stage = 'Invalid and missing media IDs'
+
+    const invalidId = await getMediaRequest(
+      '/api/media/invalid-id',
+    )
+
+    assert.equal(invalidId.status, 400)
+
+    const missingId = new mongoose.Types.ObjectId()
+
+    const missingMedia = await getMediaRequest(
+      `/api/media/${missingId}`,
+    )
+
+    assert.equal(missingMedia.status, 404)
+
+    console.log('PASS: Invalid and missing media IDs handled')
+
     stage = 'Reject fake image'
 
     const fake = await uploadRequest(

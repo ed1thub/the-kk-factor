@@ -8,18 +8,40 @@ const uploadMedia = require('../middleware/uploadMedia')
 const { validateMedia } = require('../middleware/validateMedia')
 
 const {
+  validateMediaQuery,
+  validateMediaId,
+} = require('../middleware/validateMediaQuery')
+
+const {
   createMedia,
+  listMedia,
+  getMedia,
 } = require('../controllers/mediaController')
 
 const router = Router()
 
-// Media management is restricted to Admins and Editors.
+// All media management endpoints require an active
+// authenticated Admin or Editor session.
 router.use(
   authenticate,
   authorize('admin', 'editor'),
 )
 
-// POST /api/media (T2.12).
+// GET /api/media
+router.get(
+  '/',
+  validateMediaQuery,
+  listMedia,
+)
+
+// GET /api/media/:id
+router.get(
+  '/:id',
+  validateMediaId,
+  getMedia,
+)
+
+// POST /api/media
 router.post(
   '/',
   validateOrigin,

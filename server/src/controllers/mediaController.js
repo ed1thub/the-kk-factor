@@ -83,8 +83,111 @@ async function createMedia(req, res) {
     toMediaResponse(media, url),
   )
 }
+// Escape user input so searches are treated as literal text,
+// rather than executable regular expression patterns.
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function buildPagination(page, limit, total) {
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  }
+}
+
+// Generate a fresh signed URL for a stored media record.
+async function buildSignedMediaResponse(media) {
+  const url = await storage.generateReadUrl(
+    media.blobName,
+  )
+
+  return toMediaResponse(media, url)
+}
+
+// GET /api/media (T2.12).
+async function listMedia(req, res) {
+  const {
+    kind,
+    search,
+    page,
+    limit,
+  } = res.locals.mediaQuery
+
+  const filter = {}
+
+  if (kind) {
+    filter.kind = kind
+  }
+
+  if (search) {
+    filter.originalName = {
+      $regex: escapeRegex(search),
+      $options: 'i',
+    }
+  }
+
+  const [items, total] = await Promise.all([
+    Media.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+
+    Media.countDocuments(filter),
+  ])
+
+  // Generate URLs in small batches to limit simultaneous
+  // requests to the storage service.
+  const media = []
+  const batchSize = 5
+
+  for (let index = 0; index < items.length; index += batchSize) {
+    const batch = items.slice(index, index + batchSize)
+
+    const responses = await Promise.all(
+      batch.map(buildSignedMediaResponse),
+    )
+
+    media.push(...responses)
+  }
+
+  res.set('Cache-Control', 'no-store')
+
+  return res.json({
+    media,
+    pagination: buildPagination(
+      page,
+      limit,
+      total,
+    ),
+  })
+}
+
+// GET /api/media/:id (T2.12).
+async function getMedia(req, res) {
+  const media = await Media.findById(
+    req.params.id,
+  ).lean()
+
+  if (!media) {
+    return res.status(404).json({
+      error: 'Not found',
+    })
+  }
+
+  const response = await buildSignedMediaResponse(media)
+
+  res.set('Cache-Control', 'no-store')
+
+  return res.json(response)
+}
 
 module.exports = {
   createMedia,
+  listMedia,
+  getMedia,
   toMediaResponse,
 }
