@@ -2,7 +2,7 @@
 
 The KK Factor: Online News Portal (BN304, Group G1_Mel). Task T1.04 (US-02): requirements validation with the client and backlog refinement.
 
-**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8).
+**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8) and 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8).
 
 This document is the requirements baseline for the project. It traces every requirement to the project proposal and the approved backlog, and records the decisions the client made on the points the proposal left open (Section 6). Design and build tasks start from it, in particular T1.06 (data model), T1.07 (wireframes), T1.13 (news API) and the Sprint 2 and 3 stories.
 
@@ -29,7 +29,7 @@ Proposal objectives used for tracing:
 
 | Topic | Decision | Objective |
 | --- | --- | --- |
-| Live news streaming | Real-time breaking-news updates and a live updates feed with Socket.IO. Not live video. Transport changed on 06/12/2026 (see Section 8): Socket.IO over HTTPS long-polling through `/api`, instead of WSS. | O1 |
+| Live news streaming | Real-time breaking-news updates and a live updates feed with Socket.IO. Transport changed on 06/12/2026 (see Section 8): Socket.IO over HTTPS long-polling through `/api`, instead of WSS. | O1 |
 | Live radio | Public radio sources (Radio Browser API, Icecast/SHOUTcast streams). HTTPS streams play directly; HTTP-only stations go through a server-side HTTPS proxy. | O2 |
 | Music | The client supplies no music. The player uses a small set of royalty-free, copyright-free demo tracks, with the licence source recorded for each track. | O3 |
 
@@ -58,8 +58,8 @@ The design work itself is US-02 (Sprint 1): client sign-off on key wireframes, r
 | ID | Area | Target | Story | Status |
 | --- | --- | --- | --- | --- |
 | NFR-01 | Delivery | Pull requests merge only when CI passes; staging deploys automatically over HTTPS within 10 minutes | US-01 | Met: merge to live in 2 min 0 s ([TC-01-05](test-evidence/sprint-1/us-01.md)) |
-| NFR-02 | Responsive UI (O5) | Layouts work at 360, 768 and 1280 px widths | US-04 | Sprint 1 |
-| NFR-03 | Front-end performance | Lighthouse performance score of 80 or more | US-04 | Sprint 1 |
+| NFR-02 | Responsive UI (O5) | Layouts work at 360, 768 and 1280 px widths | US-04 | Met: TC-04-03 passes at all three widths and on a real phone ([US-04 evidence](test-evidence/sprint-1/us-04.md)) |
+| NFR-03 | Front-end performance | Lighthouse performance score of 80 or more | US-04 | Met: median 100 on staging after the #60 fix (TC-04-04, [US-04 evidence](test-evidence/sprint-1/us-04.md)) |
 | NFR-04 | Security baseline (O6) | Security headers rated grade A; login endpoints rate-limited; CI fails on high-severity vulnerabilities; designed against the OWASP Top 10 | US-10 | Sprint 2 |
 | NFR-05 | Load and scalability (O6) | 200 concurrent users with 95th-percentile response under 500 ms; no high-risk ZAP alerts | US-13 | Sprint 3 |
 | NFR-06 | Accessibility (O5) | WCAG 2.2 AA checks pass; no critical axe issues | US-13 | Sprint 3 |
@@ -116,3 +116,4 @@ The five Sprint 1 wireframes cover the public site and login. The CMS screens (U
 | Date | Change | Reason | Approved by |
 | --- | --- | --- | --- |
 | 06/12/2026 | Live news transport: Socket.IO over HTTPS long-polling through the static web app's `/api` route, instead of WSS (Section 2 and FR-08). The 2 s ticker target, reconnection and replay of missed updates are unchanged. | Spike T1.17: Azure Static Web Apps carries only HTTP requests to the linked API, not WebSocket, and the API accepts only traffic through the static web app (ST14). Long-polling delivered 30 of 30 test updates with a median of 292 ms ([report](spikes/t1.17-realtime-messaging.md)). | Dr Osamah A. Mahdi (Product Owner), as reported by the team lead on 06/12/2026 |
+| 09/12/2026 | Proposed: current news per category from an external news API (The Guardian Open Platform), read in full on the portal beside the portal's own articles (US-15, T2.22). The portal's own articles and CMS are unchanged. | Product Owner's request at the Sprint 1 Review on 07/12/2026 for news fetched from APIs for each category | To be confirmed by Dr Osamah A. Mahdi (Product Owner) at the 14/12/2026 workshop |

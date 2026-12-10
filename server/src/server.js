@@ -2,6 +2,7 @@ const app = require('./app')
 const env = require('./config/env')
 const { connectDatabase } = require('./config/db')
 const { validateJwtSecrets } = require('./utils/tokens')
+const { startExternalNewsSchedule } = require('./services/externalNewsRefresh')
 
 async function start() {
   validateJwtSecrets()
@@ -11,6 +12,9 @@ async function start() {
   app.listen(env.port, () => {
     console.log(`[api] Listening on http://localhost:${env.port} (${env.nodeEnv})`)
   })
+
+  // External headlines (T2.22): starts only when GUARDIAN_API_KEY is set.
+  startExternalNewsSchedule()
 }
 
 start().catch((err) => {

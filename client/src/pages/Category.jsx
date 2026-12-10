@@ -4,6 +4,7 @@ import { categories } from "../data/categories";
 import { getArticles } from "../lib/news";
 import ArticleCard from "../components/ArticleCard";
 import LoadingState from "../components/LoadingState";
+import ExternalNews from "../components/ExternalNews";
 
 export default function Category() {
   const { slug } = useParams();
@@ -78,6 +79,9 @@ function CategoryContent({ slug }) {
           </div>
         </section>
       )}
+
+      {/* Current headlines from the news API (T2.22), beside the portal's own articles. */}
+      <ExternalNews category={slug} />
     </section>
   );
 }

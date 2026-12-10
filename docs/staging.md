@@ -47,7 +47,7 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 - Accepts only traffic proxied through the linked static web app (direct requests return 401)
 - Always On, HTTP/2
 - Startup command `node src/server.js`; `SCM_DO_BUILD_DURING_DEPLOYMENT=false` (the deployment package already contains the production dependencies)
-- App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret), and since T1.09 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (secrets, generated separately for staging, at least 64 characters and different from each other; the API refuses to start without them)
+- App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret), and since T1.09 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (secrets, generated separately for staging, at least 64 characters and different from each other; the API refuses to start without them). From T2.22, `GUARDIAN_API_KEY` (secret; the Guardian Open Platform developer key for external news; the feature stays off without it)
 
 **Storage**
 
@@ -219,4 +219,4 @@ Public registration only creates Readers, so the Admin, Editor and Reader accoun
 
 The script can only change these three accounts. It never changes or deletes any other user.
 
-The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. Create them again only for a later retest that needs them, and remove them afterwards.
+The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. They were created again for the 07/12/2026 staging checks (US-04 smoke checks and ST10) and the 09/12/2026 ST10 Editor and Admin retest, and removed after each run. Create them again only for a later retest that needs them, and remove them afterwards.

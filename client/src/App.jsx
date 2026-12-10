@@ -9,6 +9,7 @@ import Layout from "./components/Layout";
 import Home from "./pages/Home";
 import Category from "./pages/Category";
 import Article from "./pages/Article";
+import ExternalArticle from "./pages/ExternalArticle";
 import BreakingNews from "./pages/BreakingNews";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -28,6 +29,11 @@ export default function App() {
           <Route
             path="article/:id"
             element={<Article />}
+          />
+
+          <Route
+            path="guardian/*"
+            element={<ExternalArticle />}
           />
 
           <Route

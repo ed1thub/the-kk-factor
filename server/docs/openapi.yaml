@@ -8,8 +8,8 @@ info:
     BN304 Industry Based Project 2 - Group G1_Mel.
     Task T1.22 - Sprint 1.
 
-    The health, authentication (T1.08, T1.09) and public news
-    (T1.13) endpoints are implemented.
+    The health, authentication (T1.08, T1.09), public news
+    (T1.13) and external news (T2.22) endpoints are implemented.
     The role-protected endpoint implements Sprint 1
     role-based access control (T1.11).
 servers:
@@ -26,6 +26,8 @@ tags:
     description: Published news articles
   - name: Categories
     description: News categories
+  - name: External news
+    description: Current headlines from The Guardian Open Platform, by category
 
 paths:
 
@@ -155,7 +157,8 @@ paths:
         Logout prevents further refreshes even when token rotation occurs
         concurrently.
         A previously rotated but still valid refresh token can revoke its own session.
-        Previously issued access tokens may remain valid until expiry.
+        Access tokens issued for the revoked session are rejected from then on, so
+        logout ends access immediately even if the browser keeps the cookie (issue #67).
         Logout succeeds even without an active refresh session.
         Requests require an Origin header matching the configured allowlist.
       operationId: logoutUser
@@ -372,10 +375,124 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /external-news:
+    get:
+      tags:
+        - External news
+      summary: Retrieve current external headlines by category
+      description: |
+        Current headlines from The Guardian Open Platform for the six portal
+        categories (T2.22). No login is needed. The server refreshes them on a
+        schedule and stores each article (headline, trail text, byline, sanitised
+        body, thumbnail link, link to the original and publication time) for less
+        than 24 hours, as the Open Platform terms require. This list leaves out the
+        body and never calls the provider.
+
+        Each headline opens the article on the portal (GET /external-news/article),
+        shown with its byline, the copyright notice, a credit link to the original
+        (url) and the "Powered by The Guardian" attribution.
+
+        If the news API is unavailable or no key is set, the list is empty
+        (200, not an error), so pages still show the portal's own articles.
+        The Guardian API key stays on the server and never appears in a response.
+      operationId: getExternalNews
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Category slug. Without it, the newest items across all categories are returned.
+          schema:
+            type: string
+            enum: [sports, business, health, technology, entertainment, travel]
+          example: technology
+
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+
+      responses:
+        '200':
+          description: External headlines retrieved successfully (possibly an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalNewsList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /external-news/article:
+    get:
+      tags:
+        - External news
+      summary: Retrieve one external article with its body
+      description: |
+        One Guardian article for the portal's own article page (T2.22). No login is needed.
+        The stored copy is used when there is a current one. Otherwise the server fetches the
+        article from the provider once and stores it for less than 24 hours, within a daily
+        limit, so older articles can still be read. The body is sanitised HTML: text
+        formatting, links, figures and HTTPS images only.
+
+        404 when the provider has no such article or it has no readable body (for example a
+        live blog or gallery). 403 when the article is outside the key's tier: the free
+        developer key only reaches recent articles, so older ones can only be read on the
+        provider's site. 503 when the provider cannot be reached, no key is set or the daily
+        limit is used up. For 403 and 503 the page offers the link to the original.
+      operationId: getExternalArticle
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The provider's content ID (from ExternalArticle.id)
+          schema:
+            type: string
+            pattern: '^[a-z0-9-]+(?:/[a-z0-9-]+){1,8}$'
+            maxLength: 300
+          example: technology/2026/dec/09/example-headline
+
+      responses:
+        '200':
+          description: Article retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source, article]
+                properties:
+                  source:
+                    $ref: '#/components/schemas/NewsSource'
+                  article:
+                    $ref: '#/components/schemas/ExternalArticleDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: The article can only be read on the provider's site (outside the key's tier)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: The article cannot be fetched right now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /tracks:
     get:
       summary: GET tracks
       operationId: getTrackCollection
+      description: Returns at most 100 items in ID order.
       responses:
         '200':
           description: Success
@@ -415,6 +532,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Media service unavailable
         '500':
           $ref: '#/components/responses/InternalError'
   /tracks/{id}:
@@ -425,6 +544,7 @@ paths:
         schema:
           type: string
           pattern: '^[a-fA-F0-9]{24}
+
   securitySchemes:
 
     accessCookie:
@@ -654,6 +774,82 @@ paths:
               type: integer
               example: 3
 
+    ExternalArticle:
+      type: object
+      required: [id, category, title, url, publishedAt]
+      properties:
+        id:
+          type: string
+          description: The provider's content ID
+          example: technology/2026/dec/09/example-headline
+        category:
+          type: string
+          description: Portal category slug, or "other" for an article opened by ID from another section
+          example: technology
+        title:
+          type: string
+          description: Headline as published by the provider, unchanged
+        summary:
+          type: string
+          nullable: true
+          description: Plain-text trail text as published by the provider
+        byline:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: HTTPS thumbnail link from the provider, or null
+        url:
+          type: string
+          format: uri
+          description: HTTPS link to the original article, shown as the credit link
+        publishedAt:
+          type: string
+          format: date-time
+
+    ExternalArticleDetail:
+      allOf:
+        - $ref: '#/components/schemas/ExternalArticle'
+        - type: object
+          required: [body]
+          properties:
+            body:
+              type: string
+              description: Article HTML, sanitised on the server (text formatting, links, figures and HTTPS images only)
+
+    NewsSource:
+      type: object
+      required: [name, url, attribution]
+      properties:
+        name:
+          type: string
+          example: The Guardian
+        url:
+          type: string
+          format: uri
+          example: https://www.theguardian.com
+        attribution:
+          type: string
+          example: Powered by The Guardian
+
+    ExternalNewsList:
+      type: object
+      required: [source, items, updatedAt]
+      properties:
+        source:
+          $ref: '#/components/schemas/NewsSource'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExternalArticle'
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest returned item was last retrieved, or null when the list is empty
+
     Error:
       type: object
       required:
@@ -758,6 +954,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          description: Media service unavailable
         '500':
           $ref: '#/components/responses/InternalError'
     delete:
@@ -784,6 +982,7 @@ paths:
     get:
       summary: GET playlists
       operationId: getPlaylistCollection
+      description: Returns at most 100 items in ID order.
       security:
         - accessCookie: []
       x-allowed-roles: [reader]
@@ -840,6 +1039,7 @@ paths:
         schema:
           type: string
           pattern: '^[a-fA-F0-9]{24}
+
   securitySchemes:
 
     accessCookie:
@@ -1061,6 +1261,82 @@ paths:
             totalPages:
               type: integer
               example: 3
+
+    ExternalArticle:
+      type: object
+      required: [id, category, title, url, publishedAt]
+      properties:
+        id:
+          type: string
+          description: The provider's content ID
+          example: technology/2026/dec/09/example-headline
+        category:
+          type: string
+          description: Portal category slug, or "other" for an article opened by ID from another section
+          example: technology
+        title:
+          type: string
+          description: Headline as published by the provider, unchanged
+        summary:
+          type: string
+          nullable: true
+          description: Plain-text trail text as published by the provider
+        byline:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: HTTPS thumbnail link from the provider, or null
+        url:
+          type: string
+          format: uri
+          description: HTTPS link to the original article, shown as the credit link
+        publishedAt:
+          type: string
+          format: date-time
+
+    ExternalArticleDetail:
+      allOf:
+        - $ref: '#/components/schemas/ExternalArticle'
+        - type: object
+          required: [body]
+          properties:
+            body:
+              type: string
+              description: Article HTML, sanitised on the server (text formatting, links, figures and HTTPS images only)
+
+    NewsSource:
+      type: object
+      required: [name, url, attribution]
+      properties:
+        name:
+          type: string
+          example: The Guardian
+        url:
+          type: string
+          format: uri
+          example: https://www.theguardian.com
+        attribution:
+          type: string
+          example: Powered by The Guardian
+
+    ExternalNewsList:
+      type: object
+      required: [source, items, updatedAt]
+      properties:
+        source:
+          $ref: '#/components/schemas/NewsSource'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExternalArticle'
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest returned item was last retrieved, or null when the list is empty
 
     Error:
       type: object
@@ -1419,6 +1695,82 @@ components:
             totalPages:
               type: integer
               example: 3
+
+    ExternalArticle:
+      type: object
+      required: [id, category, title, url, publishedAt]
+      properties:
+        id:
+          type: string
+          description: The provider's content ID
+          example: technology/2026/dec/09/example-headline
+        category:
+          type: string
+          description: Portal category slug, or "other" for an article opened by ID from another section
+          example: technology
+        title:
+          type: string
+          description: Headline as published by the provider, unchanged
+        summary:
+          type: string
+          nullable: true
+          description: Plain-text trail text as published by the provider
+        byline:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: HTTPS thumbnail link from the provider, or null
+        url:
+          type: string
+          format: uri
+          description: HTTPS link to the original article, shown as the credit link
+        publishedAt:
+          type: string
+          format: date-time
+
+    ExternalArticleDetail:
+      allOf:
+        - $ref: '#/components/schemas/ExternalArticle'
+        - type: object
+          required: [body]
+          properties:
+            body:
+              type: string
+              description: Article HTML, sanitised on the server (text formatting, links, figures and HTTPS images only)
+
+    NewsSource:
+      type: object
+      required: [name, url, attribution]
+      properties:
+        name:
+          type: string
+          example: The Guardian
+        url:
+          type: string
+          format: uri
+          example: https://www.theguardian.com
+        attribution:
+          type: string
+          example: Powered by The Guardian
+
+    ExternalNewsList:
+      type: object
+      required: [source, items, updatedAt]
+      properties:
+        source:
+          $ref: '#/components/schemas/NewsSource'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExternalArticle'
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest returned item was last retrieved, or null when the list is empty
 
     Error:
       type: object

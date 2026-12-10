@@ -35,3 +35,30 @@ export function articleBodyHtml(content = "") {
 
   return DOMPurify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR });
 }
+
+// External articles (T2.22) keep their figures and photos, so the allow-list adds figure,
+// figcaption and img. Every link and image source must be an https URL. The server has
+// already sanitised the body; this second pass is defence in depth.
+const EXTERNAL_ALLOWED_TAGS = [...ALLOWED_TAGS, "figure", "figcaption", "img"];
+const EXTERNAL_ALLOWED_ATTR = ["href", "src", "alt", "width", "height"];
+const HTTPS_ONLY = /^https:/i;
+
+export function externalArticleBodyHtml(html = "") {
+  const fragment = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: EXTERNAL_ALLOWED_TAGS,
+    ALLOWED_ATTR: EXTERNAL_ALLOWED_ATTR,
+    ALLOWED_URI_REGEXP: HTTPS_ONLY,
+    RETURN_DOM_FRAGMENT: true,
+  });
+
+  // An image that lost its src would show as a broken image, so it is removed; an image
+  // without alt text is marked as decorative so screen readers skip it.
+  fragment.querySelectorAll("img").forEach((img) => {
+    if (!img.getAttribute("src")) img.remove();
+    else if (!img.hasAttribute("alt")) img.setAttribute("alt", "");
+  });
+
+  const container = document.createElement("div");
+  container.appendChild(fragment);
+  return container.innerHTML;
+}
