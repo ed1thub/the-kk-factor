@@ -1,19 +1,29 @@
 const Article = require('../models/Article')
 const Category = require('../models/Category')
+const Media = require('../models/Media')
+const storage = require('../services/blobStorage')
+
+const {
+  activeMediaFilter,
+} = require('../services/mediaReferences')
 
 const { toArticleResponse } = Article
 const { toCategoryResponse } = Category
 
-// Public news endpoints (T1.13). No login is needed to read news (requirements, Section 5).
-// Only published articles are ever returned; drafts, scheduled and unpublished articles stay hidden.
+// Public news endpoints (T1.13).
+// Only published articles are returned.
 
 const PUBLISHED = { status: 'published' }
 
-// Newest first. _id breaks ties so pages never repeat or skip articles.
-const NEWEST_FIRST = { publishedAt: -1, _id: -1 }
+const NEWEST_FIRST = {
+  publishedAt: -1,
+  _id: -1,
+}
 
-// Loads the category and author fields the API returns, and nothing else
-// (for example, never the author's email or role).
+const IMAGE_BATCH_SIZE = 5
+
+// Load only the category and author fields required
+// by the public API.
 function populateForResponse(query) {
   return query
     .populate('category', 'name slug')
@@ -30,22 +40,111 @@ function buildPagination(page, limit, total) {
   }
 }
 
+// Resolve image references for published articles (T2.12).
+// Use a single database query and bounded storage batches.
+async function buildArticleResponses(articles) {
+  const imageIds = [
+    ...new Set(
+      articles
+        .filter(article => article.image)
+        .map(article => String(article.image)),
+    ),
+  ]
+
+  // Avoid unnecessary database and storage requests.
+  if (imageIds.length === 0) {
+    return articles.map(toArticleResponse)
+  }
+
+  const images = await Media.find({
+    _id: { $in: imageIds },
+    kind: 'image',
+    ...activeMediaFilter(),
+  })
+    .select('_id blobName')
+    .lean()
+
+  const imageUrls = new Map()
+  let signingFailed = false
+
+  // Limit simultaneous storage operations.
+  for (
+    let index = 0;
+    index < images.length;
+    index += IMAGE_BATCH_SIZE
+  ) {
+    const batch = images.slice(
+      index,
+      index + IMAGE_BATCH_SIZE,
+    )
+
+    await Promise.all(
+      batch.map(async (image) => {
+        try {
+          const url = await storage.generateReadUrl(
+            image.blobName,
+          )
+
+          imageUrls.set(
+            String(image._id),
+            url,
+          )
+        } catch {
+          // Preserve access to news content if image
+          // storage is temporarily unavailable.
+          signingFailed = true
+        }
+      }),
+    )
+  }
+
+  if (signingFailed) {
+    console.warn(
+      '[news] One or more article images unavailable',
+    )
+  }
+
+  return articles.map(article => ({
+    ...toArticleResponse(article),
+    imageUrl:
+      imageUrls.get(String(article.image)) ?? null,
+  }))
+}
+
 // GET /api/articles?category=&page=&limit=&breaking=
 async function listArticles(req, res) {
-  const { category, page, limit, breaking } = res.locals.newsQuery
+  const {
+    category,
+    page,
+    limit,
+    breaking,
+  } = res.locals.newsQuery
+
   const filter = { ...PUBLISHED }
 
-  // Breaking News page and ticker (uses the { status, isBreaking, publishedAt } index).
+  // Responses can contain temporary SAS URLs.
+  res.set('Cache-Control', 'no-store')
+
   if (breaking) {
     filter.isBreaking = true
   }
 
   if (category) {
-    const found = await Category.findOne({ slug: category }).select('_id').lean()
+    const found = await Category.findOne({
+      slug: category,
+    })
+      .select('_id')
+      .lean()
 
-    // An unknown category is not an error: it simply has no articles.
     if (!found) {
-      return res.json({ articles: [], pagination: buildPagination(page, limit, 0) })
+      return res.json({
+        articles: [],
+        pagination: buildPagination(
+          page,
+          limit,
+          0,
+        ),
+      })
     }
 
     filter.category = found._id
@@ -58,27 +157,48 @@ async function listArticles(req, res) {
         .skip((page - 1) * limit)
         .limit(limit),
     ),
+
     Article.countDocuments(filter),
   ])
 
+  const responses = await buildArticleResponses(
+    articles,
+  )
+
   return res.json({
-    articles: articles.map(toArticleResponse),
-    pagination: buildPagination(page, limit, total),
+    articles: responses,
+    pagination: buildPagination(
+      page,
+      limit,
+      total,
+    ),
   })
 }
 
 // GET /api/articles/:id
 async function getArticle(req, res) {
+  res.set('Cache-Control', 'no-store')
+
   const article = await populateForResponse(
-    Article.findOne({ _id: req.params.id, ...PUBLISHED }),
+    Article.findOne({
+      _id: req.params.id,
+      ...PUBLISHED,
+    }),
   )
 
-  // Unpublished and missing articles look the same, so drafts cannot be discovered.
+  // Missing and unpublished articles remain
+  // indistinguishable to public readers.
   if (!article) {
-    return res.status(404).json({ error: 'Not found' })
+    return res.status(404).json({
+      error: 'Not found',
+    })
   }
 
-  return res.json(toArticleResponse(article))
+  const [response] = await buildArticleResponses([
+    article,
+  ])
+
+  return res.json(response)
 }
 
 // GET /api/categories
@@ -88,7 +208,9 @@ async function listCategories(req, res) {
     .select('name slug')
     .lean()
 
-  return res.json(categories.map(toCategoryResponse))
+  return res.json(
+    categories.map(toCategoryResponse),
+  )
 }
 
 module.exports = {

@@ -2,6 +2,8 @@ const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
 const mongoose = require('mongoose')
 const request = require('supertest')
+const Article = require('../../src/models/Article')
+const Category = require('../../src/models/Category')
 
 const {
   BlobServiceClient,
@@ -476,6 +478,268 @@ async function run() {
     )
 
     console.log('PASS: Active media and original file preserved')
+
+    stage = 'Create article image fixtures'
+
+    const articleCategory = await Category.create({
+      name: 'Integration News',
+      slug: 'integration-news',
+      sortOrder: 1,
+    })
+
+    const articleFixture = {
+      title: 'Integration test news article',
+      summary: 'Testing private article images',
+      content: '<p>Integration test content</p>',
+      image: media._id,
+      category: articleCategory._id,
+      author: media.uploadedBy,
+    }
+
+    const publishedArticle = await Article.create({
+      ...articleFixture,
+      status: 'published',
+      publishedAt: new Date(),
+    })
+
+    const draftArticle = await Article.create({
+      ...articleFixture,
+      title: 'Private draft article',
+      status: 'draft',
+    })
+
+    console.log('PASS: Article image fixtures created')
+
+    stage = 'Public article image retrieval'
+
+    const publicArticlePath =
+      `/api/articles/${publishedArticle._id}`
+
+    const articleDetail = await request(app)
+      .get(publicArticlePath)
+
+    assert.equal(articleDetail.status, 200)
+
+    assert.equal(
+      articleDetail.headers['cache-control'],
+      'no-store',
+    )
+
+    assert.equal(
+      articleDetail.body.id,
+      String(publishedArticle._id),
+    )
+
+    assert.equal(
+      typeof articleDetail.body.imageUrl,
+      'string',
+    )
+
+    const articleImageUrl = new URL(
+      articleDetail.body.imageUrl,
+    )
+
+    assert.equal(
+      articleImageUrl.searchParams.get('sp'),
+      'r',
+    )
+
+    console.log('PASS: Published article returned signed image URL')
+
+    stage = 'Download published article image'
+
+    const articleImageDownload = await fetch(
+      articleImageUrl,
+    )
+
+    assert.equal(articleImageDownload.status, 200)
+
+    assert.deepEqual(
+      Buffer.from(
+        await articleImageDownload.arrayBuffer(),
+      ),
+      pngBuffer,
+    )
+
+    console.log('PASS: Published article image bytes verified')
+
+    stage = 'Article listing with images'
+
+    const articleListing = await request(app)
+      .get('/api/articles')
+      .query({
+        category: 'integration-news',
+      })
+
+    assert.equal(articleListing.status, 200)
+
+    assert.equal(
+      articleListing.headers['cache-control'],
+      'no-store',
+    )
+
+    assert.equal(
+      articleListing.body.articles.length,
+      1,
+    )
+
+    assert.equal(
+      articleListing.body.pagination.total,
+      1,
+    )
+
+    assert.equal(
+      articleListing.body.articles[0].id,
+      String(publishedArticle._id),
+    )
+
+    assert.equal(
+      typeof articleListing.body.articles[0].imageUrl,
+      'string',
+    )
+
+    console.log('PASS: Public article listing contains signed image')
+
+    stage = 'Draft article image protection'
+
+    const draftResponse = await request(app)
+      .get(`/api/articles/${draftArticle._id}`)
+
+    assert.equal(draftResponse.status, 404)
+
+    assert.equal(
+      Object.hasOwn(draftResponse.body, 'imageUrl'),
+      false,
+    )
+
+    console.log('PASS: Draft article and image reference protected')
+
+    stage = 'Deleting article image protection'
+
+    // Test-only lifecycle mutation in the isolated database.
+    await Media.collection.updateOne(
+      { _id: media._id },
+      {
+        $set: {
+          deletionState: 'deleting',
+        },
+      },
+    )
+
+    const deletingArticleImage = await request(app)
+      .get(publicArticlePath)
+
+    assert.equal(deletingArticleImage.status, 200)
+
+    assert.equal(
+      deletingArticleImage.body.imageUrl,
+      null,
+    )
+
+    assert.equal(
+      deletingArticleImage.body.content,
+      articleFixture.content,
+    )
+
+    console.log('PASS: Deleting image excluded without hiding article')
+
+    stage = 'Legacy article image compatibility'
+
+    await Media.collection.updateOne(
+      { _id: media._id },
+      {
+        $unset: {
+          deletionState: '',
+          referenceVersion: '',
+        },
+      },
+    )
+
+    const legacyArticleImage = await request(app)
+      .get(publicArticlePath)
+
+    assert.equal(legacyArticleImage.status, 200)
+
+    assert.equal(
+      typeof legacyArticleImage.body.imageUrl,
+      'string',
+    )
+
+    console.log('PASS: Legacy article image remains accessible')
+
+    stage = 'Incorrect media kind protection'
+
+    await Media.collection.updateOne(
+      { _id: media._id },
+      {
+        $set: {
+          deletionState: 'active',
+          referenceVersion: 0,
+          kind: 'audio',
+        },
+      },
+    )
+
+    const wrongKindArticle = await request(app)
+      .get(publicArticlePath)
+
+    assert.equal(wrongKindArticle.status, 200)
+    assert.equal(wrongKindArticle.body.imageUrl, null)
+
+    console.log('PASS: Audio media excluded from article images')
+
+    stage = 'Missing article image protection'
+
+    await Article.updateOne(
+      { _id: publishedArticle._id },
+      {
+        $set: {
+          image: new mongoose.Types.ObjectId(),
+        },
+      },
+    )
+
+    const missingArticleImage = await request(app)
+      .get(publicArticlePath)
+
+    assert.equal(missingArticleImage.status, 200)
+    assert.equal(missingArticleImage.body.imageUrl, null)
+
+    console.log('PASS: Missing image does not break article')
+
+    stage = 'Restore article image fixtures'
+
+    await Media.collection.updateOne(
+      { _id: media._id },
+      {
+        $set: {
+          kind: 'image',
+          deletionState: 'active',
+          referenceVersion: 0,
+        },
+      },
+    )
+
+    await Article.updateOne(
+      { _id: publishedArticle._id },
+      {
+        $set: {
+          image: media._id,
+        },
+      },
+    )
+
+    const restoredArticleImage = await request(app)
+      .get(publicArticlePath)
+
+    assert.equal(restoredArticleImage.status, 200)
+
+    assert.equal(
+      typeof restoredArticleImage.body.imageUrl,
+      'string',
+    )
+
+    console.log('PASS: Article image restored successfully')
 
     stage = 'Reject fake image'
 
