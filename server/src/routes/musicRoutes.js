@@ -1,0 +1,132 @@
+const { Router } = require('express')
+const mongoose = require('mongoose')
+const Track = require('../models/Track')
+const Playlist = require('../models/Playlist')
+const authenticate = require('../middleware/authenticate')
+const authorize = require('../middleware/authorize')
+const validateOrigin = require('../middleware/validateOrigin')
+
+const validId = value => typeof value === 'string' && /^[a-fA-F0-9]{24}$/.test(value)
+const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const str = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max
+const httpsUrl = value => {
+  if (!str(value, 2048)) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password
+  } catch {
+    return false
+  }
+}
+const validLicence = value => plain(value) &&
+  Object.keys(value).length === 3 && str(value.name, 200) &&
+  httpsUrl(value.sourceUrl) && typeof value.attribution === 'string' &&
+  value.attribution.length <= 1000
+
+function validateBody(rules, required) {
+  return (req, res, next) => {
+    const body = req.body
+    if (!plain(body) || !Object.keys(body).length ||
+        Object.keys(body).some(key => !Object.hasOwn(rules, key) || !rules[key](body[key])) ||
+        (req.method === 'POST' && required.some(key => !Object.hasOwn(body, key)))) {
+      return res.status(400).json({ error: 'Invalid request' })
+    }
+    return next()
+  }
+}
+
+const trackBody = validateBody({
+  title: value => str(value, 200),
+  artist: value => str(value, 200),
+  durationSeconds: value => value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0),
+  audio: validId,
+  licence: validLicence,
+}, ['title', 'artist', 'audio', 'licence'])
+const playlistBody = validateBody({
+  name: value => str(value, 100),
+  tracks: value => Array.isArray(value) && value.length <= 100 && value.every(validId),
+}, ['name'])
+
+function checkId(req, res, next) {
+  if (!validId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' })
+  return next()
+}
+function missing(res) {
+  return res.status(404).json({ error: 'Not found' })
+}
+function trackResponse(doc) {
+  return {
+    id: String(doc._id), title: doc.title, artist: doc.artist,
+    durationSeconds: doc.durationSeconds, audio: String(doc.audio),
+    licence: { name: doc.licence.name, sourceUrl: doc.licence.sourceUrl, attribution: doc.licence.attribution },
+    audioUrl: null,
+  }
+}
+function playlistResponse(doc) {
+  return { id: String(doc._id), name: doc.name, tracks: doc.tracks.map(String) }
+}
+async function checkAudio(req, res, next) {
+  if (!Object.hasOwn(req.body, 'audio')) return next()
+  // Fail closed until T2.12 registers the Media model.
+  if (!mongoose.models.Media) return res.status(503).json({ error: 'Media service unavailable' })
+  if (!await mongoose.models.Media.exists({ _id: req.body.audio, kind: 'audio' })) {
+    return res.status(400).json({ error: 'Invalid audio reference' })
+  }
+  return next()
+}
+async function checkTracks(req, res, next) {
+  if (!Object.hasOwn(req.body, 'tracks')) return next()
+  const ids = [...new Set(req.body.tracks.map(id => id.toLowerCase()))]
+  if (await Track.countDocuments({ _id: { $in: ids } }) !== ids.length) {
+    return res.status(400).json({ error: 'Invalid track reference' })
+  }
+  return next()
+}
+const trackRouter = Router()
+const playlistRouter = Router()
+const adminWrite = [authenticate, authorize('admin'), validateOrigin]
+trackRouter.get('/', async (req, res) => {
+  const docs = await Track.find().sort({ _id: 1 }).limit(100).lean()
+  return res.json(docs.map(trackResponse))
+})
+trackRouter.get('/:id', checkId, async (req, res) => {
+  const doc = await Track.findById(req.params.id).lean()
+  return doc ? res.json(trackResponse(doc)) : missing(res)
+})
+trackRouter.post('/', ...adminWrite, trackBody, checkAudio, async (req, res) => {
+  const doc = await Track.create({ ...req.body, addedBy: req.user._id })
+  return res.status(201).json(trackResponse(doc))
+})
+trackRouter.patch('/:id', ...adminWrite, checkId, trackBody, checkAudio, async (req, res) => {
+  const doc = await Track.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true, runValidators: true })
+  return doc ? res.json(trackResponse(doc)) : missing(res)
+})
+trackRouter.delete('/:id', ...adminWrite, checkId, async (req, res) => {
+  const doc = await Track.findByIdAndDelete(req.params.id)
+  if (!doc) return missing(res)
+  await Playlist.updateMany({ tracks: doc._id }, { $pull: { tracks: doc._id } })
+  return res.status(204).end()
+})
+playlistRouter.use(authenticate, authorize('reader'))
+const owned = req => ({ _id: req.params.id, owner: req.user._id })
+playlistRouter.get('/', async (req, res) => {
+  const docs = await Playlist.find({ owner: req.user._id }).sort({ _id: 1 }).limit(100).lean()
+  return res.json(docs.map(playlistResponse))
+})
+playlistRouter.get('/:id', checkId, async (req, res) => {
+  const doc = await Playlist.findOne(owned(req)).lean()
+  return doc ? res.json(playlistResponse(doc)) : missing(res)
+})
+playlistRouter.post('/', validateOrigin, playlistBody, checkTracks, async (req, res) => {
+  const doc = await Playlist.create({ ...req.body, owner: req.user._id })
+  return res.status(201).json(playlistResponse(doc))
+})
+playlistRouter.patch('/:id', validateOrigin, checkId, playlistBody, checkTracks, async (req, res) => {
+  const doc = await Playlist.findOneAndUpdate(owned(req), { $set: req.body }, { new: true, runValidators: true })
+  return doc ? res.json(playlistResponse(doc)) : missing(res)
+})
+playlistRouter.delete('/:id', validateOrigin, checkId, async (req, res) => {
+  const doc = await Playlist.findOneAndDelete(owned(req))
+  return doc ? res.status(204).end() : missing(res)
+})
+module.exports = { trackRouter, playlistRouter }
