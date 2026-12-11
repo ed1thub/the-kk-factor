@@ -9,7 +9,8 @@ info:
     Task T1.22 - Sprint 1.
 
     The health, authentication (T1.08, T1.09), public news
-    (T1.13) and external news (T2.22) endpoints are implemented.
+    (T1.13), external news (T2.22) and radio station (T2.01)
+    endpoints are implemented.
     The role-protected endpoint implements Sprint 1
     role-based access control (T1.11).
 servers:
@@ -28,6 +29,8 @@ tags:
     description: News categories
   - name: External news
     description: Current headlines from The Guardian Open Platform, by category
+  - name: Radio
+    description: Live radio stations from the Radio Browser directory and the Admin featured list
 
 paths:
 
@@ -488,6 +491,226 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /radio/stations:
+    get:
+      tags:
+        - Radio
+      summary: Search the live radio directory
+      description: |
+        Searches the Radio Browser directory through the server (T2.01, following
+        the T1.16 spike). No login is needed. The server sends a KK Factor
+        User-Agent, picks a Radio Browser server from its DNS list and moves to
+        the next one if a request fails, asks only for stations that passed
+        Radio Browser's last check (hidebroken), and caches each search for
+        5 minutes. Results are ordered by clicks in the last 24 hours.
+
+        Every streamUrl is https, so the site never requests http content
+        (FR-03, no mixed-content warnings). A station listed with an http
+        address on the default port is returned with that address rewritten to
+        https and streamUpgraded true; the player tries it, and the HTTPS
+        stream proxy (T2.03) is the fallback. Stations with no possible HTTPS
+        address (an IP address host, a non-standard port, or HLS over http)
+        are left out, so a page can hold fewer items than limit.
+      operationId: searchRadioStations
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Part of the station name
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          example: jazz
+        - name: tag
+          in: query
+          required: false
+          description: A genre tag, such as jazz or news
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 50
+        - name: country
+          in: query
+          required: false
+          description: Two-letter ISO 3166-1 country code (either case)
+          schema:
+            type: string
+            pattern: '^[A-Za-z]{2}$'
+          example: AU
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 1000
+            default: 0
+      responses:
+        '200':
+          description: Stations found (possibly an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          description: The Radio Browser directory could not be reached. The client shows the featured list instead.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: The radio directory is not available right now
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /radio/stations/featured:
+    get:
+      tags:
+        - Radio
+      summary: Retrieve the Admin featured stations
+      description: |
+        The stations an Admin picked (decision Q7), in featuredOrder. No login
+        is needed. Stored in the database, so this list still works when Radio
+        Browser is down (risk R1). At most 100 stations.
+      operationId: getFeaturedStations
+      responses:
+        '200':
+          description: Featured stations (possibly an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedStationList'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /radio/stations/{id}/click:
+    post:
+      tags:
+        - Radio
+      summary: Count a listener starting a station
+      description: |
+        Called when a listener presses play, so Radio Browser can rank popular
+        stations, as its documentation asks. No login is needed. The server
+        sends a click only for a station a search returned in the last 24
+        hours or one on the featured list, so made-up IDs cause no outbound
+        request. It sends at most one click per station per UTC day, because Radio Browser
+        counts one click per IP address per day and every request comes from
+        the server's address. Always answers 204 after validation, even if
+        Radio Browser fails, so playback is never held up.
+      operationId: countStationClick
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '204':
+          description: Click accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/radio/stations:
+    post:
+      tags:
+        - Radio
+      summary: Add a station to the featured list
+      description: |
+        Admin only. The server looks the station up in Radio Browser by its
+        UUID and stores the fields the site needs, so a client cannot supply
+        its own stream address. Requires an allowlisted Origin header.
+        Without featuredOrder, the station goes to the end of the list.
+      operationId: addFeaturedStation
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeaturedStationCreate'
+      responses:
+        '201':
+          description: Station added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedStation'
+        '400':
+          description: Invalid request, or the station has no stream the site can play over HTTPS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not an Admin, or a missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The station is already featured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The Radio Browser directory could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/radio/stations/{id}:
+    delete:
+      tags:
+        - Radio
+      summary: Remove a station from the featured list
+      description: Admin only. Requires an allowlisted Origin header.
+      operationId: removeFeaturedStation
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '204':
+          description: Station removed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not an Admin, or a missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /tracks:
     get:
       summary: GET tracks
@@ -543,7 +766,223 @@ paths:
         required: true
         schema:
           type: string
-          pattern: '^[a-fA-F0-9]{24}
+          pattern: '^[a-fA-F0-9]{24}$'
+    get:
+      summary: GET tracks by ID
+      operationId: getTrackById
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      summary: PATCH tracks by ID
+      operationId: patchTrackById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackUpdate'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Media service unavailable
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: DELETE tracks by ID
+      operationId: deleteTrackById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /playlists:
+    get:
+      summary: GET playlists
+      operationId: getPlaylistCollection
+      description: Returns at most 100 items in ID order.
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: POST playlists
+      operationId: postPlaylistCollection
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaylistCreate'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /playlists/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+    get:
+      summary: GET playlists by ID
+      operationId: getPlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      summary: PATCH playlists by ID
+      operationId: patchPlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaylistUpdate'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: DELETE playlists by ID
+      operationId: deletePlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+
+  parameters:
+
+    StationId:
+      name: id
+      in: path
+      required: true
+      description: The station's Radio Browser UUID (stationuuid)
+      schema:
+        type: string
+        format: uuid
+      example: 96062a7b-0601-11e8-ae97-52543be04c81
 
   securitySchemes:
 
@@ -850,927 +1289,117 @@ paths:
           nullable: true
           description: When the newest returned item was last retrieved, or null when the list is empty
 
-    Error:
+    RadioSource:
       type: object
-      required:
-        - error
-      properties:
-        error:
-          type: string
-          example: Invalid request
-        stack:
-          type: string
-          description: Optional diagnostic information in development only.
-
-  responses:
-
-    BadRequest:
-      description: Invalid request or validation failure
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-
-    Unauthorized:
-      description: Invalid credentials, missing authentication, or an access token whose session has ended (logged out, revoked or expired)
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-
-    Forbidden:
-      description: Insufficient role permissions
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-
-    ForbiddenOrigin:
-      description: Missing or untrusted request Origin
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-          example:
-            error: Forbidden origin
-
-    NotFound:
-      description: Requested resource not found
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-          example:
-            error: Not found
-
-    InternalError:
-      description: Internal server error
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-
-    get:
-      summary: GET tracks by ID
-      operationId: getTrackById
-      responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Track'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-    patch:
-      summary: PATCH tracks by ID
-      operationId: patchTrackById
-      security:
-        - accessCookie: []
-      x-allowed-roles: [admin]
-      description: Requires an allowlisted Origin header.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TrackUpdate'
-      responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Track'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '503':
-          description: Media service unavailable
-        '500':
-          $ref: '#/components/responses/InternalError'
-    delete:
-      summary: DELETE tracks by ID
-      operationId: deleteTrackById
-      security:
-        - accessCookie: []
-      x-allowed-roles: [admin]
-      description: Requires an allowlisted Origin header.
-      responses:
-        '204':
-          description: Success
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /playlists:
-    get:
-      summary: GET playlists
-      operationId: getPlaylistCollection
-      description: Returns at most 100 items in ID order.
-      security:
-        - accessCookie: []
-      x-allowed-roles: [reader]
-      responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Playlist'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-    post:
-      summary: POST playlists
-      operationId: postPlaylistCollection
-      security:
-        - accessCookie: []
-      x-allowed-roles: [reader]
-      description: Requires an allowlisted Origin header.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PlaylistCreate'
-      responses:
-        '201':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Playlist'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /playlists/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: '^[a-fA-F0-9]{24}
-
-  securitySchemes:
-
-    accessCookie:
-      type: apiKey
-      in: cookie
-      name: accessToken
-      description: |
-        JWT access token stored in an HttpOnly cookie.
-        Expires after 15 minutes.
-        Uses SameSite=Lax, Path=/api and Secure in production.
-
-    refreshCookie:
-      type: apiKey
-      in: cookie
-      name: refreshToken
-      description: |
-        JWT refresh token stored in an HttpOnly cookie.
-        Expires after seven days.
-        Uses SameSite=Lax, Path=/api/auth and Secure in production.
-        Contains a signed, stable session identifier.
-        Rotated on successful refresh while preserving the session identifier.
-        Only the SHA-256 token hash, not the raw token, is stored in MongoDB.
-
-  schemas:
-
-    Health:
-      type: object
-      required:
-        - status
-        - database
-      properties:
-        status:
-          type: string
-          example: ok
-        database:
-          type: string
-          enum:
-            - connected
-            - disconnected
-          example: connected
-
-    RegisterRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - name
-        - email
-        - password
+      required: [name, url]
       properties:
         name:
           type: string
-          minLength: 2
-          maxLength: 100
-          example: Test Reader
-        email:
-          type: string
-          format: email
-          example: reader@example.com
-        password:
-          type: string
-          format: password
-          minLength: 8
-          maxLength: 72
-          writeOnly: true
-          description: Must not exceed bcrypt's 72-byte password limit.
-
-    LoginRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - email
-        - password
-      properties:
-        email:
-          type: string
-          format: email
-          example: reader@example.com
-        password:
-          type: string
-          format: password
-          maxLength: 72
-          writeOnly: true
-          description: Must not exceed bcrypt's 72-byte password limit.
-
-    User:
-      type: object
-      required:
-        - id
-        - name
-        - email
-        - role
-      properties:
-        id:
-          type: string
-          example: 507f1f77bcf86cd799439011
-        name:
-          type: string
-          example: Test Reader
-        email:
-          type: string
-          format: email
-          example: reader@example.com
-        role:
-          type: string
-          enum:
-            - admin
-            - editor
-            - reader
-          example: reader
-
-    AuthResponse:
-      type: object
-      required:
-        - message
-        - user
-      properties:
-        message:
-          type: string
-          example: Login successful
-        user:
-          $ref: '#/components/schemas/User'
-
-    UserResponse:
-      type: object
-      required:
-        - user
-      properties:
-        user:
-          $ref: '#/components/schemas/User'
-
-    Message:
-      type: object
-      required:
-        - message
-      properties:
-        message:
-          type: string
-          example: Operation successful
-
-    Category:
-      type: object
-      required:
-        - id
-        - name
-        - slug
-      properties:
-        id:
-          type: string
-          example: 507f1f77bcf86cd799439012
-        name:
-          type: string
-          example: Technology
-        slug:
-          type: string
-          example: technology
-
-    Article:
-      type: object
-      required:
-        - id
-        - title
-        - summary
-        - content
-        - category
-        - author
-        - publishedAt
-        - isBreaking
-      properties:
-        id:
-          type: string
-          example: 507f1f77bcf86cd799439013
-        title:
-          type: string
-          example: Latest Technology News
-        summary:
-          type: string
-          example: Latest developments in technology.
-        content:
-          type: string
-        imageUrl:
+          example: Radio Browser
+        url:
           type: string
           format: uri
-          nullable: true
-        category:
-          $ref: '#/components/schemas/Category'
-        author:
+          example: https://www.radio-browser.info
+
+    Station:
+      type: object
+      required: [id, name, streamUrl, streamUpgraded, homepage, favicon, countryCode, tags, codec, bitrate, hls, lastCheckOk]
+      properties:
+        id:
           type: string
-          example: News Editor
-        publishedAt:
+          format: uuid
+          description: Radio Browser stationuuid
+        name:
           type: string
-          format: date-time
-        isBreaking:
+          example: Example FM
+        streamUrl:
+          type: string
+          format: uri
+          description: Always https (resolved stream address)
+          example: https://stream.example.com/live
+        streamUpgraded:
           type: boolean
-          description: True when an Editor has flagged the article as breaking news (requirements Q8)
-          example: false
-
-    ArticleList:
-      type: object
-      required:
-        - articles
-        - pagination
-      properties:
-        articles:
+          description: True when Radio Browser listed the stream as http and the server rewrote it to https. If it does not play, the player falls back to the HTTPS stream proxy (T2.03).
+        homepage:
+          type: string
+          format: uri
+          nullable: true
+          description: http or https link to the station's website
+        favicon:
+          type: string
+          format: uri
+          nullable: true
+          description: https logo address, or null (the client shows a placeholder)
+        countryCode:
+          type: string
+          nullable: true
+          example: AU
+        tags:
           type: array
+          maxItems: 10
           items:
-            $ref: '#/components/schemas/Article'
-        pagination:
-          type: object
-          properties:
-            page:
-              type: integer
-              example: 1
-            limit:
-              type: integer
-              example: 10
-            total:
-              type: integer
-              example: 25
-            totalPages:
-              type: integer
-              example: 3
+            type: string
+          example: [jazz, smooth jazz]
+        codec:
+          type: string
+          nullable: true
+          example: MP3
+        bitrate:
+          type: integer
+          nullable: true
+          description: As reported by Radio Browser; null when unknown
+          example: 128
+        hls:
+          type: boolean
+          description: True for an HLS stream (the player may need hls.js, see T2.04)
+        lastCheckOk:
+          type: boolean
+          description: Whether the station passed Radio Browser's last check
 
-    ExternalArticle:
-      type: object
-      required: [id, category, title, url, publishedAt]
-      properties:
-        id:
-          type: string
-          description: The provider's content ID
-          example: technology/2026/dec/09/example-headline
-        category:
-          type: string
-          description: Portal category slug, or "other" for an article opened by ID from another section
-          example: technology
-        title:
-          type: string
-          description: Headline as published by the provider, unchanged
-        summary:
-          type: string
-          nullable: true
-          description: Plain-text trail text as published by the provider
-        byline:
-          type: string
-          nullable: true
-        imageUrl:
-          type: string
-          format: uri
-          nullable: true
-          description: HTTPS thumbnail link from the provider, or null
-        url:
-          type: string
-          format: uri
-          description: HTTPS link to the original article, shown as the credit link
-        publishedAt:
-          type: string
-          format: date-time
-
-    ExternalArticleDetail:
+    FeaturedStation:
       allOf:
-        - $ref: '#/components/schemas/ExternalArticle'
+        - $ref: '#/components/schemas/Station'
         - type: object
-          required: [body]
+          required: [featuredOrder]
           properties:
-            body:
-              type: string
-              description: Article HTML, sanitised on the server (text formatting, links, figures and HTTPS images only)
+            featuredOrder:
+              type: integer
+              minimum: 0
+              example: 1
 
-    NewsSource:
+    FeaturedStationCreate:
       type: object
-      required: [name, url, attribution]
+      additionalProperties: false
+      required: [radioBrowserUuid]
       properties:
-        name:
+        radioBrowserUuid:
           type: string
-          example: The Guardian
-        url:
-          type: string
-          format: uri
-          example: https://www.theguardian.com
-        attribution:
-          type: string
-          example: Powered by The Guardian
+          format: uuid
+          example: 96062a7b-0601-11e8-ae97-52543be04c81
+        featuredOrder:
+          type: integer
+          minimum: 0
+          maximum: 1000
 
-    ExternalNewsList:
+    StationList:
       type: object
-      required: [source, items, updatedAt]
+      required: [source, items]
       properties:
         source:
-          $ref: '#/components/schemas/NewsSource'
+          $ref: '#/components/schemas/RadioSource'
         items:
           type: array
           items:
-            $ref: '#/components/schemas/ExternalArticle'
-        updatedAt:
-          type: string
-          format: date-time
-          nullable: true
-          description: When the newest returned item was last retrieved, or null when the list is empty
+            $ref: '#/components/schemas/Station'
 
-    Error:
+    FeaturedStationList:
       type: object
-      required:
-        - error
+      required: [items]
       properties:
-        error:
-          type: string
-          example: Invalid request
-        stack:
-          type: string
-          description: Optional diagnostic information in development only.
-
-  responses:
-
-    BadRequest:
-      description: Invalid request or validation failure
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-
-    Unauthorized:
-      description: Invalid credentials, missing authentication, or an access token whose session has ended (logged out, revoked or expired)
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-
-    Forbidden:
-      description: Insufficient role permissions
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-
-    ForbiddenOrigin:
-      description: Missing or untrusted request Origin
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-          example:
-            error: Forbidden origin
-
-    NotFound:
-      description: Requested resource not found
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-          example:
-            error: Not found
-
-    InternalError:
-      description: Internal server error
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-
-    get:
-      summary: GET playlists by ID
-      operationId: getPlaylistById
-      security:
-        - accessCookie: []
-      x-allowed-roles: [reader]
-      responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Playlist'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-    patch:
-      summary: PATCH playlists by ID
-      operationId: patchPlaylistById
-      security:
-        - accessCookie: []
-      x-allowed-roles: [reader]
-      description: Requires an allowlisted Origin header.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PlaylistUpdate'
-      responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Playlist'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-    delete:
-      summary: DELETE playlists by ID
-      operationId: deletePlaylistById
-      security:
-        - accessCookie: []
-      x-allowed-roles: [reader]
-      description: Requires an allowlisted Origin header.
-      responses:
-        '204':
-          description: Success
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
-components:
-
-  securitySchemes:
-
-    accessCookie:
-      type: apiKey
-      in: cookie
-      name: accessToken
-      description: |
-        JWT access token stored in an HttpOnly cookie.
-        Expires after 15 minutes.
-        Uses SameSite=Lax, Path=/api and Secure in production.
-
-    refreshCookie:
-      type: apiKey
-      in: cookie
-      name: refreshToken
-      description: |
-        JWT refresh token stored in an HttpOnly cookie.
-        Expires after seven days.
-        Uses SameSite=Lax, Path=/api/auth and Secure in production.
-        Contains a signed, stable session identifier.
-        Rotated on successful refresh while preserving the session identifier.
-        Only the SHA-256 token hash, not the raw token, is stored in MongoDB.
-
-  schemas:
-
-    Health:
-      type: object
-      required:
-        - status
-        - database
-      properties:
-        status:
-          type: string
-          example: ok
-        database:
-          type: string
-          enum:
-            - connected
-            - disconnected
-          example: connected
-
-    RegisterRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - name
-        - email
-        - password
-      properties:
-        name:
-          type: string
-          minLength: 2
-          maxLength: 100
-          example: Test Reader
-        email:
-          type: string
-          format: email
-          example: reader@example.com
-        password:
-          type: string
-          format: password
-          minLength: 8
-          maxLength: 72
-          writeOnly: true
-          description: Must not exceed bcrypt's 72-byte password limit.
-
-    LoginRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - email
-        - password
-      properties:
-        email:
-          type: string
-          format: email
-          example: reader@example.com
-        password:
-          type: string
-          format: password
-          maxLength: 72
-          writeOnly: true
-          description: Must not exceed bcrypt's 72-byte password limit.
-
-    User:
-      type: object
-      required:
-        - id
-        - name
-        - email
-        - role
-      properties:
-        id:
-          type: string
-          example: 507f1f77bcf86cd799439011
-        name:
-          type: string
-          example: Test Reader
-        email:
-          type: string
-          format: email
-          example: reader@example.com
-        role:
-          type: string
-          enum:
-            - admin
-            - editor
-            - reader
-          example: reader
-
-    AuthResponse:
-      type: object
-      required:
-        - message
-        - user
-      properties:
-        message:
-          type: string
-          example: Login successful
-        user:
-          $ref: '#/components/schemas/User'
-
-    UserResponse:
-      type: object
-      required:
-        - user
-      properties:
-        user:
-          $ref: '#/components/schemas/User'
-
-    Message:
-      type: object
-      required:
-        - message
-      properties:
-        message:
-          type: string
-          example: Operation successful
-
-    Category:
-      type: object
-      required:
-        - id
-        - name
-        - slug
-      properties:
-        id:
-          type: string
-          example: 507f1f77bcf86cd799439012
-        name:
-          type: string
-          example: Technology
-        slug:
-          type: string
-          example: technology
-
-    Article:
-      type: object
-      required:
-        - id
-        - title
-        - summary
-        - content
-        - category
-        - author
-        - publishedAt
-        - isBreaking
-      properties:
-        id:
-          type: string
-          example: 507f1f77bcf86cd799439013
-        title:
-          type: string
-          example: Latest Technology News
-        summary:
-          type: string
-          example: Latest developments in technology.
-        content:
-          type: string
-        imageUrl:
-          type: string
-          format: uri
-          nullable: true
-        category:
-          $ref: '#/components/schemas/Category'
-        author:
-          type: string
-          example: News Editor
-        publishedAt:
-          type: string
-          format: date-time
-        isBreaking:
-          type: boolean
-          description: True when an Editor has flagged the article as breaking news (requirements Q8)
-          example: false
-
-    ArticleList:
-      type: object
-      required:
-        - articles
-        - pagination
-      properties:
-        articles:
-          type: array
-          items:
-            $ref: '#/components/schemas/Article'
-        pagination:
-          type: object
-          properties:
-            page:
-              type: integer
-              example: 1
-            limit:
-              type: integer
-              example: 10
-            total:
-              type: integer
-              example: 25
-            totalPages:
-              type: integer
-              example: 3
-
-    ExternalArticle:
-      type: object
-      required: [id, category, title, url, publishedAt]
-      properties:
-        id:
-          type: string
-          description: The provider's content ID
-          example: technology/2026/dec/09/example-headline
-        category:
-          type: string
-          description: Portal category slug, or "other" for an article opened by ID from another section
-          example: technology
-        title:
-          type: string
-          description: Headline as published by the provider, unchanged
-        summary:
-          type: string
-          nullable: true
-          description: Plain-text trail text as published by the provider
-        byline:
-          type: string
-          nullable: true
-        imageUrl:
-          type: string
-          format: uri
-          nullable: true
-          description: HTTPS thumbnail link from the provider, or null
-        url:
-          type: string
-          format: uri
-          description: HTTPS link to the original article, shown as the credit link
-        publishedAt:
-          type: string
-          format: date-time
-
-    ExternalArticleDetail:
-      allOf:
-        - $ref: '#/components/schemas/ExternalArticle'
-        - type: object
-          required: [body]
-          properties:
-            body:
-              type: string
-              description: Article HTML, sanitised on the server (text formatting, links, figures and HTTPS images only)
-
-    NewsSource:
-      type: object
-      required: [name, url, attribution]
-      properties:
-        name:
-          type: string
-          example: The Guardian
-        url:
-          type: string
-          format: uri
-          example: https://www.theguardian.com
-        attribution:
-          type: string
-          example: Powered by The Guardian
-
-    ExternalNewsList:
-      type: object
-      required: [source, items, updatedAt]
-      properties:
-        source:
-          $ref: '#/components/schemas/NewsSource'
         items:
           type: array
           items:
-            $ref: '#/components/schemas/ExternalArticle'
-        updatedAt:
-          type: string
-          format: date-time
-          nullable: true
-          description: When the newest returned item was last retrieved, or null when the list is empty
+            $ref: '#/components/schemas/FeaturedStation'
 
     Error:
       type: object
