@@ -163,7 +163,7 @@ Workflow: `.github/workflows/deploy.yml`.
 1. Starts when the CI workflow succeeds for a push to `main`, so only code that passed lint, tests, the build and the secret scan is deployed. It can also be started by hand from the Actions tab.
 2. Builds the client and uploads it to Static Web Apps.
 3. Packages the API with its production dependencies only and deploys it to App Service.
-4. Smoke test through the static web app (the same path a browser uses): the home page must load over HTTPS and `/api/health` must report `"database": "connected"` within 3 minutes, otherwise the run fails.
+4. Smoke test through the static web app (the same path a browser uses): the home page must load over HTTPS and `/api/health` must report `"database": "connected"` and the deployed commit (`"commit"`, the first 7 characters of the SHA, written to `build.json` when the API is packaged) within 5 minutes, otherwise the run fails. Checking the commit stops the old container, which keeps answering for a few minutes, from passing the check (T2.15).
 
 | Target | How the workflow signs in | Stored in GitHub (`staging` environment) |
 | --- | --- | --- |

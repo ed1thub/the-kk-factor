@@ -4,7 +4,6 @@ const { getClientIp } = require('../utils/clientIp')
 
 
 const {
-  validateJwtSecrets,
   verifyRefreshToken,
 } = require('../utils/tokens')
 
@@ -22,7 +21,7 @@ const {
 
 const {
   getRetryAfter,
-  recordFailedLogin,
+  reserveLoginAttempt,
   clearSuccessfulLogin,
 } = require('../utils/loginThrottle')
 
@@ -76,8 +75,14 @@ async function login(req, res, next) {
     const { email, password } = req.body
     const ip = getClientIp(req)
 
-    // Check whether the email or IP address is blocked.
-    const retryAfter = await getRetryAfter(email, ip)
+    // Refuse at once while the email or IP address is blocked.
+    let retryAfter = await getRetryAfter(email, ip)
+
+    // Count the attempt before checking the password, so parallel requests cannot get
+    // more than five password checks (T2.15). A blocked counter refuses the attempt.
+    if (retryAfter === 0 && !(await reserveLoginAttempt(email, ip))) {
+      retryAfter = Math.max(1, await getRetryAfter(email, ip))
+    }
 
     if (retryAfter > 0) {
       res.set('Retry-After', String(retryAfter))
@@ -94,15 +99,13 @@ async function login(req, res, next) {
       : await bcrypt.compare(password, dummyHash)
 
     if (!user || !passwordMatches) {
-      // Record failed attempts against both email and IP.
-      await recordFailedLogin(email, ip)
-
+      // The attempt was already counted as a failure above.
       return res.status(401).json({
         error: 'Invalid email or password',
       })
     }
 
-    // Clear eligible account failures after successful login.
+    // A successful login clears the account counter and gives back the IP attempt.
     await clearSuccessfulLogin(email, ip)
 
     const { accessToken, refreshToken } = await createSession(user._id)
@@ -129,8 +132,6 @@ async function refresh(req, res, next) {
         error: 'Invalid or expired refresh token',
       })
     }
-
-    validateJwtSecrets()
 
     let payload
 

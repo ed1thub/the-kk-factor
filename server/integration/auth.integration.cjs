@@ -155,6 +155,16 @@ describe('T1.12 and T1.24 authentication with real MongoDB', () => {
     assert.equal((await login()).status, 200)
   })
 
+  it('T2.15 allows at most five password checks for parallel wrong logins', async () => {
+    assert.equal((await register()).status, 201)
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () => login(account.email, 'incorrect-' + account.password)),
+    )
+    const statuses = responses.map(response => response.status)
+    assert.equal(statuses.filter(status => status === 401).length, 5)
+    assert.equal(statuses.filter(status => status === 429).length, 5)
+  })
+
   it('TC-03-06 rejects expired access, rotates refresh and rejects replay', async () => {
     assert.equal((await register()).status, 201)
     const loggedIn = await login()
@@ -180,6 +190,21 @@ describe('T1.12 and T1.24 authentication with real MongoDB', () => {
     const replay = await request(app).post('/api/auth/refresh').set('Origin', origin).set('Cookie', oldRefresh)
     assert.equal(replay.status, 401)
     assert.equal(replay.headers['set-cookie'], undefined)
+  })
+
+  it('T2.15 ends the session when an old refresh token is reused', async () => {
+    assert.equal((await register()).status, 201)
+    const loggedIn = await login()
+    const oldRefresh = loggedIn.headers['set-cookie'].find(value => value.startsWith('refreshToken=')).split(';')[0]
+    const refreshed = await request(app).post('/api/auth/refresh').set('Origin', origin).set('Cookie', oldRefresh)
+    assert.equal(refreshed.status, 200)
+    const newRefresh = refreshed.headers['set-cookie'].find(value => value.startsWith('refreshToken=')).split(';')[0]
+    // Make the rotation older than the grace period for two tabs refreshing at once.
+    await RefreshSession.collection.updateMany({}, { $set: { updatedAt: new Date(Date.now() - 60000) } })
+    const replay = await request(app).post('/api/auth/refresh').set('Origin', origin).set('Cookie', oldRefresh)
+    assert.equal(replay.status, 401)
+    // The thief's replay also ends the real user's session.
+    assert.equal((await request(app).post('/api/auth/refresh').set('Origin', origin).set('Cookie', newRefresh)).status, 401)
   })
 
   it('ST10 logout ends the session, so the old access token is rejected (issue #67)', async () => {

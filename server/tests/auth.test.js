@@ -31,6 +31,10 @@ beforeEach(() => {
     lean: jest.fn().mockResolvedValue([]),
   })
 
+  jest.spyOn(LoginAttempt, 'findOneAndUpdate').mockReturnValue({
+    lean: jest.fn().mockResolvedValue(null),
+  })
+
   jest.spyOn(LoginAttempt, 'updateOne').mockResolvedValue({
     acknowledged: true,
     modifiedCount: 1,

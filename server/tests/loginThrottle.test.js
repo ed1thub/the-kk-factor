@@ -11,7 +11,7 @@ const {
   MAX_IP_FAILURES,
   COOLDOWN_SECONDS,
   getRetryAfter,
-  recordFailedLogin,
+  reserveLoginAttempt,
   clearSuccessfulLogin,
 } = require('../src/utils/loginThrottle')
 
@@ -35,6 +35,11 @@ function expectedKey(type, value) {
 beforeEach(() => {
   jest.spyOn(LoginAttempt, 'find').mockReturnValue({
     lean: jest.fn().mockResolvedValue([]),
+  })
+
+  // Counter before this attempt: none yet, so not blocked.
+  jest.spyOn(LoginAttempt, 'findOneAndUpdate').mockReturnValue({
+    lean: jest.fn().mockResolvedValue(null),
   })
 
   jest.spyOn(LoginAttempt, 'updateOne').mockResolvedValue({
@@ -126,12 +131,12 @@ describe('Login throttling utilities', () => {
   })
 
   it('records failures for both email and IP', async () => {
-    await recordFailedLogin(email, ip)
+    await reserveLoginAttempt(email, ip)
 
-    expect(LoginAttempt.updateOne)
+    expect(LoginAttempt.findOneAndUpdate)
       .toHaveBeenCalledTimes(2)
 
-    const keys = LoginAttempt.updateOne.mock.calls.map(
+    const keys = LoginAttempt.findOneAndUpdate.mock.calls.map(
       call => call[0].key,
     )
 
@@ -143,9 +148,9 @@ describe('Login throttling utilities', () => {
     )
   })
   it('applies the five-failure threshold to the email counter', async () => {
-    await recordFailedLogin(email, ip)
+    await reserveLoginAttempt(email, ip)
 
-    const emailCall = LoginAttempt.updateOne.mock.calls.find(
+    const emailCall = LoginAttempt.findOneAndUpdate.mock.calls.find(
       call => call[0].key === expectedKey('email', email),
     )
 
@@ -167,9 +172,9 @@ describe('Login throttling utilities', () => {
   })
 
   it('applies the twenty-failure threshold to the IP counter', async () => {
-    await recordFailedLogin(email, ip)
+    await reserveLoginAttempt(email, ip)
 
-    const ipCall = LoginAttempt.updateOne.mock.calls.find(
+    const ipCall = LoginAttempt.findOneAndUpdate.mock.calls.find(
       call => call[0].key === expectedKey('ip', ip),
     )
 
@@ -191,9 +196,9 @@ describe('Login throttling utilities', () => {
   })
 
   it('stores hashed counter keys instead of raw identifiers', async () => {
-    await recordFailedLogin(email, ip)
+    await reserveLoginAttempt(email, ip)
 
-    const keys = LoginAttempt.updateOne.mock.calls.map(
+    const keys = LoginAttempt.findOneAndUpdate.mock.calls.map(
       call => call[0].key,
     )
 
@@ -205,9 +210,9 @@ describe('Login throttling utilities', () => {
   })
 
   it('uses atomic update pipelines with upsert', async () => {
-    await recordFailedLogin(email, ip)
+    await reserveLoginAttempt(email, ip)
 
-    for (const call of LoginAttempt.updateOne.mock.calls) {
+    for (const call of LoginAttempt.findOneAndUpdate.mock.calls) {
       expect(Array.isArray(call[1])).toBe(true)
 
       expect(call[2]).toEqual(
@@ -222,29 +227,51 @@ describe('Login throttling utilities', () => {
   })
 
   it('retries a duplicate-key race during counter creation', async () => {
-    LoginAttempt.updateOne.mockRejectedValueOnce(
-      Object.assign(new Error('Duplicate key'), {
-        code: 11000,
-      }),
-    )
+    LoginAttempt.findOneAndUpdate.mockReturnValueOnce({
+      lean: jest.fn().mockRejectedValue(
+        Object.assign(new Error('Duplicate key'), {
+          code: 11000,
+        }),
+      ),
+    })
 
-    await recordFailedLogin(email, ip)
+    await reserveLoginAttempt(email, ip)
 
-    expect(LoginAttempt.updateOne)
+    expect(LoginAttempt.findOneAndUpdate)
       .toHaveBeenCalledTimes(3)
   })
 
-  it('clears only the eligible email counter after login', async () => {
+  it('clears the email counter and gives back the IP attempt after login', async () => {
     await clearSuccessfulLogin(email, ip)
 
     expect(LoginAttempt.deleteOne)
-      .toHaveBeenCalledTimes(1)
+      .toHaveBeenCalledWith({ key: expectedKey('email', email) })
 
-    expect(LoginAttempt.deleteOne)
-      .toHaveBeenCalledWith({
-        key: expectedKey('email', email),
-        blockedUntil: null,
-      })
+    expect(LoginAttempt.updateOne).toHaveBeenCalledTimes(1)
+    expect(LoginAttempt.updateOne.mock.calls[0][0])
+      .toEqual({ key: expectedKey('ip', ip) })
+  })
+
+  it('refuses an attempt when a counter was already blocked, and gives back the other', async () => {
+    LoginAttempt.findOneAndUpdate.mockImplementation(({ key }) => ({
+      lean: jest.fn().mockResolvedValue(
+        key === expectedKey('email', email)
+          ? { failures: 5, blockedUntil: new Date(Date.now() + 60000) }
+          : { failures: 3, blockedUntil: null },
+      ),
+    }))
+
+    await expect(reserveLoginAttempt(email, ip)).resolves.toBe(false)
+
+    // Only the IP counter, which this attempt increased, is given back.
+    expect(LoginAttempt.updateOne).toHaveBeenCalledTimes(1)
+    expect(LoginAttempt.updateOne.mock.calls[0][0])
+      .toEqual({ key: expectedKey('ip', ip) })
+  })
+
+  it('allows an attempt when neither counter was blocked', async () => {
+    await expect(reserveLoginAttempt(email, ip)).resolves.toBe(true)
+    expect(LoginAttempt.updateOne).not.toHaveBeenCalled()
   })
 })
 
@@ -278,7 +305,7 @@ describe('Login throttling API protection', () => {
       .toBeLessThanOrEqual(900)
 
     expect(findUserMock).not.toHaveBeenCalled()
-    expect(LoginAttempt.updateOne).not.toHaveBeenCalled()
+    expect(LoginAttempt.findOneAndUpdate).not.toHaveBeenCalled()
     expect(RefreshSession.create).not.toHaveBeenCalled()
     expect(res.headers['set-cookie']).toBeUndefined()
   })
@@ -299,7 +326,7 @@ describe('Login throttling API protection', () => {
       'Invalid email or password',
     )
 
-    expect(LoginAttempt.updateOne)
+    expect(LoginAttempt.findOneAndUpdate)
       .toHaveBeenCalledTimes(2)
 
     expect(RefreshSession.create).not.toHaveBeenCalled()
@@ -332,7 +359,30 @@ describe('Login throttling API protection', () => {
     expect(RefreshSession.create)
       .toHaveBeenCalledTimes(1)
 
-    expect(LoginAttempt.updateOne).not.toHaveBeenCalled()
+    // The attempt was counted first, then the IP attempt given back.
+    expect(LoginAttempt.findOneAndUpdate).toHaveBeenCalledTimes(2)
+    expect(LoginAttempt.updateOne).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns HTTP 429 without a password check when the attempt cannot be counted', async () => {
+    LoginAttempt.find
+      .mockReturnValueOnce({ lean: jest.fn().mockResolvedValue([]) })
+      .mockReturnValueOnce({
+        lean: jest.fn().mockResolvedValue([{ blockedUntil: new Date(Date.now() + 60000) }]),
+      })
+    LoginAttempt.findOneAndUpdate.mockReturnValue({
+      lean: jest.fn().mockResolvedValue({ failures: 5, blockedUntil: new Date(Date.now() + 60000) }),
+    })
+    const findUserMock = jest.spyOn(User, 'findOne')
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('Origin', allowedOrigin)
+      .send({ email, password })
+
+    expect(res.status).toBe(429)
+    expect(Number(res.headers['retry-after'])).toBeGreaterThan(0)
+    expect(findUserMock).not.toHaveBeenCalled()
   })
 })
 
@@ -381,7 +431,7 @@ describe('Azure proxy login throttling regression (T1.09)', () => {
     expect(first.status).toBe(401)
     expect(second.status).toBe(401)
 
-    const keys = LoginAttempt.updateOne.mock.calls.map(
+    const keys = LoginAttempt.findOneAndUpdate.mock.calls.map(
       call => call[0].key,
     )
 
@@ -412,7 +462,7 @@ describe('Azure proxy login throttling regression (T1.09)', () => {
 
     expect(res.status).toBe(401)
 
-    const keys = LoginAttempt.updateOne.mock.calls.map(
+    const keys = LoginAttempt.findOneAndUpdate.mock.calls.map(
       call => call[0].key,
     )
 
@@ -443,7 +493,7 @@ describe('Azure proxy login throttling regression (T1.09)', () => {
     expect(first.status).toBe(401)
     expect(second.status).toBe(401)
 
-    const keys = LoginAttempt.updateOne.mock.calls.map(
+    const keys = LoginAttempt.findOneAndUpdate.mock.calls.map(
       call => call[0].key,
     )
 
@@ -465,6 +515,6 @@ describe('Azure proxy login throttling regression (T1.09)', () => {
 
     expect(User.findOne).not.toHaveBeenCalled()
     expect(LoginAttempt.find).not.toHaveBeenCalled()
-    expect(LoginAttempt.updateOne).not.toHaveBeenCalled()
+    expect(LoginAttempt.findOneAndUpdate).not.toHaveBeenCalled()
   })
 })

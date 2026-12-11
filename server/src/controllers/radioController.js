@@ -31,6 +31,7 @@ async function listFeaturedStations(req, res) {
 // Stations whose click was already sent today. Radio Browser counts one click per IP
 // address per station per day, and every request comes from this server, so more would
 // not be counted. Cleared each UTC day; capped so it cannot grow without limit.
+// shortcut: per-process; with N instances a station can get N clicks a day. Fine for one instance.
 const clickLog = { day: '', sent: new Set() }
 const MAX_CLICKS_PER_DAY = 5000
 

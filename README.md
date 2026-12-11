@@ -212,17 +212,20 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 
 - Bcrypt password hashing with 12 salt rounds.
 - JWT access tokens expire after 15 minutes.
-- Refresh tokens expire after seven days.
+- Refresh tokens expire after seven days. A session ends seven days after login, however often it is refreshed (T2.15).
 - Separate JWT signing secrets.
 - HttpOnly cookies with SameSite=Lax.
 - Secure cookies enabled in production.
 - Refresh token rotation and server-side session revocation.
 - Signed, stable session identifiers preserved during refresh token rotation.
 - SHA-256 hashed refresh tokens stored in MongoDB.
+- Refresh token reuse detection: an older refresh token presented for a live session ends that session, unless the session was rotated in the last 30 seconds (two tabs refreshing at once) (T2.15).
+- The client refreshes the tokens once and retries when a request gets 401, so a page left open past 15 minutes keeps working (`client/src/lib/api.js`, T2.15).
 - CSRF Origin allowlist validation.
 - Independent email and IP-based login throttling.
 - Five failed login attempts per email address trigger a 15-minute cooldown.
 - Twenty failed login attempts per IP address trigger a 15-minute cooldown.
+- Each attempt is counted atomically before the password is checked, so parallel requests get at most five password checks per email address (T2.15). A successful login clears the email counter and gives back its IP attempt.
 - HTTP 429 responses include a Retry-After header.
 - MongoDB unique and TTL indexes.
 
@@ -283,7 +286,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (10/12/2026, after T2.01): locally, `npm test` passes 310 tests with 1 skipped, across 13 of 14 test suites. CI also runs the MongoDB integration cases, so it reports 311 passed and 0 skipped across 14 suites ([run 48542488236](https://github.com/ed1thub/the-kk-factor/actions/runs/48542488236) on `5bc5c1f`). The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+Current status (11/12/2026, T2.15 auth hardening branch): locally, `npm test` passes 315 server tests with 1 skipped, across 13 of 14 test suites, and 4 client tests (`client/src/lib/api.test.js`, Node's built-in test runner, run by the same command). CI also runs the MongoDB integration cases (13 after T2.15). The skipped test is the wrapper for those native MongoDB integration cases, which run in CI. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 

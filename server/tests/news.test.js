@@ -222,6 +222,16 @@ describe('GET /api/articles', () => {
     expect(res.body.articles[0].author).toBe('The KK Factor')
   })
 
+  it('leaves out an article whose category no longer exists, instead of failing the page', async () => {
+    jest.spyOn(Article, 'find').mockReturnValue(fakeQuery([makeArticle({ category: null }), makeArticle()]))
+    jest.spyOn(Article, 'countDocuments').mockResolvedValue(2)
+
+    const res = await request(app).get('/api/articles')
+
+    expect(res.status).toBe(200)
+    expect(res.body.articles).toHaveLength(1)
+  })
+
   it.each([
     ['page=0', 'page'],
     ['page=-1', 'page'],
@@ -281,6 +291,14 @@ describe('GET /api/articles', () => {
 })
 
 describe('GET /api/articles/:id', () => {
+  it('returns 404 for an article whose category no longer exists', async () => {
+    jest.spyOn(Article, 'findOne').mockReturnValue(fakeQuery(makeArticle({ category: null })))
+
+    const res = await request(app).get('/api/articles/507f1f77bcf86cd799439013')
+
+    expect(res.status).toBe(404)
+  })
+
   it('returns one published article', async () => {
     const query = fakeQuery(makeArticle())
     const findOneMock = jest.spyOn(Article, 'findOne').mockReturnValue(query)

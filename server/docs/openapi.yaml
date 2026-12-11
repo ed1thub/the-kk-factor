@@ -50,6 +50,7 @@ paths:
               example:
                 status: ok
                 database: connected
+                commit: f6f179d
 
   /auth/register:
     post:
@@ -755,6 +756,7 @@ components:
       required:
         - status
         - database
+        - commit
       properties:
         status:
           type: string
@@ -765,6 +767,13 @@ components:
             - connected
             - disconnected
           example: connected
+        commit:
+          type: string
+          nullable: true
+          description: |
+            Short git commit of the deployed API, written by the deploy workflow, so the
+            deploy check can tell the new release from the old one (T2.15). Null locally.
+          example: f6f179d
 
     RegisterRequest:
       type: object
