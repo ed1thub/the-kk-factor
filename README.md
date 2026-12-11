@@ -225,7 +225,7 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 - Independent email and IP-based login throttling.
 - Five failed login attempts per email address trigger a 15-minute cooldown.
 - Twenty failed login attempts per IP address trigger a 15-minute cooldown.
-- Each attempt is counted atomically before the password is checked, so parallel requests get at most five password checks per email address (T2.15). A successful login clears the email counter and gives back its IP attempt.
+- Each attempt is counted atomically before the password is checked, so parallel requests get at most five password checks per email address (T2.15). A successful login gives back its IP attempt and clears the email counter, unless other failures were counted after it.
 - HTTP 429 responses include a Retry-After header.
 - MongoDB unique and TTL indexes.
 

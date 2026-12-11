@@ -242,10 +242,11 @@ describe('Login throttling utilities', () => {
   })
 
   it('clears the email counter and gives back the IP attempt after login', async () => {
-    await clearSuccessfulLogin(email, ip)
+    await clearSuccessfulLogin(email, ip, { emailFailures: 3 })
 
+    // Cleared only if no other failure was counted after this attempt.
     expect(LoginAttempt.deleteOne)
-      .toHaveBeenCalledWith({ key: expectedKey('email', email) })
+      .toHaveBeenCalledWith({ key: expectedKey('email', email), failures: { $lte: 3 } })
 
     expect(LoginAttempt.updateOne).toHaveBeenCalledTimes(1)
     expect(LoginAttempt.updateOne.mock.calls[0][0])
@@ -261,7 +262,7 @@ describe('Login throttling utilities', () => {
       ),
     }))
 
-    await expect(reserveLoginAttempt(email, ip)).resolves.toBe(false)
+    await expect(reserveLoginAttempt(email, ip)).resolves.toBeNull()
 
     // Only the IP counter, which this attempt increased, is given back.
     expect(LoginAttempt.updateOne).toHaveBeenCalledTimes(1)
@@ -269,8 +270,12 @@ describe('Login throttling utilities', () => {
       .toEqual({ key: expectedKey('ip', ip) })
   })
 
-  it('allows an attempt when neither counter was blocked', async () => {
-    await expect(reserveLoginAttempt(email, ip)).resolves.toBe(true)
+  it('allows an attempt when neither counter was blocked, and returns its count', async () => {
+    LoginAttempt.findOneAndUpdate.mockReturnValue({
+      lean: jest.fn().mockResolvedValue({ failures: 2, blockedUntil: null }),
+    })
+
+    await expect(reserveLoginAttempt(email, ip)).resolves.toEqual({ emailFailures: 3 })
     expect(LoginAttempt.updateOne).not.toHaveBeenCalled()
   })
 })

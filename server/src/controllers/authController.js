@@ -80,7 +80,9 @@ async function login(req, res, next) {
 
     // Count the attempt before checking the password, so parallel requests cannot get
     // more than five password checks (T2.15). A blocked counter refuses the attempt.
-    if (retryAfter === 0 && !(await reserveLoginAttempt(email, ip))) {
+    const reservation = retryAfter === 0 ? await reserveLoginAttempt(email, ip) : null
+
+    if (retryAfter === 0 && !reservation) {
       retryAfter = Math.max(1, await getRetryAfter(email, ip))
     }
 
@@ -106,7 +108,7 @@ async function login(req, res, next) {
     }
 
     // A successful login clears the account counter and gives back the IP attempt.
-    await clearSuccessfulLogin(email, ip)
+    await clearSuccessfulLogin(email, ip, reservation)
 
     const { accessToken, refreshToken } = await createSession(user._id)
 
