@@ -7,6 +7,7 @@ const {
   checkAdminAccess,
 } = require('../controllers/adminController')
 const { addFeaturedStation, removeFeaturedStation } = require('../controllers/radioController')
+const cmsRoutes = require('./cmsRoutes')
 
 const router = Router()
 
@@ -37,5 +38,6 @@ router.delete(
   validateStationId,
   removeFeaturedStation,
 )
+router.use('/articles', cmsRoutes)
 
 module.exports = router

@@ -1,0 +1,337 @@
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const crypto = require('node:crypto')
+const mongoose = require('mongoose')
+const request = require('supertest')
+
+process.env.NODE_ENV = 'test'
+
+const app = require('../src/app')
+const env = require('../src/config/env')
+
+const User = require('../src/models/User')
+const RefreshSession = require('../src/models/RefreshSession')
+const Article = require('../src/models/Article')
+const Category = require('../src/models/Category')
+
+const {
+  generateAccessToken,
+} = require('../src/utils/tokens')
+
+env.jwtAccessSecret = crypto.randomBytes(64).toString('hex')
+env.jwtRefreshSecret = crypto.randomBytes(64).toString('hex')
+
+const dbName = `kkfactor_cms_test_${crypto.randomUUID().replaceAll('-', '')}`
+
+const mongoUri =
+  'mongodb://127.0.0.1:27018/?replicaSet=kkfactor-rs&directConnection=true'
+
+const basePath = '/api/admin/articles'
+const publicPath = '/api/articles'
+
+const users = {}
+const tokens = {}
+const articles = {}
+
+let category
+
+function authenticatedGet(path, role) {
+  return request(app)
+    .get(path)
+    .set('Cookie', `accessToken=${tokens[role]}`)
+}
+
+async function createSession(userId, revokedAt = null) {
+  const sessionId = new mongoose.Types.ObjectId()
+
+  await RefreshSession.collection.insertOne({
+    _id: sessionId,
+    userId,
+    tokenHash: crypto.randomBytes(32).toString('hex'),
+    revokedAt,
+    expiresAt: new Date(Date.now() + 3600000),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+
+  return generateAccessToken(
+    String(userId),
+    String(sessionId),
+  )
+}
+
+before(async () => {
+  await mongoose.connect(mongoUri, {
+    dbName,
+    serverSelectionTimeoutMS: 5000,
+  })
+
+  assert.equal(mongoose.connection.name, dbName)
+
+  await Promise.all([
+    User.init(),
+    RefreshSession.init(),
+    Article.init(),
+    Category.init(),
+  ])
+
+  for (const role of ['admin', 'editor', 'reader']) {
+    const userId = new mongoose.Types.ObjectId()
+
+    await User.collection.insertOne({
+      _id: userId,
+      name: `Test ${role}`,
+      email: `${role}@example.invalid`,
+      passwordHash: 'unused-test-fixture',
+      role,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+
+    users[role] = userId
+    tokens[role] = await createSession(userId)
+  }
+
+  tokens.revoked = await createSession(
+    users.editor,
+    new Date(),
+  )
+
+  category = await Category.create({
+    name: 'Technology',
+    slug: 'technology',
+    sortOrder: 1,
+  })
+
+  const fixtures = [
+    {
+      status: 'draft',
+      title: 'Tech.* briefing',
+    },
+    {
+      status: 'scheduled',
+      title: 'Scheduled technology article',
+      scheduledFor: new Date('2030-01-01T00:00:00Z'),
+    },
+    {
+      status: 'published',
+      title: 'Published technology article',
+      publishedAt: new Date(),
+      isBreaking: true,
+    },
+    {
+      status: 'unpublished',
+      title: 'Unpublished technology article',
+      publishedAt: new Date(),
+    },
+  ]
+
+  for (const fixture of fixtures) {
+    const article = await Article.create({
+      summary: 'Synthetic CMS integration test',
+      content: '<p>Integration test article.</p>',
+      category: category._id,
+      author: users.editor,
+      image: null,
+      ...fixture,
+    })
+
+    articles[fixture.status] = article
+  }
+})
+
+after(async () => {
+  try {
+    if (
+      mongoose.connection.readyState === 1 &&
+      mongoose.connection.name === dbName
+    ) {
+      await mongoose.connection.dropDatabase()
+    }
+  } finally {
+    await mongoose.disconnect()
+  }
+})
+
+test('Editor can retrieve a real draft article', async () => {
+  const response = await authenticatedGet(
+    `${basePath}/${articles.draft._id}`,
+    'editor',
+  )
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.status, 'draft')
+  assert.equal(response.body.publishedAt, null)
+  assert.equal(response.body.category.slug, 'technology')
+  assert.equal(response.body.author.name, 'Test editor')
+  assert.equal(response.headers['cache-control'], 'no-store')
+})
+
+test('Admin can preview a draft without publishing it', async () => {
+  const response = await authenticatedGet(
+    `${basePath}/${articles.draft._id}/preview`,
+    'admin',
+  )
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.status, 'draft')
+
+  const stored = await Article.findById(
+    articles.draft._id,
+  ).lean()
+
+  assert.equal(stored.status, 'draft')
+  assert.equal(stored.publishedAt, null)
+})
+
+test('Reader cannot access protected CMS routes', async () => {
+  const paths = [
+    basePath,
+    `${basePath}/${articles.draft._id}`,
+    `${basePath}/${articles.draft._id}/preview`,
+  ]
+
+  for (const path of paths) {
+    const response = await authenticatedGet(
+      path,
+      'reader',
+    )
+
+    assert.equal(response.status, 403)
+  }
+})
+
+test('Unauthenticated visitors cannot access CMS', async () => {
+  const response = await request(app).get(basePath)
+
+  assert.equal(response.status, 401)
+})
+
+test('Private articles are hidden from the public detail API', async () => {
+  for (const status of ['draft', 'scheduled', 'unpublished']) {
+    const response = await request(app).get(
+      `${publicPath}/${articles[status]._id}`,
+    )
+
+    assert.equal(response.status, 404)
+    assert.equal(response.body.error, 'Not found')
+  }
+})
+
+test('Published articles are publicly accessible', async () => {
+  const response = await request(app).get(
+    `${publicPath}/${articles.published._id}`,
+  )
+
+  assert.equal(response.status, 200)
+  assert.equal(
+    response.body.id,
+    String(articles.published._id),
+  )
+
+  assert.equal(response.body.isBreaking, true)
+})
+
+test('Public article listings contain only published articles', async () => {
+  const response = await request(app).get(publicPath)
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.articles.length, 1)
+  assert.equal(response.body.pagination.total, 1)
+
+  assert.equal(
+    response.body.articles[0].id,
+    String(articles.published._id),
+  )
+})
+
+test('CMS filtering works for all editorial statuses', async () => {
+  for (const status of [
+    'draft',
+    'scheduled',
+    'published',
+    'unpublished',
+  ]) {
+    const response = await authenticatedGet(
+      basePath,
+      'editor',
+    ).query({
+      status,
+      category: String(category._id),
+    })
+
+    assert.equal(response.status, 200)
+    assert.equal(response.body.articles.length, 1)
+    assert.equal(response.body.articles[0].status, status)
+
+    assert.equal(
+      response.body.articles[0].id,
+      String(articles[status]._id),
+    )
+  }
+})
+
+test('CMS pagination returns distinct article records', async () => {
+  const first = await authenticatedGet(
+    basePath,
+    'editor',
+  ).query({
+    page: '1',
+    limit: '2',
+  })
+
+  const second = await authenticatedGet(
+    basePath,
+    'editor',
+  ).query({
+    page: '2',
+    limit: '2',
+  })
+
+  assert.equal(first.status, 200)
+  assert.equal(second.status, 200)
+
+  assert.deepEqual(first.body.pagination, {
+    page: 1,
+    limit: 2,
+    total: 4,
+    totalPages: 2,
+  })
+
+  assert.equal(first.body.articles.length, 2)
+  assert.equal(second.body.articles.length, 2)
+
+  const ids = [
+    ...first.body.articles,
+    ...second.body.articles,
+  ].map(article => article.id)
+
+  assert.equal(new Set(ids).size, 4)
+})
+
+test('CMS search treats regex characters as literal text', async () => {
+  const response = await authenticatedGet(
+    basePath,
+    'editor',
+  ).query({
+    search: 'tech.*',
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.articles.length, 1)
+
+  assert.equal(
+    response.body.articles[0].id,
+    String(articles.draft._id),
+  )
+})
+
+test('Revoked sessions cannot access private CMS content', async () => {
+  const response = await authenticatedGet(
+    `${basePath}/${articles.draft._id}/preview`,
+    'revoked',
+  )
+
+  assert.equal(response.status, 401)
+  assert.equal(response.body.error, 'Session has ended')
+})
