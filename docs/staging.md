@@ -49,6 +49,13 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 - Startup command `node src/server.js`; `SCM_DO_BUILD_DURING_DEPLOYMENT=false` (the deployment package already contains the production dependencies)
 - App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret), and since T1.09 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (secrets, generated separately for staging, at least 64 characters and different from each other; the API refuses to start without them). From T2.22, `GUARDIAN_API_KEY` (secret; the Guardian Open Platform developer key for external news; the feature stays off without it)
 
+**Security headers and rate limits (T2.15, NFR-04)**
+
+- Static web app (`client/public/staticwebapp.config.json`, `globalHeaders`): `Content-Security-Policy` (`default-src 'self'`; scripts, styles and fonts from the site only, no inline code; images `'self' data: https:` for Guardian pictures and station logos; audio `'self' https:` for radio streams; `connect-src 'self'` because the page only calls its own `/api`; `frame-ancestors 'none'`; `upgrade-insecure-requests`), HSTS one year with subdomains, `X-Frame-Options: DENY`, nosniff, `Referrer-Policy: strict-origin-when-cross-origin`, and a `Permissions-Policy` that turns off camera, microphone, geolocation, payment and USB. JSON files cannot hold comments, so the reasons are kept here.
+- When weather and market data arrive (US-15, sources confirmed with Dr Mahdi on 14/12), fetch them on the server through `/api`; then the policy needs no change. If the radio player uses hls.js (T2.04), add the stream hosts or `https:` to `connect-src` and `blob:` to `media-src`. If geolocation is wanted for weather, change `geolocation=()` to `geolocation=(self)`.
+- API (`server/src/app.js`): Helmet defaults with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (the API only returns JSON).
+- Rate limits per client IP address (`server/src/middleware/rateLimit.js`): 300 requests a minute on every `/api` route, 20 registrations an hour, 30 radio searches and 30 Guardian article requests a minute; 429 with `Retry-After`. Login keeps its own email and IP throttle. Counts live in the API process (one instance on staging).
+
 **Storage**
 
 - HTTPS only, minimum TLS 1.2
@@ -163,7 +170,7 @@ Workflow: `.github/workflows/deploy.yml`.
 1. Starts when the CI workflow succeeds for a push to `main`, so only code that passed lint, tests, the build and the secret scan is deployed. It can also be started by hand from the Actions tab.
 2. Builds the client and uploads it to Static Web Apps.
 3. Packages the API with its production dependencies only and deploys it to App Service.
-4. Smoke test through the static web app (the same path a browser uses): the home page must load over HTTPS and `/api/health` must report `"database": "connected"` within 3 minutes, otherwise the run fails.
+4. Smoke test through the static web app (the same path a browser uses): the home page must load over HTTPS and `/api/health` must report `"database": "connected"` and the deployed commit (`"commit"`, the first 7 characters of the SHA, written to `build.json` when the API is packaged) within 5 minutes, otherwise the run fails. Checking the commit stops the old container, which keeps answering for a few minutes, from passing the check (T2.15).
 
 | Target | How the workflow signs in | Stored in GitHub (`staging` environment) |
 | --- | --- | --- |

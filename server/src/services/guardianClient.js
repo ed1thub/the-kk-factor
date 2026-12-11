@@ -92,6 +92,9 @@ const bodyFilter = new FilterXSS({
   },
 })
 
+// shortcut: this js-xss allow-list is the server's only HTML sanitiser for now. T2.11 adds
+// server-side DOMPurify for Editor articles; then move this onto the same sanitiser and drop
+// the xss dependency, so there is one allow-list to keep safe.
 function sanitizeBody(html) {
   if (typeof html !== 'string' || !html.trim()) return null
   // An image whose src was removed would only show as a broken image, so it is dropped.

@@ -1,0 +1,184 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const express = require('express')
+const request = require('supertest')
+const app = require('../src/app')
+const env = require('../src/config/env')
+const { rateLimit, limitKey, resetRateLimits } = require('../src/middleware/rateLimit')
+
+// Security headers, CORS and rate limiting (T2.15, NFR-04).
+
+const allowedOrigin = 'http://localhost:5173'
+env.clientOrigins = [allowedOrigin]
+
+beforeEach(() => {
+  resetRateLimits()
+})
+
+describe('API security headers', () => {
+  it('sends a Content-Security-Policy that lets nothing load or frame the JSON API', async () => {
+    const res = await request(app).get('/api/health')
+
+    expect(res.headers['content-security-policy']).toBe("default-src 'none';frame-ancestors 'none'")
+  })
+
+  it('sends HSTS for one year with subdomains, nosniff and no X-Powered-By', async () => {
+    const res = await request(app).get('/api/health')
+
+    expect(res.headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains')
+    expect(res.headers['x-content-type-options']).toBe('nosniff')
+    expect(res.headers['x-powered-by']).toBeUndefined()
+  })
+})
+
+describe('Static site security headers (client/public/staticwebapp.config.json)', () => {
+  const configPath = path.join(__dirname, '../../client/public/staticwebapp.config.json')
+  const headers = JSON.parse(fs.readFileSync(configPath, 'utf8')).globalHeaders
+  const csp = headers['Content-Security-Policy']
+
+  it('sets the headers a grade A rating needs', () => {
+    for (const name of [
+      'Content-Security-Policy',
+      'Strict-Transport-Security',
+      'X-Content-Type-Options',
+      'X-Frame-Options',
+      'Referrer-Policy',
+      'Permissions-Policy',
+    ]) {
+      expect(headers[name]).toBeTruthy()
+    }
+  })
+
+  it('allows scripts and styles from the site only, with no inline code', () => {
+    expect(csp).toContain("script-src 'self';")
+    expect(csp).toContain("style-src 'self';")
+    expect(csp).not.toContain('unsafe-inline')
+    expect(csp).not.toContain('unsafe-eval')
+    expect(csp).toContain("frame-ancestors 'none'")
+    expect(csp).toContain("object-src 'none'")
+  })
+
+  it('allows HTTPS images and audio for Guardian pictures, station logos and radio streams', () => {
+    expect(csp).toContain("img-src 'self' data: https:;")
+    expect(csp).toContain("media-src 'self' https:;")
+    // The page only calls its own /api; outside providers are called by the server.
+    expect(csp).toContain("connect-src 'self';")
+  })
+})
+
+describe('CORS policy', () => {
+  it('allows the configured site to send cookies', async () => {
+    const res = await request(app).get('/api/health').set('Origin', allowedOrigin)
+
+    expect(res.headers['access-control-allow-origin']).toBe(allowedOrigin)
+    expect(res.headers['access-control-allow-credentials']).toBe('true')
+  })
+
+  it('gives any other origin no access', async () => {
+    const res = await request(app).get('/api/health').set('Origin', 'https://attacker.example')
+
+    expect(res.headers['access-control-allow-origin']).toBeUndefined()
+  })
+})
+
+describe('Rate limiting', () => {
+  function appWith(limit) {
+    const testApp = express()
+    testApp.get('/', limit, (req, res) => res.json({ ok: true }))
+    return testApp
+  }
+
+  it('refuses requests over the limit with 429 and Retry-After', async () => {
+    const testApp = appWith(rateLimit({ windowMs: 60_000, max: 2 }))
+
+    expect((await request(testApp).get('/')).status).toBe(200)
+    expect((await request(testApp).get('/')).status).toBe(200)
+    const refused = await request(testApp).get('/')
+
+    expect(refused.status).toBe(429)
+    expect(refused.body.error).toBe('Too many requests. Please try again later.')
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0)
+    expect(Number(refused.headers['retry-after'])).toBeLessThanOrEqual(60)
+  })
+
+  it('counts each address separately', async () => {
+    const limit = rateLimit({ windowMs: 60_000, max: 1 })
+    const respond = (ip) => {
+      let status = 200
+      const res = { set() {}, status(code) { status = code; return { json() {} } } }
+      limit({ ip }, res, () => {})
+      return status
+    }
+
+    expect(respond('203.0.113.1')).toBe(200)
+    expect(respond('203.0.113.2')).toBe(200)
+    expect(respond('203.0.113.1')).toBe(429)
+  })
+
+  it('counts IPv6 addresses per /64 network, so changing address does not reset the count', () => {
+    expect(limitKey({ ip: '2001:db8:1:2::1' })).toBe('2001:db8:1:2::/64')
+    expect(limitKey({ ip: '2001:db8:1:2:aaaa:bbbb:cccc:dddd' })).toBe('2001:db8:1:2::/64')
+    expect(limitKey({ ip: '2001:db8::5' })).toBe('2001:db8:0:0::/64')
+    expect(limitKey({ ip: '::1' })).toBe('0:0:0:0::/64')
+    expect(limitKey({ ip: '2001:db8:1:3::1' })).not.toBe(limitKey({ ip: '2001:db8:1:2::1' }))
+    expect(limitKey({ ip: '::ffff:203.0.113.9' })).toBe('203.0.113.9')
+  })
+
+  it('refuses a request whose address cannot be read with 400 instead of sharing one count', () => {
+    const limit = rateLimit({ windowMs: 60_000, max: 1 })
+    expect(() => limit({ ip: 'not-an-ip' }, {}, () => {})).toThrow(
+      expect.objectContaining({ status: 400 }),
+    )
+  })
+
+  it('starts counting again in the next window', async () => {
+    jest.useFakeTimers({ now: Date.now() })
+    try {
+      const testApp = appWith(rateLimit({ windowMs: 1000, max: 1 }))
+
+      expect((await request(testApp).get('/')).status).toBe(200)
+      expect((await request(testApp).get('/')).status).toBe(429)
+      jest.setSystemTime(Date.now() + 1001)
+      expect((await request(testApp).get('/')).status).toBe(200)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('limits registration to 20 a hour per address', async () => {
+    // No Origin header, so each allowed request stops at the Origin check (403) before any
+    // database call; the 21st is refused by the limit first.
+    for (let attempt = 0; attempt < 20; attempt++) {
+      expect((await request(app).post('/api/auth/register').send({})).status).toBe(403)
+    }
+
+    expect((await request(app).post('/api/auth/register').send({})).status).toBe(429)
+  })
+
+  it('limits radio searches to 30 a minute per address', async () => {
+    // An invalid query stops at validation (400), so Radio Browser is never called.
+    for (let attempt = 0; attempt < 30; attempt++) {
+      expect((await request(app).get('/api/radio/stations?limit=0')).status).toBe(400)
+    }
+
+    expect((await request(app).get('/api/radio/stations?limit=0')).status).toBe(429)
+  })
+
+  it('limits Guardian article requests to 30 a minute per address', async () => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      expect((await request(app).get('/api/external-news/article?id=bad')).status).toBe(400)
+    }
+
+    expect((await request(app).get('/api/external-news/article?id=bad')).status).toBe(429)
+  })
+
+  it('limits every API route to 300 a minute per address', async () => {
+    for (let attempt = 0; attempt < 300; attempt++) {
+      await request(app).get('/api/does-not-exist')
+    }
+
+    const refused = await request(app).get('/api/health')
+    expect(refused.status).toBe(429)
+    expect(refused.headers['retry-after']).toBeDefined()
+  })
+})

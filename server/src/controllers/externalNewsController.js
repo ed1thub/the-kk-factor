@@ -34,6 +34,8 @@ async function listExternalNews(req, res) {
 }
 
 // Daily budget for articles fetched one at a time, counted per UTC day in this process.
+// shortcut: per-process; with N App Service instances the budget is N times higher. Keep it
+// in MongoDB if the API is ever scaled out.
 const onDemand = { day: '', used: 0 }
 
 function takeOnDemandFetch(now = new Date()) {

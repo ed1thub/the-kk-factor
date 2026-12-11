@@ -62,7 +62,10 @@ async function listArticles(req, res) {
   ])
 
   return res.json({
-    articles: articles.map(toArticleResponse),
+    // An article whose category no longer exists is left out instead of failing the page.
+    // shortcut: total still counts it, so a page can hold one fewer item; fine until the CMS
+    // can delete categories (move such articles first then).
+    articles: articles.filter((article) => article.category).map(toArticleResponse),
     pagination: buildPagination(page, limit, total),
   })
 }
@@ -74,7 +77,8 @@ async function getArticle(req, res) {
   )
 
   // Unpublished and missing articles look the same, so drafts cannot be discovered.
-  if (!article) {
+  // An article whose category no longer exists cannot be shown either.
+  if (!article || !article.category) {
     return res.status(404).json({ error: 'Not found' })
   }
 
