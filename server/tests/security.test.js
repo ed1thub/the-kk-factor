@@ -4,7 +4,7 @@ const express = require('express')
 const request = require('supertest')
 const app = require('../src/app')
 const env = require('../src/config/env')
-const { rateLimit, resetRateLimits } = require('../src/middleware/rateLimit')
+const { rateLimit, limitKey, resetRateLimits } = require('../src/middleware/rateLimit')
 
 // Security headers, CORS and rate limiting (T2.15, NFR-04).
 
@@ -113,6 +113,22 @@ describe('Rate limiting', () => {
     expect(respond('203.0.113.1')).toBe(200)
     expect(respond('203.0.113.2')).toBe(200)
     expect(respond('203.0.113.1')).toBe(429)
+  })
+
+  it('counts IPv6 addresses per /64 network, so changing address does not reset the count', () => {
+    expect(limitKey({ ip: '2001:db8:1:2::1' })).toBe('2001:db8:1:2::/64')
+    expect(limitKey({ ip: '2001:db8:1:2:aaaa:bbbb:cccc:dddd' })).toBe('2001:db8:1:2::/64')
+    expect(limitKey({ ip: '2001:db8::5' })).toBe('2001:db8:0:0::/64')
+    expect(limitKey({ ip: '::1' })).toBe('0:0:0:0::/64')
+    expect(limitKey({ ip: '2001:db8:1:3::1' })).not.toBe(limitKey({ ip: '2001:db8:1:2::1' }))
+    expect(limitKey({ ip: '::ffff:203.0.113.9' })).toBe('203.0.113.9')
+  })
+
+  it('refuses a request whose address cannot be read with 400 instead of sharing one count', () => {
+    const limit = rateLimit({ windowMs: 60_000, max: 1 })
+    expect(() => limit({ ip: 'not-an-ip' }, {}, () => {})).toThrow(
+      expect.objectContaining({ status: 400 }),
+    )
   })
 
   it('starts counting again in the next window', async () => {

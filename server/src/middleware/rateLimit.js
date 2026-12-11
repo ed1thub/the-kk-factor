@@ -1,13 +1,26 @@
-const { normalizeClientIp } = require('../utils/clientIp')
+const { getClientIp } = require('../utils/clientIp')
 
 // Fixed-window request limit per client IP address (T2.15, NFR-04).
-// The client IP comes from Express's trusted proxy setting (app.js), normalised as in
-// utils/clientIp.js. An address that cannot be read shares one 'unknown' count instead of
-// failing every request; routes that need a valid address (login) still refuse it.
+// The client IP comes from Express's trusted proxy setting (app.js), validated by
+// utils/clientIp.js; an address that cannot be read is refused with 400, as login does.
 // shortcut: counts are kept in this process, so with N App Service instances each IP gets N
 // times the limit; move them to MongoDB if the API is ever scaled out.
 
 const limiters = []
+
+// One IPv6 user usually holds a whole /64 network, so IPv6 addresses are counted per /64.
+// Otherwise a client could change address on every request and never reach the limit.
+function limitKey(req) {
+  const ip = getClientIp(req)
+  if (!ip.includes(':')) return ip
+
+  // getClientIp returns the compressed form (2001:db8::1); expand '::' to read the first four groups.
+  const [head, tail = ''] = ip.split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const groups = [...left, ...Array(8 - left.length - right.length).fill('0'), ...right]
+  return `${groups.slice(0, 4).join(':')}::/64`
+}
 
 function rateLimit({ windowMs, max }) {
   let windowStart = 0
@@ -22,9 +35,9 @@ function rateLimit({ windowMs, max }) {
       counts = new Map()
     }
 
-    const ip = normalizeClientIp(req.ip) || 'unknown'
-    const used = (counts.get(ip) || 0) + 1
-    counts.set(ip, used)
+    const key = limitKey(req)
+    const used = (counts.get(key) || 0) + 1
+    counts.set(key, used)
 
     if (used > max) {
       res.set('Retry-After', String(Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000))))
@@ -61,4 +74,4 @@ const registerLimit = rateLimit({ windowMs: 60 * MINUTE, max: 20 })
 // (Radio Browser search, Guardian article by ID).
 const upstreamLimit = rateLimit({ windowMs: MINUTE, max: 30 })
 
-module.exports = { rateLimit, resetRateLimits, apiLimit, registerLimit, upstreamLimit }
+module.exports = { rateLimit, limitKey, resetRateLimits, apiLimit, registerLimit, upstreamLimit }
