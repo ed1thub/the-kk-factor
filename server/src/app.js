@@ -4,6 +4,7 @@ const cors = require('cors')
 const cookieParser = require('cookie-parser')
 const env = require('./config/env')
 const routes = require('./routes')
+const { apiLimit } = require('./middleware/rateLimit')
 const { notFound, errorHandler } = require('./middleware/errorMiddleware')
 
 // The app is built here and started in server.js, so tests can import it without opening a port.
@@ -18,15 +19,33 @@ const app = express()
 // Do not trust forwarded headers in local development.
 app.set('trust proxy', env.isProduction ? 2 : false)
 
-// Secure-by-default baseline. The full policy (CSP and HSTS tuning, rate limiting,
-// input validation) is hardened in T2.15.
-app.use(helmet()) // secure HTTP headers; also removes X-Powered-By
+// Security headers (T2.15, NFR-04). Helmet's defaults include HSTS for one year with
+// includeSubDomains, nosniff, frame and referrer protection, and remove X-Powered-By.
+// The API only returns JSON, so its Content-Security-Policy allows nothing to load or frame
+// it. The web pages get their own policy from client/public/staticwebapp.config.json.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+  }),
+)
+
 app.use(
   cors({
-    origin: env.clientOrigins, // allowlist only, never '*', because cookies are sent
+    // Allowlist only, never '*', because cookies are sent. On staging the browser reaches the
+    // API through the static web app (same origin), so CORS only matters for local development.
+    origin: env.clientOrigins,
     credentials: true,
   }),
 )
+// Requests per IP address, checked after CORS (so a 429 is readable by the page) and before
+// any body is parsed (T2.15).
+app.use('/api', apiLimit)
 app.use(express.json({ limit: '100kb' }))
 app.use(cookieParser())
 

@@ -13,6 +13,10 @@ info:
     endpoints are implemented.
     The role-protected endpoint implements Sprint 1
     role-based access control (T1.11).
+
+    Every endpoint can answer 429 (TooManyRequests) when one IP address sends
+    more than 300 requests a minute (T2.15); the endpoints with lower limits
+    list the response.
 servers:
   - url: http://localhost:4000/api
     description: Local development server
@@ -87,6 +91,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -489,6 +495,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -572,6 +580,8 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: The radio directory is not available right now
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1196,6 +1206,24 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             error: Not found
+
+    TooManyRequests:
+      description: |
+        Too many requests from this IP address (T2.15). Every /api request is limited to 300 a
+        minute per address; registration to 20 an hour; radio search and Guardian articles by
+        ID to 30 a minute. Counts reset at the end of each window.
+      headers:
+        Retry-After:
+          description: Seconds until the current window ends
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Too many requests. Please try again later.
 
     InternalError:
       description: Internal server error

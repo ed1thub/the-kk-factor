@@ -58,6 +58,14 @@ for The KK Factor online news portal (T1.22).
 - Origin validation for authentication POST endpoints.
 - MongoDB TTL indexes for expired sessions and login counters.
 
+## Hardening (T2.15)
+
+- Login attempts are counted atomically before the password is checked, so parallel requests get at most five password checks per email address.
+- Refresh token reuse ends the session (30-second grace for two tabs); a session ends seven days after login.
+- Per-IP rate limits (`src/middleware/rateLimit.js`): 300 requests a minute on every route, 20 registrations an hour, 30 radio searches and 30 Guardian article requests a minute. 429 with `Retry-After` (`TooManyRequests` in the contract).
+- Helmet headers with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` on the JSON API. The site's own headers are in `client/public/staticwebapp.config.json` (see `docs/staging.md` Section 3).
+- `/api/health` returns the deployed short commit, so the deploy smoke test waits for the new release.
+
 ### Known limitation
 
 Counter updates are atomic, but simultaneous login requests

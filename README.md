@@ -124,7 +124,7 @@ server/
     config/         Environment variables (env.js) and database connection (db.js)
     routes/         Route files, mounted under /api (health, auth, admin, news, external news and radio)
     controllers/    Request handlers (health, auth, admin, news, external news and radio)
-    middleware/     Error handling, JWT authentication, role-based authorisation, input validation and Origin validation
+    middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
     models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle and Station)
     services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01)
     utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
@@ -227,6 +227,8 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 - Twenty failed login attempts per IP address trigger a 15-minute cooldown.
 - Each attempt is counted atomically before the password is checked, so parallel requests get at most five password checks per email address (T2.15). A successful login gives back its IP attempt and clears the email counter, unless other failures were counted after it.
 - HTTP 429 responses include a Retry-After header.
+- Per-IP rate limits (T2.15): 300 requests a minute on every API route, 20 registrations an hour, 30 radio searches and 30 Guardian article requests a minute.
+- Security headers (T2.15): a Content-Security-Policy without inline code, HSTS, frame, referrer and permissions policies on the site; a deny-all CSP on the JSON API. Details in [docs/staging.md](docs/staging.md) Section 3.
 - MongoDB unique and TTL indexes.
 
 ### Frontend integration
@@ -286,7 +288,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (11/12/2026, T2.15 auth hardening branch): locally, `npm test` passes 315 server tests with 1 skipped, across 13 of 14 test suites, and 4 client tests (`client/src/lib/api.test.js`, Node's built-in test runner, run by the same command). CI also runs the MongoDB integration cases (13 after T2.15). The skipped test is the wrapper for those native MongoDB integration cases, which run in CI. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
+Current status (11/12/2026, T2.15 branch): locally, `npm test` passes 329 server tests with 1 skipped, across 14 of 15 test suites, and 4 client tests (`client/src/lib/api.test.js`, Node's built-in test runner, run by the same command). CI also runs the MongoDB integration cases (13 after T2.15). The skipped test is the wrapper for those native MongoDB integration cases, which run in CI. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 

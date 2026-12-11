@@ -5,6 +5,7 @@ const app = require('../src/app')
 const User = require('../src/models/User')
 const RefreshSession = require('../src/models/RefreshSession')
 const LoginAttempt = require('../src/models/LoginAttempt')
+const { resetRateLimits } = require('../src/middleware/rateLimit')
 const env = require('../src/config/env')
 
 env.jwtAccessSecret = crypto.randomBytes(64).toString('hex')
@@ -27,6 +28,9 @@ const publicUser = {
 }
 
 beforeEach(() => {
+  // This file registers more accounts than the per-IP registration limit allows (T2.15).
+  resetRateLimits()
+
   jest.spyOn(LoginAttempt, 'find').mockReturnValue({
     lean: jest.fn().mockResolvedValue([]),
   })

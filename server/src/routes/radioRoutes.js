@@ -1,5 +1,6 @@
 const { Router } = require('express')
 const validateOrigin = require('../middleware/validateOrigin')
+const { upstreamLimit } = require('../middleware/rateLimit')
 const { validateStationSearch, validateStationId } = require('../middleware/validateRadio')
 const { searchStations, listFeaturedStations, countStationClick } = require('../controllers/radioController')
 
@@ -7,7 +8,8 @@ const { searchStations, listFeaturedStations, countStationClick } = require('../
 const router = Router()
 
 // Directory search through Radio Browser.
-router.get('/stations', validateStationSearch, searchStations)
+// Limited per IP: a search that is not cached calls Radio Browser (T2.15).
+router.get('/stations', upstreamLimit, validateStationSearch, searchStations)
 
 // The Admin featured list.
 router.get('/stations/featured', listFeaturedStations)

@@ -17,6 +17,7 @@ const app = require('../src/app')
 const User = require('../src/models/User')
 const RefreshSession = require('../src/models/RefreshSession')
 const LoginAttempt = require('../src/models/LoginAttempt')
+const { resetRateLimits } = require('../src/middleware/rateLimit')
 const { generateAccessToken, verifyAccessToken, verifyRefreshToken, hashToken } = require('../src/utils/tokens')
 
 describe('T1.12 and T1.24 authentication with real MongoDB', () => {
@@ -48,6 +49,8 @@ describe('T1.12 and T1.24 authentication with real MongoDB', () => {
 
   beforeEach(async () => {
     await Promise.all([User.deleteMany({}), RefreshSession.deleteMany({}), LoginAttempt.deleteMany({})])
+    // Every case runs from one address; start each with fresh per-IP request counts (T2.15).
+    resetRateLimits()
   })
 
   function register() {
