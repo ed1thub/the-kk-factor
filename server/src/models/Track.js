@@ -10,6 +10,7 @@ const schema = new mongoose.Schema({
   durationSeconds: { type: Number, min: 0, default: null },
   audio: { type: mongoose.Schema.Types.ObjectId, ref: 'Media', required: true },
   licence: { type: licence, required: true },
+  referenceVersion: { type: Number, default: 0, select: false },
   addedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 }, { timestamps: true })
 module.exports = mongoose.model('Track', schema)

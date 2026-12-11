@@ -66,7 +66,8 @@ test('playlist deletion filters by authenticated owner', async () => {
 })
 test('playlist rejects missing track references', async () => {
   const cookie = login('reader')
-  jest.spyOn(Track, 'countDocuments').mockResolvedValue(0)
+  jest.spyOn(require('mongoose').connection, 'transaction').mockImplementation(fn => fn({}))
+  jest.spyOn(Track, 'updateMany').mockResolvedValue({ matchedCount: 0 })
   expect((await request(app).post('/api/playlists').set('Cookie', cookie).set('Origin', origin).send({ name: 'Test', tracks: [itemId] })).status).toBe(400)
 })
 test('track creation rejects missing licence', async () => {

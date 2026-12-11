@@ -74,13 +74,26 @@ async function checkAudio(req, res, next) {
   }
   return next()
 }
-async function checkTracks(req, res, next) {
-  if (!Object.hasOwn(req.body, 'tracks')) return next()
-  const ids = [...new Set(req.body.tracks.map(id => id.toLowerCase()))]
-  if (await Track.countDocuments({ _id: { $in: ids } }) !== ids.length) {
-    return res.status(400).json({ error: 'Invalid track reference' })
+async function lockTracks(body, session) {
+  if (!Object.hasOwn(body, 'tracks')) return true
+  const ids = [...new Set(body.tracks.map(id => id.toLowerCase()))].sort()
+  if (!ids.length) return true
+  // A real write conflicts with concurrent deletion of the same track.
+  const result = await Track.updateMany({ _id: { $in: ids } },
+    { $inc: { referenceVersion: 1 } }, { session, timestamps: false })
+  return result.matchedCount === ids.length
+}
+class InvalidTrackReference extends Error {}
+async function playlistTransaction(res, operation) {
+  try {
+    return await mongoose.connection.transaction(operation)
+  } catch (error) {
+    if (error instanceof InvalidTrackReference) {
+      res.status(400).json({ error: 'Invalid track reference' })
+      return null
+    }
+    throw error
   }
-  return next()
 }
 const trackRouter = Router()
 const playlistRouter = Router()
@@ -102,9 +115,12 @@ trackRouter.patch('/:id', ...adminWrite, checkId, trackBody, checkAudio, async (
   return doc ? res.json(trackResponse(doc)) : missing(res)
 })
 trackRouter.delete('/:id', ...adminWrite, checkId, async (req, res) => {
-  const doc = await Track.findByIdAndDelete(req.params.id)
+  const doc = await mongoose.connection.transaction(async session => {
+    const deleted = await Track.findByIdAndDelete(req.params.id, { session })
+    if (deleted) await Playlist.updateMany({ tracks: deleted._id }, { $pull: { tracks: deleted._id } }, { session })
+    return deleted
+  })
   if (!doc) return missing(res)
-  await Playlist.updateMany({ tracks: doc._id }, { $pull: { tracks: doc._id } })
   return res.status(204).end()
 })
 playlistRouter.use(authenticate, authorize('reader'))
@@ -117,12 +133,27 @@ playlistRouter.get('/:id', checkId, async (req, res) => {
   const doc = await Playlist.findOne(owned(req)).lean()
   return doc ? res.json(playlistResponse(doc)) : missing(res)
 })
-playlistRouter.post('/', validateOrigin, playlistBody, checkTracks, async (req, res) => {
-  const doc = await Playlist.create({ ...req.body, owner: req.user._id })
+playlistRouter.post('/', validateOrigin, playlistBody, async (req, res) => {
+  const data = { ...req.body, owner: req.user._id }
+  const doc = Object.hasOwn(req.body, 'tracks') && req.body.tracks.length
+    ? await playlistTransaction(res, async session => {
+      if (!await lockTracks(req.body, session)) throw new InvalidTrackReference()
+      return (await Playlist.create([data], { session }))[0]
+    })
+    : await Playlist.create(data)
+  if (res.headersSent) return
   return res.status(201).json(playlistResponse(doc))
 })
-playlistRouter.patch('/:id', validateOrigin, checkId, playlistBody, checkTracks, async (req, res) => {
-  const doc = await Playlist.findOneAndUpdate(owned(req), { $set: req.body }, { new: true, runValidators: true })
+playlistRouter.patch('/:id', validateOrigin, checkId, playlistBody, async (req, res) => {
+  const options = { new: true, runValidators: true }
+  const doc = Object.hasOwn(req.body, 'tracks') && req.body.tracks.length
+    ? await playlistTransaction(res, async session => {
+      if (!await Playlist.exists(owned(req)).session(session)) return null
+      if (!await lockTracks(req.body, session)) throw new InvalidTrackReference()
+      return Playlist.findOneAndUpdate(owned(req), { $set: req.body }, { ...options, session })
+    })
+    : await Playlist.findOneAndUpdate(owned(req), { $set: req.body }, options)
+  if (res.headersSent) return
   return doc ? res.json(playlistResponse(doc)) : missing(res)
 })
 playlistRouter.delete('/:id', validateOrigin, checkId, async (req, res) => {
