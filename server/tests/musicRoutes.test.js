@@ -82,3 +82,36 @@ test('playlist creation assigns owner on server', async () => {
   expect(create).toHaveBeenCalledWith({ name: 'Test', owner: userId })
   expect(res.body).toEqual({ id: itemId, name: 'Test', tracks: [] })
 })
+
+test('playlist reference lock and insert share a transaction session', async () => {
+  const cookie = login('reader')
+  const session = {}
+  jest.spyOn(require('mongoose').connection, 'transaction').mockImplementation(fn => fn(session))
+  const lock = jest.spyOn(Track, 'updateMany').mockResolvedValue({ matchedCount: 1 })
+  const create = jest.spyOn(Playlist, 'create').mockResolvedValue([{ _id: itemId, name: 'Test', tracks: [itemId, itemId] }])
+  const res = await request(app).post('/api/playlists').set('Cookie', cookie).set('Origin', origin).send({ name: 'Test', tracks: [itemId, itemId] })
+  expect(res.status).toBe(201)
+  expect(lock).toHaveBeenCalledWith({ _id: { $in: [itemId] } }, { $inc: { referenceVersion: 1 } }, { session, timestamps: false })
+  expect(create).toHaveBeenCalledWith([{ name: 'Test', tracks: [itemId, itemId], owner: userId }], { session })
+  expect(res.body.tracks).toEqual([itemId, itemId])
+})
+test('track deletion and playlist cleanup share a transaction session', async () => {
+  const cookie = login('admin')
+  const session = {}
+  jest.spyOn(require('mongoose').connection, 'transaction').mockImplementation(fn => fn(session))
+  const remove = jest.spyOn(Track, 'findByIdAndDelete').mockResolvedValue({ _id: itemId })
+  const cleanup = jest.spyOn(Playlist, 'updateMany').mockResolvedValue({ matchedCount: 1 })
+  const res = await request(app).delete('/api/tracks/' + itemId).set('Cookie', cookie).set('Origin', origin)
+  expect(res.status).toBe(204)
+  expect(remove).toHaveBeenCalledWith(itemId, { session })
+  expect(cleanup).toHaveBeenCalledWith({ tracks: itemId }, { $pull: { tracks: itemId } }, { session })
+})
+test('missing track deletion does not modify playlists', async () => {
+  const cookie = login('admin')
+  jest.spyOn(require('mongoose').connection, 'transaction').mockImplementation(fn => fn({}))
+  jest.spyOn(Track, 'findByIdAndDelete').mockResolvedValue(null)
+  const cleanup = jest.spyOn(Playlist, 'updateMany').mockResolvedValue({ matchedCount: 0 })
+  const res = await request(app).delete('/api/tracks/' + itemId).set('Cookie', cookie).set('Origin', origin)
+  expect(res.status).toBe(404)
+  expect(cleanup).not.toHaveBeenCalled()
+})
