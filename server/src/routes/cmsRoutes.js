@@ -18,7 +18,7 @@ const {
 
 const router = Router()
 
-// All CMS endpoints require an active authenticated
+// All CMS endpoints require an authenticated
 // Admin or Editor session.
 router.use(
   authenticate,
@@ -30,6 +30,13 @@ router.get(
   '/',
   validateArticleListQuery,
   listCmsArticles,
+)
+
+// Preview an article without publishing it.
+router.get(
+  '/:id/preview',
+  validateArticleId,
+  getCmsArticle,
 )
 
 // Retrieve an article for editing.

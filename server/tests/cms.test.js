@@ -300,3 +300,77 @@ describe('GET /api/admin/articles/:id (T2.10)', () => {
     expect(Article.findOne).not.toHaveBeenCalled()
   })
 })
+
+describe('GET /api/admin/articles/:id/preview (T2.10)', () => {
+  const previewPath =
+    `${basePath}/${articleId}/preview`
+
+  test.each([
+    'admin',
+    'editor',
+  ])('allows %s to preview a draft', async role => {
+    const response = await cmsGet(
+      previewPath,
+      role,
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.body.id).toBe(articleId)
+    expect(response.body.status).toBe('draft')
+    expect(response.body.publishedAt).toBeNull()
+
+    expect(response.body.content)
+      .toBe('<p>Article content</p>')
+
+    expect(response.headers['cache-control'])
+      .toBe('no-store')
+
+    expect(Article.findOne)
+      .toHaveBeenCalledWith({
+        _id: articleId,
+      })
+  })
+
+  test('rejects unauthenticated preview requests', async () => {
+    const response = await request(app)
+      .get(previewPath)
+
+    expect(response.status).toBe(401)
+
+    expect(Article.findOne)
+      .not.toHaveBeenCalled()
+  })
+
+  test('rejects Reader preview access', async () => {
+    const response = await cmsGet(
+      previewPath,
+      'reader',
+    )
+
+    expect(response.status).toBe(403)
+
+    expect(Article.findOne)
+      .not.toHaveBeenCalled()
+  })
+
+  test('returns 404 for a missing article', async () => {
+    Article.findOne.mockReturnValue(
+      fakeQuery(null),
+    )
+
+    const response = await cmsGet(previewPath)
+
+    expect(response.status).toBe(404)
+  })
+
+  test('rejects an invalid preview article ID', async () => {
+    const response = await cmsGet(
+      `${basePath}/invalid-id/preview`,
+    )
+
+    expect(response.status).toBe(400)
+
+    expect(Article.findOne)
+      .not.toHaveBeenCalled()
+  })
+})
