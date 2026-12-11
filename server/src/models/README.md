@@ -59,4 +59,9 @@ Mongoose schemas for The KK Factor API.
 - Articles from The Guardian Open Platform: headline, trail text, byline, sanitised body, thumbnail link, link to the original and publication time.
 - A TTL index on `expiresAt` deletes every item within 24 hours of retrieval, as the Open Platform terms require.
 
+`Station.js` (T2.01):
+
+- Featured radio stations an Admin picked, with the details copied from Radio Browser: name, https stream address (`streamUpgraded` when it was rewritten from http), homepage, https logo, country, tags, codec, bitrate, HLS flag and last-check result.
+- `radioBrowserUuid` is unique; `featuredOrder` sets the order of the featured list.
+
 Every model, implemented or planned, is specified in [docs/architecture/data-model.md](../../../docs/architecture/data-model.md) (T1.06). Each task builds the models it needs from there.

@@ -9,7 +9,8 @@ info:
     Task T1.22 - Sprint 1.
 
     The health, authentication (T1.08, T1.09), public news
-    (T1.13) and external news (T2.22) endpoints are implemented.
+    (T1.13), external news (T2.22) and radio station (T2.01)
+    endpoints are implemented.
     The role-protected endpoint implements Sprint 1
     role-based access control (T1.11).
 servers:
@@ -28,6 +29,8 @@ tags:
     description: News categories
   - name: External news
     description: Current headlines from The Guardian Open Platform, by category
+  - name: Radio
+    description: Live radio stations from the Radio Browser directory and the Admin featured list
 
 paths:
 
@@ -488,7 +491,239 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /radio/stations:
+    get:
+      tags:
+        - Radio
+      summary: Search the live radio directory
+      description: |
+        Searches the Radio Browser directory through the server (T2.01, following
+        the T1.16 spike). No login is needed. The server sends a KK Factor
+        User-Agent, picks a Radio Browser server from its DNS list and moves to
+        the next one if a request fails, asks only for stations that passed
+        Radio Browser's last check (hidebroken), and caches each search for
+        5 minutes. Results are ordered by clicks in the last 24 hours.
+
+        Every streamUrl is https, so the site never requests http content
+        (FR-03, no mixed-content warnings). A station listed with an http
+        address on the default port is returned with that address rewritten to
+        https and streamUpgraded true; the player tries it, and the HTTPS
+        stream proxy (T2.03) is the fallback. Stations with no possible HTTPS
+        address (an IP address host, a non-standard port, or HLS over http)
+        are left out, so a page can hold fewer items than limit.
+      operationId: searchRadioStations
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Part of the station name
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          example: jazz
+        - name: tag
+          in: query
+          required: false
+          description: A genre tag, such as jazz or news
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 50
+        - name: country
+          in: query
+          required: false
+          description: Two-letter ISO 3166-1 country code (either case)
+          schema:
+            type: string
+            pattern: '^[A-Za-z]{2}$'
+          example: AU
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 1000
+            default: 0
+      responses:
+        '200':
+          description: Stations found (possibly an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          description: The Radio Browser directory could not be reached. The client shows the featured list instead.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: The radio directory is not available right now
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /radio/stations/featured:
+    get:
+      tags:
+        - Radio
+      summary: Retrieve the Admin featured stations
+      description: |
+        The stations an Admin picked (decision Q7), in featuredOrder. No login
+        is needed. Stored in the database, so this list still works when Radio
+        Browser is down (risk R1). At most 100 stations.
+      operationId: getFeaturedStations
+      responses:
+        '200':
+          description: Featured stations (possibly an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedStationList'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /radio/stations/{id}/click:
+    post:
+      tags:
+        - Radio
+      summary: Count a listener starting a station
+      description: |
+        Called when a listener presses play, so Radio Browser can rank popular
+        stations, as its documentation asks. No login is needed. The server
+        sends a click only for a station a search returned in the last 24
+        hours or one on the featured list, so made-up IDs cause no outbound
+        request. It sends at most one click per station per UTC day, because Radio Browser
+        counts one click per IP address per day and every request comes from
+        the server's address. Always answers 204 after validation, even if
+        Radio Browser fails, so playback is never held up.
+      operationId: countStationClick
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '204':
+          description: Click accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/radio/stations:
+    post:
+      tags:
+        - Radio
+      summary: Add a station to the featured list
+      description: |
+        Admin only. The server looks the station up in Radio Browser by its
+        UUID and stores the fields the site needs, so a client cannot supply
+        its own stream address. Requires an allowlisted Origin header.
+        Without featuredOrder, the station goes to the end of the list.
+      operationId: addFeaturedStation
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeaturedStationCreate'
+      responses:
+        '201':
+          description: Station added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedStation'
+        '400':
+          description: Invalid request, or the station has no stream the site can play over HTTPS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not an Admin, or a missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The station is already featured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The Radio Browser directory could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/radio/stations/{id}:
+    delete:
+      tags:
+        - Radio
+      summary: Remove a station from the featured list
+      description: Admin only. Requires an allowlisted Origin header.
+      operationId: removeFeaturedStation
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '204':
+          description: Station removed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not an Admin, or a missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
+
+  parameters:
+
+    StationId:
+      name: id
+      in: path
+      required: true
+      description: The station's Radio Browser UUID (stationuuid)
+      schema:
+        type: string
+        format: uuid
+      example: 96062a7b-0601-11e8-ae97-52543be04c81
 
   securitySchemes:
 
@@ -787,6 +1022,118 @@ components:
           format: date-time
           nullable: true
           description: When the newest returned item was last retrieved, or null when the list is empty
+
+    RadioSource:
+      type: object
+      required: [name, url]
+      properties:
+        name:
+          type: string
+          example: Radio Browser
+        url:
+          type: string
+          format: uri
+          example: https://www.radio-browser.info
+
+    Station:
+      type: object
+      required: [id, name, streamUrl, streamUpgraded, homepage, favicon, countryCode, tags, codec, bitrate, hls, lastCheckOk]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Radio Browser stationuuid
+        name:
+          type: string
+          example: Example FM
+        streamUrl:
+          type: string
+          format: uri
+          description: Always https (resolved stream address)
+          example: https://stream.example.com/live
+        streamUpgraded:
+          type: boolean
+          description: True when Radio Browser listed the stream as http and the server rewrote it to https. If it does not play, the player falls back to the HTTPS stream proxy (T2.03).
+        homepage:
+          type: string
+          format: uri
+          nullable: true
+          description: http or https link to the station's website
+        favicon:
+          type: string
+          format: uri
+          nullable: true
+          description: https logo address, or null (the client shows a placeholder)
+        countryCode:
+          type: string
+          nullable: true
+          example: AU
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+          example: [jazz, smooth jazz]
+        codec:
+          type: string
+          nullable: true
+          example: MP3
+        bitrate:
+          type: integer
+          nullable: true
+          description: As reported by Radio Browser; null when unknown
+          example: 128
+        hls:
+          type: boolean
+          description: True for an HLS stream (the player may need hls.js, see T2.04)
+        lastCheckOk:
+          type: boolean
+          description: Whether the station passed Radio Browser's last check
+
+    FeaturedStation:
+      allOf:
+        - $ref: '#/components/schemas/Station'
+        - type: object
+          required: [featuredOrder]
+          properties:
+            featuredOrder:
+              type: integer
+              minimum: 0
+              example: 1
+
+    FeaturedStationCreate:
+      type: object
+      additionalProperties: false
+      required: [radioBrowserUuid]
+      properties:
+        radioBrowserUuid:
+          type: string
+          format: uuid
+          example: 96062a7b-0601-11e8-ae97-52543be04c81
+        featuredOrder:
+          type: integer
+          minimum: 0
+          maximum: 1000
+
+    StationList:
+      type: object
+      required: [source, items]
+      properties:
+        source:
+          $ref: '#/components/schemas/RadioSource'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Station'
+
+    FeaturedStationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeaturedStation'
 
     Error:
       type: object

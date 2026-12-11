@@ -33,6 +33,9 @@ for The KK Factor online news portal (T1.22).
 | GET /api/articles | T1.13 (`breaking=true` filter and `isBreaking` field added in T1.21) | Implemented |
 | GET /api/articles/{id} | T1.13 | Implemented |
 | GET /api/categories | T1.13 | Implemented |
+| GET /api/external-news, GET /api/external-news/article | T2.22 | Implemented |
+| GET /api/radio/stations, GET /api/radio/stations/featured, POST /api/radio/stations/{id}/click | T2.01 | Implemented |
+| POST /api/admin/radio/stations, DELETE /api/admin/radio/stations/{id} (Admin only) | T2.01 | Implemented |
 
 ## Authentication and security (T1.09)
 
