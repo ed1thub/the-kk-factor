@@ -2,22 +2,20 @@
 // Local development: leave VITE_API_BASE_URL empty. Vite proxies /api to the Express server.
 // Staging: also empty. Static Web Apps forwards /api to the linked App Service (docs/staging.md).
 // The ?. lets the Node test runner load this file, where import.meta.env does not exist.
-const BASE_URL = import.meta.env?.VITE_API_BASE_URL ?? ''
+export const BASE_URL = import.meta.env?.VITE_API_BASE_URL ?? ''
 
-// One refresh at a time: requests that fail together wait for the same refresh, so the
-// server never sees the same refresh token twice (it ends the session on reuse, T2.15).
+// One refresh at a time: requests that fail together, and the session restore in
+// AuthProvider, wait for the same refresh, so the server never sees the same refresh token
+// twice (it ends the session on reuse, T2.15). Resolves with the refresh Response.
 let refreshing
 
-function refreshTokens() {
+export function refreshTokens() {
   refreshing ??= fetch(`${BASE_URL}/api/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
+  }).finally(() => {
+    refreshing = undefined
   })
-    .then((response) => response.ok)
-    .catch(() => false)
-    .finally(() => {
-      refreshing = undefined
-    })
   return refreshing
 }
 
@@ -31,7 +29,7 @@ export async function apiFetch(path, options = {}) {
     })
 
   let response = await send()
-  if (response.status === 401 && !path.startsWith('/api/auth/') && (await refreshTokens())) {
+  if (response.status === 401 && !path.startsWith('/api/auth/') && (await refreshTokens().then((r) => r.ok, () => false))) {
     response = await send()
   }
   return response

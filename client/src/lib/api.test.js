@@ -2,6 +2,7 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { apiFetch } from './api.js'
+import { refreshSession } from './auth.js'
 
 let calls
 
@@ -53,4 +54,29 @@ test('never refreshes for the auth endpoints themselves', async () => {
 
   assert.equal(response.status, 401)
   assert.equal(calls.length, 1)
+})
+
+test('the session restore and a failed request share one refresh', async () => {
+  fakeFetch({ '/api/a': [401, 200], '/api/auth/refresh': [200, 200] })
+  // Hold the refresh open until both callers have asked for it, as a real network call would.
+  const answer = globalThis.fetch
+  let release
+  const held = new Promise((resolve) => { release = resolve })
+  globalThis.fetch = async (url, options) => {
+    if (url === '/api/auth/refresh') await held
+    return answer(url, options)
+  }
+
+  const done = Promise.all([refreshSession(), apiFetch('/api/a')])
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  release()
+  await done
+
+  assert.equal(calls.filter((call) => call.url === '/api/auth/refresh').length, 1)
+})
+
+test('refreshSession throws with the status when the refresh is refused', async () => {
+  fakeFetch({ '/api/auth/refresh': [401] })
+
+  await assert.rejects(refreshSession(), { status: 401 })
 })
