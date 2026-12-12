@@ -130,8 +130,9 @@ async function listArticles(req, res) {
   }
 
   if (category) {
+    // Explicit equality prevents user-controlled operators.
     const found = await Category.findOne({
-      slug: category,
+      slug: { $eq: category },
     })
       .select('_id')
       .lean()
@@ -139,11 +140,7 @@ async function listArticles(req, res) {
     if (!found) {
       return res.json({
         articles: [],
-        pagination: buildPagination(
-          page,
-          limit,
-          0,
-        ),
+        pagination: buildPagination(page, limit, 0),
       })
     }
 
@@ -161,17 +158,19 @@ async function listArticles(req, res) {
     Article.countDocuments(filter),
   ])
 
+  // Exclude articles whose category no longer exists.
+  // Pagination totals may still count those records.
+  const visibleArticles = articles.filter(
+    article => article.category,
+  )
+
   const responses = await buildArticleResponses(
-    articles,
+    visibleArticles,
   )
 
   return res.json({
     articles: responses,
-    pagination: buildPagination(
-      page,
-      limit,
-      total,
-    ),
+    pagination: buildPagination(page, limit, total),
   })
 }
 
@@ -186,9 +185,9 @@ async function getArticle(req, res) {
     }),
   )
 
-  // Missing and unpublished articles remain
-  // indistinguishable to public readers.
-  if (!article) {
+  // Missing, unpublished and orphaned articles
+  // remain indistinguishable to public readers.
+  if (!article || !article.category) {
     return res.status(404).json({
       error: 'Not found',
     })

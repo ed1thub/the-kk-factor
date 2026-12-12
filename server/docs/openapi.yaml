@@ -13,6 +13,10 @@ info:
     endpoints are implemented.
     The role-protected endpoint implements Sprint 1
     role-based access control (T1.11).
+
+    Every endpoint can answer 429 (TooManyRequests) when one IP address sends
+    more than 300 requests a minute (T2.15); the endpoints with lower limits
+    list the response.
 servers:
   - url: http://localhost:4000/api
     description: Local development server
@@ -50,6 +54,7 @@ paths:
               example:
                 status: ok
                 database: connected
+                commit: f6f179d
 
   /auth/register:
     post:
@@ -86,6 +91,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -488,6 +495,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -507,10 +516,11 @@ paths:
         Every streamUrl is https, so the site never requests http content
         (FR-03, no mixed-content warnings). A station listed with an http
         address on the default port is returned with that address rewritten to
-        https and streamUpgraded true; the player tries it, and the HTTPS
-        stream proxy (T2.03) is the fallback. Stations with no possible HTTPS
-        address (an IP address host, a non-standard port, or HLS over http)
-        are left out, so a page can hold fewer items than limit.
+        https and streamUpgraded true; the player tries it, and proxyStreamUrl
+        (the HTTPS stream proxy, T2.03) is the fallback. A station whose http
+        address cannot be rewritten (an IP address host or a non-standard
+        port) has streamUrl null and plays only through proxyStreamUrl. HLS
+        over http is left out, so a page can hold fewer items than limit.
       operationId: searchRadioStations
       parameters:
         - name: q
@@ -571,6 +581,8 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: The radio directory is not available right now
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -618,6 +630,75 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/ForbiddenOrigin'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /radio/stream/{id}:
+    get:
+      tags:
+        - Radio
+      summary: Play a station through the HTTPS stream proxy
+      description: |
+        Relays the audio of a station that has no working HTTPS stream (T2.03,
+        following the T1.16 spike). No login is needed. The client sends only
+        the station ID: the server looks the station up in Radio Browser and
+        relays its own http address, so this is not an open proxy. Only
+        stations a search returned in the last 24 hours or the featured list
+        can be played. The server connects only to public IP addresses, does
+        not follow redirects, relays only audio content types (MP3, AAC, Ogg,
+        Opus) and never carries HLS. A station that already has an https
+        address is refused, because the player plays it directly.
+
+        The browser opens this address from proxyStreamUrl in an audio element.
+        Static Web Apps ends every /api request after 45 seconds, so on Azure
+        proxyStreamUrl points at the API's own address rather than the static
+        web app (decision recorded in docs/staging.md).
+      operationId: streamStation
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '200':
+          description: The live audio stream, relayed unchanged until the listener or the station closes it
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+            audio/aac:
+              schema:
+                type: string
+                format: binary
+            audio/ogg:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Invalid station ID, or a station that plays directly over HTTPS or uses HLS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: The station's stream could not be reached or did not send audio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The radio directory is unavailable, or the proxy is relaying its maximum number of streams (with Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -755,6 +836,7 @@ components:
       required:
         - status
         - database
+        - commit
       properties:
         status:
           type: string
@@ -765,6 +847,13 @@ components:
             - connected
             - disconnected
           example: connected
+        commit:
+          type: string
+          nullable: true
+          description: |
+            Short git commit of the deployed API, written by the deploy workflow, so the
+            deploy check can tell the new release from the old one (T2.15). Null locally.
+          example: f6f179d
 
     RegisterRequest:
       type: object
@@ -1037,7 +1126,7 @@ components:
 
     Station:
       type: object
-      required: [id, name, streamUrl, streamUpgraded, homepage, favicon, countryCode, tags, codec, bitrate, hls, lastCheckOk]
+      required: [id, name, streamUrl, streamUpgraded, proxyStreamUrl, homepage, favicon, countryCode, tags, codec, bitrate, hls, lastCheckOk]
       properties:
         id:
           type: string
@@ -1049,11 +1138,17 @@ components:
         streamUrl:
           type: string
           format: uri
-          description: Always https (resolved stream address)
+          nullable: true
+          description: Always https (resolved stream address). Null when the station's http address cannot be rewritten to https; then it plays only through proxyStreamUrl.
           example: https://stream.example.com/live
         streamUpgraded:
           type: boolean
-          description: True when Radio Browser listed the stream as http and the server rewrote it to https. If it does not play, the player falls back to the HTTPS stream proxy (T2.03).
+          description: True when Radio Browser listed the stream as http and the server rewrote it to https. If it does not play, the player falls back to proxyStreamUrl (T2.03).
+        proxyStreamUrl:
+          type: string
+          nullable: true
+          description: Address of the HTTPS stream proxy for this station (GET /radio/stream/{id}), for any station Radio Browser lists with an http address. Relative (/api/...) unless the server sets STREAM_PROXY_ORIGIN, as staging does to avoid the 45-second Static Web Apps limit. Null when the station already has an https address.
+          example: /api/radio/stream/9617a958-0601-11e8-ae97-52543be04c81
         homepage:
           type: string
           format: uri
@@ -1187,6 +1282,25 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             error: Not found
+
+    TooManyRequests:
+      description: |
+        Too many requests from this IP address (T2.15). Every /api request is limited to 300 a
+        minute per address; registration to 20 an hour; radio search, radio stream starts and
+        Guardian articles by ID to 30 a minute each, counted separately. Counts reset at the end
+        of each window.
+      headers:
+        Retry-After:
+          description: Seconds until the current window ends
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Too many requests. Please try again later.
 
     InternalError:
       description: Internal server error

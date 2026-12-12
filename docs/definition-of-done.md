@@ -32,7 +32,7 @@ A backlog item counts as done only when all of the following hold:
 | --- | --- | --- | --- | --- |
 | 1 | Peer-reviewed and merged | At least one approving review from another member, then **Squash and merge** into `main`. Authentication, token and RBAC changes also reviewed by the security reviewer. | Reviewer | Approved and merged pull request |
 | 2 | Acceptance criteria pass | Every test case linked to the story's acceptance criteria has passed | Task owner, then QA lead | Test case results (test plan, Section 5) |
-| 3 | CI passes with no high or critical security findings | Both CI checks pass (**Lint, test and build** and **Secret scan (Gitleaks)**); push protection has not been bypassed; in Sprint 1 the reviewer also runs `npm audit --audit-level=high` locally until dependency scanning is automated in T2.16 | Author and reviewer | CI run linked from the pull request |
+| 3 | CI passes with no high or critical security findings | Both CI checks pass (**Lint, test and build**, which since T2.16 includes `npm audit --audit-level=high`, and **Secret scan (Gitleaks)**); the **CodeQL** check reports no new high or critical alert; push protection has not been bypassed | Author and reviewer | CI run linked from the pull request |
 | 4 | Deployed to HTTPS staging, verified on mobile and desktop, no critical accessibility issues | Change is live on staging over HTTPS; UI changes checked at 360 px (mobile) and 1280 px (desktop); axe shows no critical violations on changed pages. API-only changes are verified by calling the endpoint on staging. | Task owner | Screenshots and axe results in `docs/test-evidence/` |
 | 5 | Product Owner accepts it at the Sprint Review | Live demonstration of each acceptance criterion | Product Owner | Sprint Review notes |
 
@@ -55,8 +55,8 @@ A backlog item counts as done only when all of the following hold:
 - [ ] Code is readable; no obvious bugs or leftover debug code
 - [ ] Tests cover the new behaviour, including at least one failure case
 - [ ] No secrets or personal data in code, tests or screenshots
-- [ ] `npm audit --audit-level=high` reports no high or critical findings
-- [ ] Both CI checks are green
+- [ ] Both CI checks are green (the dependency scan runs inside **Lint, test and build**)
+- [ ] The **CodeQL** check is green, or every alert it raises is fixed or explained in the pull request
 
 ### 4.3 Before the Sprint Review (story owner)
 
@@ -73,4 +73,4 @@ A backlog item counts as done only when all of the following hold:
 - **Severity levels** for defects are defined in the test plan, Section 6.
 - **Merges without an approving review.** Branch protection requires one approval, but it is not enforced for administrators. During Sprint 1, some pull requests were merged by the team lead after his own verification (tests, CI and staging checks) because no reviewer was available in time. Self-verification does not meet DoD item 1. Each one counts as peer-reviewed only once a teammate has approved it on GitHub. Review-based test cases (for example TC-02-02 to TC-02-04) stay open until then.
 
-  Merged pull requests with no approving review from anyone other than their author, from the GitHub reviews API on 11/12/2026 (49 of 74 merged, all opened by the team lead): #1 to #10, #13, #16 to #18, #22 to #26, #29, #30, #34 to #36, #38, #42, #44, #46, #48, #51, #52, #54, #55, #62 to #64, #66, #68 to #70, #72 to #78, #80 and #81. Gagan Shrestha approved #11, #21, #45, #50, #53 and #58 after they were merged (07/12/2026). GitHub still shows #11 as "changes requested", because the team lead's earlier request for changes was not dismissed. This list is updated as after-the-fact reviews are recorded.
+  Merged pull requests with no approving review from anyone other than their author, from the GitHub reviews API on 12/12/2026 (56 of 81 merged, all opened by the team lead): #1 to #10, #13, #16 to #18, #22 to #26, #29, #30, #34 to #36, #38, #42, #44, #46, #48, #51, #52, #54, #55, #62 to #64, #66, #68 to #70, #72 to #78, #80 to #83 and #85 to #89. Gagan Shrestha approved #11, #21, #45, #50, #53 and #58 after they were merged (07/12/2026). GitHub still shows #11 as "changes requested", because the team lead's earlier request for changes was not dismissed. This list is updated as after-the-fact reviews are recorded.

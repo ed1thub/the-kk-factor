@@ -34,9 +34,9 @@ From the project proposal:
 - Streaming: radio stations from the Radio Browser API, searched through the server (T2.01); Icecast/SHOUTcast streams played through the HTML5 Audio API (radio page and player from T2.02 and T2.04)
 - External news: The Guardian Open Platform Content API, called only from the server (T2.22)
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
-- Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build and a Gitleaks secret scan on every pull request; merges to `main` deploy to Azure staging)
+- Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build, an `npm audit` dependency scan, a Gitleaks secret scan and CodeQL static analysis on every pull request; merges to `main` deploy to Azure staging)
 
-Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). Socket.IO and streaming are added in later sprints. This README is updated as each one lands.
+Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio API and stream proxy are in place (T2.01, T2.03); the radio page and player (T2.02, T2.04, T2.06) and Socket.IO (Sprint 3) are added later. This README is updated as each one lands.
 
 ## Repository structure
 
@@ -57,11 +57,11 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news added in T2.22, radio stations in T2.01) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
-| [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
+| [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20); the Sprint 2 test cases are not added yet (Section 1 of the plan) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news and T2.01 radio stations |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning and T2.03 stream proxy |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 
 ## Local setup
@@ -124,7 +124,7 @@ server/
     config/         Environment variables (env.js) and database connection (db.js)
     routes/         Route files, mounted under /api (health, auth, admin, news, external news and radio)
     controllers/    Request handlers (health, auth, admin, news, external news and radio)
-    middleware/     Error handling, JWT authentication, role-based authorisation, input validation and Origin validation
+    middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
     models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle and Station)
     services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01)
     utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
@@ -203,8 +203,10 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 | POST | `/api/radio/stations/{id}/click` | Counts a listener starting a station (Radio Browser asks for this). Always 204 after validation |
 | POST | `/api/admin/radio/stations` | Admin only: add a featured station by its Radio Browser UUID (`radioBrowserUuid`, optional `featuredOrder`). The server looks up the station's details itself |
 | DELETE | `/api/admin/radio/stations/{id}` | Admin only: remove a featured station |
+| GET | `/api/radio/stream/{id}` | HTTPS stream proxy (T2.03): relays the audio of a station with no working HTTPS. Opened by the player from `proxyStreamUrl`. 404 for a station the site has not shown, 400 for an https or HLS station, 502 when the station cannot be reached, 503 when 20 streams are already relayed |
 
-- **HTTPS only.** Every `streamUrl` is `https`, so the site never requests `http` content. An `http` stream on the default port is rewritten to `https` (`streamUpgraded: true`), because 12 of 15 such stations served HTTPS in the T1.16 spike; the HTTPS stream proxy (T2.03) will be the fallback. Stations on an IP address, a non-standard port, or HLS over `http` are left out. Logos are kept only when they are `https`.
+- **HTTPS only.** Every `streamUrl` is `https`, so the site never requests `http` content. An `http` stream on the default port is rewritten to `https` (`streamUpgraded: true`), because 12 of 15 such stations served HTTPS in the T1.16 spike; if it does not play, the player uses `proxyStreamUrl`. Stations on an IP address or a non-standard port have `streamUrl: null` and play only through `proxyStreamUrl`. HLS over `http` is left out. Logos are kept only when they are `https`.
+- **Stream proxy (T2.03).** The browser sends only the station ID; the server looks the station up in Radio Browser and relays its own `http` address, so it is not an open proxy. It connects only to public IP addresses (no private, loopback or cloud metadata addresses), does not follow redirects, relays only audio types, reads SHOUTcast's `ICY 200` answers, and frees a stream after 30 s of silence. Static Web Apps ends every `/api` request after 45 seconds, so on Azure `STREAM_PROXY_ORIGIN` points `proxyStreamUrl` at the App Service's own address (`docs/staging.md`).
 - **Radio Browser usage rules.** The server finds Radio Browser's servers through the `_api._tcp.radio-browser.info` DNS record (falling back to `all.api.radio-browser.info`), tries up to three in random order, sends the User-Agent `TheKKFactor/0.1.0`, asks only for stations that passed the last check (`hidebroken`), and caches each search for 5 minutes. No key is needed.
 - **Clicks.** Radio Browser counts one click per IP address per station per day, and all clicks come from the server, so the server sends at most one click per station per day, and only for stations a recent search returned or the featured list holds, so made-up IDs cause no request to Radio Browser.
 
@@ -212,18 +214,23 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 
 - Bcrypt password hashing with 12 salt rounds.
 - JWT access tokens expire after 15 minutes.
-- Refresh tokens expire after seven days.
+- Refresh tokens expire after seven days. A session ends seven days after login, however often it is refreshed (T2.15).
 - Separate JWT signing secrets.
 - HttpOnly cookies with SameSite=Lax.
 - Secure cookies enabled in production.
 - Refresh token rotation and server-side session revocation.
 - Signed, stable session identifiers preserved during refresh token rotation.
 - SHA-256 hashed refresh tokens stored in MongoDB.
+- Refresh token reuse detection: an older refresh token presented for a live session ends that session, unless the session was rotated in the last 30 seconds (two tabs refreshing at once) (T2.15).
+- The client refreshes the tokens once and retries when a request gets 401, so a page left open past 15 minutes keeps working (`client/src/lib/api.js`, T2.15).
 - CSRF Origin allowlist validation.
 - Independent email and IP-based login throttling.
 - Five failed login attempts per email address trigger a 15-minute cooldown.
 - Twenty failed login attempts per IP address trigger a 15-minute cooldown.
+- Each attempt is counted atomically before the password is checked, so parallel requests get at most five password checks per email address (T2.15). A successful login gives back its IP attempt and clears the email counter, unless other failures were counted after it.
 - HTTP 429 responses include a Retry-After header.
+- Per-IP rate limits (T2.15; built on express-rate-limit since the T1.20 audit, with `RateLimit` and `RateLimit-Policy` headers): 300 requests a minute on every API route, 20 registrations an hour, 30 radio searches, 30 radio stream starts and 30 Guardian article requests a minute, each counted separately.
+- Security headers (T2.15): a Content-Security-Policy without inline code, HSTS, frame, referrer and permissions policies on the site; a deny-all CSP on the JSON API. Details in [docs/staging.md](docs/staging.md) Section 3.
 - MongoDB unique and TTL indexes.
 
 ### Frontend integration
@@ -283,7 +290,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (10/12/2026, after T2.01): locally, `npm test` passes 310 tests with 1 skipped, across 13 of 14 test suites. CI also runs the MongoDB integration cases, so it reports 311 passed and 0 skipped across 14 suites ([run 48542488236](https://github.com/ed1thub/the-kk-factor/actions/runs/48542488236) on `5bc5c1f`). The client has no automated test runner yet; front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The skipped test is the wrapper for the 11 native MongoDB integration cases, which run in CI. The counts in the task sections below are the figures recorded when each task was merged.
+Current status (12/12/2026, `main` after T2.03 and the T1.20 audit fix): locally, `npm test` passes 371 server tests with 1 skipped, across 15 of 16 test suites, and 4 client tests (`client/src/lib/api.test.js`, Node's built-in test runner, run by the same command). CI also runs the MongoDB integration cases (13 after T2.15). The skipped test is the wrapper for those native MongoDB integration cases, which run in CI. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 

@@ -85,6 +85,15 @@ describe('Guardian client: mapping', () => {
     expect(guardian.sanitizeBody(undefined)).toBeNull()
   })
 
+  test('leaves no tag in the trail text, even with nested angle brackets', () => {
+    const item = guardian.mapResult(
+      guardianResult({ fields: { trailText: 'Safe <<b>script>alert(1)<</b>/script> text' } }),
+      'technology',
+    )
+    expect(item.summary).not.toMatch(/<[^>]*>/)
+    expect(item.summary).toBe('Safe script>alert(1)/script> text')
+  })
+
   test('drops an http thumbnail but keeps the item', () => {
     const item = guardian.mapResult(
       guardianResult({ fields: { thumbnail: 'http://media.guim.co.uk/x.jpg' } }),
@@ -313,7 +322,7 @@ describe('GET /api/external-news', () => {
     const res = await request(app).get('/api/external-news?category=sports&limit=5')
 
     expect(res.status).toBe(200)
-    expect(calls.filter.category).toBe('sports')
+    expect(calls.filter.category).toEqual({ $eq: 'sports' })
     expect(calls.filter.expiresAt.$gt).toBeInstanceOf(Date)
     expect(calls.select).toBe('-body')
     expect(calls.sort).toEqual({ publishedAt: -1, _id: -1 })
@@ -395,7 +404,7 @@ describe('GET /api/external-news/article', () => {
     const res = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
 
     expect(res.status).toBe(200)
-    expect(findOne.mock.calls[0][0]).toMatchObject({ source: 'guardian', externalId: ID, body: { $ne: null } })
+    expect(findOne.mock.calls[0][0]).toMatchObject({ source: 'guardian', externalId: { $eq: ID }, body: { $ne: null } })
     expect(fetchArticle).not.toHaveBeenCalled()
     expect(res.body.source.attribution).toBe('Powered by The Guardian')
     expect(res.body.article).toMatchObject({ id: ID, title: 'Example headline', body: '<p>Stored body</p>' })

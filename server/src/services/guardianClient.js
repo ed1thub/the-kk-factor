@@ -92,6 +92,9 @@ const bodyFilter = new FilterXSS({
   },
 })
 
+// shortcut: this js-xss allow-list is the server's only HTML sanitiser for now. T2.11 adds
+// server-side DOMPurify for Editor articles; then move this onto the same sanitiser and drop
+// the xss dependency, so there is one allow-list to keep safe.
 function sanitizeBody(html) {
   if (typeof html !== 'string' || !html.trim()) return null
   // An image whose src was removed would only show as a broken image, so it is dropped.
@@ -106,8 +109,16 @@ function sanitizeBody(html) {
 // text: tags are removed and the common entities decoded, and the words are not changed.
 function toPlainText(value) {
   if (typeof value !== 'string') return null
-  const text = value
-    .replace(/<[^>]*>/g, '')
+  // Tags are removed until a pass finds none, so no tag can be left behind (CodeQL
+  // js/incomplete-multi-character-sanitization).
+  let stripped = value
+  let previous
+  do {
+    previous = stripped
+    stripped = stripped.replace(/<[^>]*>/g, '')
+  } while (stripped !== previous)
+
+  const text = stripped
     .replace(/&nbsp;/g, ' ')
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;|&apos;/g, "'")

@@ -197,6 +197,9 @@ describe('POST /api/auth/refresh', () => {
     expect(update.$set.tokenHash).not.toBe(
       hashToken(oldToken),
     )
+
+    // The session keeps its original end; refreshing does not extend it.
+    expect(update.$set.expiresAt).toBeUndefined()
   })
 
   it('rejects a refresh token without an active session', async () => {
@@ -209,6 +212,8 @@ describe('POST /api/auth/refresh', () => {
     jest.spyOn(RefreshSession, 'findOneAndUpdate')
       .mockResolvedValue(null)
 
+    const revokeMock = jest.spyOn(RefreshSession, 'updateOne').mockResolvedValue({ modifiedCount: 0 })
+
     const res = await request(app)
       .post('/api/auth/refresh')
       .set('Origin', allowedOrigin)
@@ -216,6 +221,18 @@ describe('POST /api/auth/refresh', () => {
 
     expect(res.status).toBe(401)
     expect(res.headers['set-cookie']).toBeUndefined()
+
+    // A token that no longer matches its live session is treated as stolen: the session ends,
+    // unless it was rotated in the last few seconds (two tabs refreshing at once).
+    const [filter, update] = revokeMock.mock.calls[0]
+    expect(filter).toEqual(expect.objectContaining({
+      _id: sessionId,
+      userId,
+      revokedAt: null,
+      tokenHash: { $ne: hashToken(token) },
+    }))
+    expect(filter.updatedAt.$lt.getTime()).toBeLessThanOrEqual(Date.now() - 30000)
+    expect(update.$set.revokedAt).toBeInstanceOf(Date)
   })
 
   it('rejects refresh when the user no longer exists', async () => {

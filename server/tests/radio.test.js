@@ -80,6 +80,11 @@ describe('Radio Browser client: stream address (HTTPS only)', () => {
     ['an IP address host', 'http://203.0.113.7/live'],
     ['an IPv6 host', 'http://[2001:db8::1]/live'],
     ['a non-standard port', 'http://stream.example.com:3690/live'],
+  ])('gives %s no https address, so it plays only through the proxy (T2.03)', (_label, url) => {
+    expect(radioBrowser.playableStream(url, false)).toEqual({ streamUrl: null, streamUpgraded: false })
+  })
+
+  test.each([
     ['an http HLS stream', 'http://stream.example.com/live.m3u8', true],
     ['another scheme', 'ftp://stream.example.com/live'],
     ['credentials in the address', 'https://user:pass@stream.example.com/live'],
@@ -123,7 +128,7 @@ describe('Radio Browser client: mapping', () => {
   })
 
   test.each([
-    ['no stream the site can play', { url_resolved: 'http://203.0.113.7/live', url: '' }],
+    ['no stream the site can play', { url_resolved: 'http://203.0.113.7/live.m3u8', url: '', hls: 1 }],
     ['an invalid UUID', { stationuuid: '123' }],
     ['no name', { name: '   ' }],
   ])('returns null for %s', (_label, overrides) => {
@@ -163,7 +168,7 @@ describe('Radio Browser client: servers and requests', () => {
 
   test('leaves out stations the site cannot play over HTTPS', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(
-      jsonResponse([rawStation(), rawStation({ stationuuid: OTHER_UUID, url_resolved: 'http://203.0.113.7/live', url: '' })]),
+      jsonResponse([rawStation(), rawStation({ stationuuid: OTHER_UUID, url_resolved: 'http://203.0.113.7/live.m3u8', url: '', hls: 1 })]),
     )
     const items = await makeClient(fetchImpl).searchStations({ limit: 20, offset: 0 })
     expect(items.map((item) => item.radioBrowserUuid)).toEqual([UUID])
@@ -265,6 +270,7 @@ describe('GET /api/radio/stations', () => {
         name: 'Example FM',
         streamUrl: 'https://stream.example.com/live',
         streamUpgraded: false,
+        proxyStreamUrl: null,
         homepage: 'https://example.com/',
         favicon: 'https://example.com/logo.png',
         countryCode: 'AU',
@@ -482,7 +488,7 @@ describe('POST /api/admin/radio/stations (featured list)', () => {
   test('answers 400 when the station has no stream the site can play over HTTPS', async () => {
     const cookie = signIn('admin')
     jest.spyOn(Station, 'exists').mockResolvedValue(null)
-    jest.spyOn(radioBrowser, 'getStation').mockResolvedValue({ raw: rawStation({ url_resolved: 'http://203.0.113.7/live', url: '' }) })
+    jest.spyOn(radioBrowser, 'getStation').mockResolvedValue({ raw: rawStation({ url_resolved: 'http://203.0.113.7/live.m3u8', url: '', hls: 1 }) })
     jest.spyOn(Station, 'create')
     const res = await request(app).post(endpoint).set('Origin', ORIGIN).set('Cookie', cookie).send({ radioBrowserUuid: UUID })
     expect(res.status).toBe(400)
@@ -568,7 +574,7 @@ describe('DELETE /api/admin/radio/stations/:id', () => {
 describe('Station model', () => {
   test('requires the fields in the data model', async () => {
     const err = await new Station({}).validate().catch((e) => e)
-    for (const field of ['radioBrowserUuid', 'name', 'streamUrl', 'addedBy']) {
+    for (const field of ['radioBrowserUuid', 'name', 'addedBy']) {
       expect(err.errors[field]).toBeDefined()
     }
   })
