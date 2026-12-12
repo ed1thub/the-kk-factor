@@ -10,7 +10,12 @@ const {
 const { ManagedIdentityCredential } = require('@azure/identity')
 const env = require('../config/env')
 
+const DELEGATION_KEY_LIFETIME_MS = 60 * 60 * 1000
+const DELEGATION_KEY_REFRESH_MARGIN_MS = 2 * 60 * 1000
+
 let serviceClient
+let cachedDelegationKey
+let pendingDelegationKey
 
 function storageUnavailable() {
   const error = new Error('Media storage is unavailable')
@@ -54,6 +59,60 @@ function getContainerClient() {
   return getServiceClient().getContainerClient(
     env.azureStorageContainer,
   )
+}
+
+function canReuseDelegationKey(key, startsOn, expiresOn) {
+  if (!key) {
+    return false
+  }
+
+  const keyStart = new Date(key.signedStartsOn).getTime()
+  const keyExpiry = new Date(key.signedExpiresOn).getTime()
+
+  return (
+    keyStart <= startsOn.getTime() &&
+    keyExpiry >=
+      expiresOn.getTime() + DELEGATION_KEY_REFRESH_MARGIN_MS
+  )
+}
+
+// Reuse one delegation key for multiple short-lived SAS URLs.
+// Concurrent requests share the same Azure key request.
+async function getDelegationKey(client, startsOn, expiresOn) {
+  if (
+    canReuseDelegationKey(
+      cachedDelegationKey,
+      startsOn,
+      expiresOn,
+    )
+  ) {
+    return cachedDelegationKey
+  }
+
+  if (!pendingDelegationKey) {
+    const keyExpiresOn = new Date(
+      Date.now() + DELEGATION_KEY_LIFETIME_MS,
+    )
+
+    pendingDelegationKey = client
+      .getUserDelegationKey(startsOn, keyExpiresOn)
+      .then((key) => {
+        cachedDelegationKey = key
+        return key
+      })
+      .finally(() => {
+        pendingDelegationKey = undefined
+      })
+  }
+
+  const key = await pendingDelegationKey
+
+  // Never issue a SAS URL beyond the key's validity period.
+  if (!canReuseDelegationKey(key, startsOn, expiresOn)) {
+    throw storageUnavailable()
+  }
+
+  return key
 }
 
 // Upload a previously validated file.
@@ -109,10 +168,11 @@ async function generateReadUrl(blobName) {
     }
 
     // Azure uses managed identity and a user delegation key.
-    const delegationKey = await client.getUserDelegationKey(
+    const delegationKey = await getDelegationKey(
+      client,
       startsOn,
       expiresOn,
-    )
+   )
 
     const sasToken = generateBlobSASQueryParameters(
       {
