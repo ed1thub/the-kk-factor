@@ -565,9 +565,14 @@
 
         const tracks = ['Track title one', 'Track title two', 'Track title three', 'Track title four', 'Track title five'];
 
+        // Survives route changes, like the player bar.
+        let currentTrack = 0;
+
+        const queueLabel = (i, on) => `${i + 1}. ${tracks[i]}${on ? ' (current)' : ''}`;
+
         function music() {
             const queue = tracks.map((t, i) => `
-                <li><button data-track="${i}" ${i === 0 ? 'aria-current="true"' : ''}>${i + 1}. ${t}${i === 0 ? ' (current)' : ''}</button></li>`).join('');
+                <li><button data-track="${i}" ${i === currentTrack ? 'aria-current="true"' : ''}>${queueLabel(i, i === currentTrack)}</button></li>`).join('');
 
             return `
                 ${section('MUSIC')}
@@ -576,9 +581,9 @@
                     <div>
                         <div class="panel">
                             ${image()}
-                            <h3 id="npTitle">Track title one</h3>
+                            <h3 id="npTitle">${tracks[currentTrack]}</h3>
                             <p class="meta">Artist name</p>
-                            <p class="meta">Licence: name | Source | Attribution</p>
+                            <p class="meta">Licence: name | <a href="#music">Source</a> | Attribution</p>
 
                             <label class="field">Seek
                                 <input type="range" min="0" max="100" value="20">
@@ -644,10 +649,10 @@
 
         const home = () => `
             ${section('HOME')}
-            <div class="breaking" aria-label="Developing news">
+            <section class="breaking" aria-label="Developing news">
                 <strong>BREAKING</strong>
                 <ul>${[1, 2, 3, 4].map(n => `<li><a href="index.html#article">Developing headline ${n}</a> <span class="meta">00:0${n}</span></li>`).join('')}</ul>
-            </div>
+            </section>
             <div class="split">
                 <div>
                     ${story('', 'Source name')}
@@ -719,7 +724,7 @@
             <div class="table-wrap"><table>
                 <caption>Articles</caption>
                 <thead><tr>${['Title', 'Category', 'Status', 'Author', 'Updated', 'Actions'].map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead>
-                <tbody>${statuses.map((st, i) => `<tr><th scope="row">Article title ${i + 1}</th><td>Category</td><td>${st}</td><td>Author name</td><td>00/00/0000</td><td><a class="btn" href="#admin/edit">Edit</a> <button type="button" data-cms="preview">Preview</button></td></tr>`).join('')}</tbody>
+                <tbody>${statuses.map((st, i) => `<tr><th scope="row">Article title ${i + 1}</th><td>Category</td><td>${st}</td><td>Author name</td><td>00/00/0000</td><td><a class="btn" href="#admin/edit">Edit</a> <a class="btn" href="#admin/edit">Preview in editor</a></td></tr>`).join('')}</tbody>
             </table></div>`);
 
         const adminEdit = () => cmsShell(`
@@ -754,6 +759,7 @@
             ${section('MEDIA LIBRARY')}
             <form class="panel">
                 <label class="field">File <input type="file"></label>
+                <label class="field">Alt text <input class="wide" type="text"></label>
                 <p class="meta">Allowed: JPG, PNG, WebP; max N MB</p>
                 <button type="button" data-cms="upload">Upload</button>
             </form>
@@ -762,6 +768,7 @@
                 <div class="media-item">
                     <div class="image">IMAGE PLACEHOLDER</div>
                     <p><strong>${f}</strong></p>
+                    <p class="meta">Alt text: description placeholder</p>
                     <p class="meta">Type: image/jpeg | Size: 0 KB</p>
                     <p class="meta">Uploaded by: Name | 00/00/0000</p>
                     <div class="acts"><button type="button" data-cms="copy">Copy link</button><button type="button" data-del>Delete</button></div>
@@ -805,7 +812,7 @@
                 key = sub ? `${page}/${sub}` : page,
                 pick = k => Object.hasOwn(routes, k) ? routes[k] : null;
 
-            document.body.classList.toggle('cms', page === 'admin');
+            document.body.classList.toggle('cms', page === 'admin' && sub !== 'forbidden');
             toggle(false);
             document.getElementById('searchFeedback').textContent = '';
 
@@ -832,16 +839,24 @@
                 screen.querySelectorAll('[data-track]').forEach(q => {
                     const on = q === b;
 
-                    q.toggleAttribute('aria-current', on);
-                    if (on) q.setAttribute('aria-current', 'true');
-                    q.textContent = `${Number(q.dataset.track) + 1}. ${tracks[Number(q.dataset.track)]}${on ? ' (current)' : ''}`;
+                    if (on) q.setAttribute('aria-current', 'true'); else q.removeAttribute('aria-current');
+                    q.textContent = queueLabel(Number(q.dataset.track), on);
                 });
+                currentTrack = i;
                 document.getElementById('npTitle').textContent = tracks[i];
                 setPlayer(`Playing: ${tracks[i]}`, 'Music');
             } else if (b.id === 'savePlaylist') {
                 document.getElementById('saveFeedback').textContent =
                     'Log in to save playlists. Nothing was saved in this wireframe.';
             }
+        });
+
+        // On #radio the link's target is the current hash, so no hashchange fires; render again by hand.
+        screen.addEventListener('click', e => {
+            if (!e.target.closest('#tryAnother')) return;
+
+            setPlayer('Nothing playing');
+            if (location.hash === '#radio') { e.preventDefault(); render(); }
         });
 
         // CMS buttons. Delete asks inline; no browser dialog is used.

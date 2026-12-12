@@ -105,8 +105,8 @@ The 14 approved stories cover every requirement above except one new request fro
 | T1.05 Architecture, topology and CMS workflow diagrams | Done: [docs/architecture](architecture/) follows Q1 and Q8 |
 | T1.06 ER / data model | Done: [docs/architecture/data-model.md](architecture/data-model.md). User from T1.08; Article and Category from the OpenAPI contract and Q2, Q3; playlists and saved articles (Q5), media (Q6), stations (Q7), live updates (Q8) and schedules (Q9) |
 | T1.07 Wireframes (five key screens) | Done: [docs/wireframes/](wireframes/) (Home, Category, Article, Login and Registration) follow FR-01, FR-02, the roles in Section 5 and Q2, Q4, Q10 |
-| T2.18 Wireframes (Sprint 2 screens) | Drafted 12/12/2026, Product Owner sign-off due 14/12/2026: [docs/wireframes/sprint-2.html](wireframes/sprint-2.html) (radio, music player, home page, Business market panel and CMS screens) follows US-05 to US-08 and Q1, Q5, Q6, Q10 |
 | T1.23 Threat model | Done: [docs/security/threat-model.md](security/threat-model.md) |
+| T2.18 Wireframes (Sprint 2 screens) | Drafted 12/12/2026, Product Owner sign-off due 14/12/2026: [docs/wireframes/sprint-2.html](wireframes/sprint-2.html) (radio, music player, home page, Business market panel and CMS screens) follows US-05 to US-08 and US-15, and Q1, Q5, Q6, Q10 |
 
 Changes to these requirements follow change control: a new request goes to the Product Backlog for the client to prioritise, and this document is updated when it is accepted.
 
