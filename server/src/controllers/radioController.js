@@ -104,74 +104,93 @@ async function streamStation(req, res) {
     return res.status(503).json({ error: 'Too many stations are playing through the proxy. Please try again shortly.' })
   }
 
-  let found
-  try {
-    found = await radioBrowser.getStation(id)
-  } catch (err) {
-    if (err instanceof radioBrowser.RadioBrowserError) {
-      console.warn(`[radio] Station lookup failed: ${err.message}`)
-      return res.status(503).json(UNAVAILABLE)
-    }
-    throw err
-  }
-  if (!found) {
-    return res.status(404).json({ error: 'Not found' })
-  }
-
-  const raw = found.raw
-  const address = raw.url_resolved || raw.url
-  if (raw.hls === 1 || raw.hls === true) {
-    return res.status(400).json({ error: 'HLS stations are not relayed' })
-  }
-  if (typeof address !== 'string' || !address.startsWith('http://')) {
-    return res.status(400).json({ error: 'This station plays directly over HTTPS' })
-  }
-
-  // Count the slot before connecting, so parallel requests cannot pass the cap together.
+  // Reserve the slot in the same step as the check (no await between them), so parallel
+  // requests cannot pass the cap together. release() frees it exactly once, on every path:
+  // an early answer, a failure, the listener leaving (even while connecting) or the station stopping.
   activeStreams += 1
-  let stream
-  try {
-    stream = await streamProxy.openStream(address)
-  } catch (err) {
-    activeStreams -= 1
-    if (err instanceof streamProxy.StreamError) {
-      console.warn(`[radio] Stream proxy failed for ${id}: ${err.message}`)
-      return res.status(502).json({ error: 'The station stream could not be reached' })
-    }
-    throw err
-  }
-
-  const { body, contentType } = stream
+  let body = null
   let released = false
   function release() {
     if (released) return
     released = true
     activeStreams -= 1
-    body.destroy()
+    body?.destroy()
   }
-  // The listener leaving, or the station stopping, ends both sides.
   res.on('close', release)
-  body.on('close', () => {
-    release()
-    res.end()
-  })
 
-  res.set({
-    'Content-Type': contentType,
-    'Cache-Control': 'no-store',
-    // The audio element on the site loads this from the API's own address (another origin
-    // on Azure), which Helmet's default same-origin policy would block.
-    'Cross-Origin-Resource-Policy': 'cross-origin',
-  })
-  // Send the headers now, so the player knows the stream started before the first audio arrives.
-  res.status(200).flushHeaders()
-  body.pipe(res)
-  body.resume()
-  return undefined
+  try {
+    let found
+    try {
+      found = await radioBrowser.getStation(id)
+    } catch (err) {
+      if (err instanceof radioBrowser.RadioBrowserError) {
+        console.warn(`[radio] Station lookup failed: ${err.message}`)
+        return res.status(503).json(UNAVAILABLE)
+      }
+      throw err
+    }
+    if (!found) {
+      return res.status(404).json({ error: 'Not found' })
+    }
+
+    const raw = found.raw
+    const address = raw.url_resolved || raw.url
+    if (raw.hls === 1 || raw.hls === true) {
+      return res.status(400).json({ error: 'HLS stations are not relayed' })
+    }
+    if (typeof address !== 'string' || !address.startsWith('http://')) {
+      return res.status(400).json({ error: 'This station plays directly over HTTPS' })
+    }
+
+    let stream
+    try {
+      stream = await streamProxy.openStream(address)
+    } catch (err) {
+      if (err instanceof streamProxy.StreamError) {
+        console.warn(`[radio] Stream proxy failed for ${id}: ${err.message}`)
+        return res.status(502).json({ error: 'The station stream could not be reached' })
+      }
+      throw err
+    }
+
+    body = stream.body
+    // The listener left while the station was connecting: close the station at once.
+    if (released || res.destroyed) {
+      release()
+      body.destroy()
+      return undefined
+    }
+    // The station stopping, or an error on either side, ends both.
+    body.on('close', () => {
+      release()
+      res.end()
+    })
+    res.on('error', release)
+
+    res.set({
+      'Content-Type': stream.contentType,
+      'Cache-Control': 'no-store',
+      // The audio element on the site loads this from the API's own address (another origin
+      // on Azure), which Helmet's default same-origin policy would block.
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    })
+    // Send the headers now, so the player knows the stream started before the first audio arrives.
+    res.status(200).flushHeaders()
+    body.pipe(res)
+    body.resume()
+    return undefined
+  } finally {
+    // Every answer except a running stream frees the slot here; a running stream frees it on close.
+    if (!body || released) release()
+  }
 }
 
 function resetStreamCount() {
   activeStreams = 0
+}
+
+function activeStreamCount() {
+  return activeStreams
 }
 
 // POST /api/admin/radio/stations (T2.01), Admin only.
@@ -239,5 +258,6 @@ module.exports = {
   streamStation,
   resetClickLog,
   resetStreamCount,
+  activeStreamCount,
   MAX_ACTIVE_STREAMS,
 }

@@ -115,7 +115,11 @@ describe('Stream client (T2.03)', () => {
   test('isPublicAddress accepts public addresses only', () => {
     expect(streamProxy.isPublicAddress('8.8.8.8')).toBe(true)
     expect(streamProxy.isPublicAddress('2606:4700:4700::1111')).toBe(true)
-    for (const address of ['127.0.0.1', '10.0.0.1', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fe80::1', 'fd00::1', 'not-an-ip']) {
+    for (const address of [
+      '127.0.0.1', '10.0.0.1', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '192.88.99.1',
+      '::1', '::', 'fe80::1', 'fd00::1', 'ff02::1', '::127.0.0.1', '::ffff:7f00:1', '64:ff9b::7f00:1',
+      '2002:7f00:1::1', '2001:0:4136:e378::1', '2001:db8::1', 'not-an-ip',
+    ]) {
       expect(streamProxy.isPublicAddress(address)).toBe(false)
     }
   })
@@ -214,6 +218,42 @@ describe('GET /api/radio/stream/:id (T2.03)', () => {
     jest.spyOn(radioBrowser, 'getStation').mockRejectedValue(new radioBrowser.RadioBrowserError('down'))
     const res = await request(app).get(endpoint)
     expect(res.status).toBe(503)
+  })
+
+  test('frees the slot when the listener leaves while the station is still connecting', async () => {
+    knownStation()
+    let finishConnecting
+    const body = new PassThrough()
+    jest.spyOn(streamProxy, 'openStream').mockImplementation(() => new Promise((resolve) => {
+      finishConnecting = () => resolve({ contentType: 'audio/mpeg', body })
+    }))
+    const server = app.listen(0)
+    const { port } = server.address()
+    const http = require('node:http')
+    const req = http.get(`http://127.0.0.1:${port}${endpoint}`, { agent: false })
+    req.on('error', () => {})
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    req.destroy()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    finishConnecting()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(body.destroyed).toBe(true)
+    // All slots are free again: a full set of streams can still start.
+    const { activeStreamCount } = require('../src/controllers/radioController')
+    expect(activeStreamCount()).toBe(0)
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+  })
+
+  test('frees the slot on every early answer', async () => {
+    const { activeStreamCount } = require('../src/controllers/radioController')
+    knownStation(rawStation({ url_resolved: 'https://stream.example.com/live' }))
+    expect((await request(app).get(endpoint)).status).toBe(400)
+    jest.spyOn(streamProxy, 'openStream').mockRejectedValue(new streamProxy.StreamError('down'))
+    knownStation()
+    expect((await request(app).get(endpoint)).status).toBe(502)
+    expect(activeStreamCount()).toBe(0)
   })
 
   test(`answers 503 with Retry-After once ${MAX_ACTIVE_STREAMS} streams are playing, and frees a slot when one ends`, async () => {

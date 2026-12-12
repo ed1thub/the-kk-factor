@@ -27,12 +27,18 @@ const blocked = new net.BlockList()
 for (const [address, prefix] of [
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
   ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15],
-  ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
+  ['198.51.100.0', 24], ['203.0.113.0', 24], ['192.88.99.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
 ]) blocked.addSubnet(address, prefix, 'ipv4')
-for (const [address, prefix] of [
-  ['::', 128], ['::1', 128], ['64:ff9b::', 96], ['100::', 64],
-  ['2001:db8::', 32], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
-]) blocked.addSubnet(address, prefix, 'ipv6')
+
+// IPv6: only global unicast (2000::/3) is allowed. Inside it, ranges that carry or relay
+// another address are refused: Teredo and other IETF special uses (2001::/23, which also covers
+// 2001::/32 and ORCHID), documentation (2001:db8::/32) and 6to4 (2002::/16), so a private
+// IPv4 address cannot be reached through an IPv6 form. IPv4-mapped forms are turned into IPv4 first.
+const globalUnicast = new net.BlockList()
+globalUnicast.addSubnet('2000::', 3, 'ipv6')
+for (const [address, prefix] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16]]) {
+  blocked.addSubnet(address, prefix, 'ipv6')
+}
 
 function isPublicAddress(value) {
   // Turns an IPv4-mapped IPv6 address (::ffff:127.0.0.1) into plain IPv4 before the check.
@@ -40,7 +46,7 @@ function isPublicAddress(value) {
   if (!address) return false
   const family = net.isIP(address)
   if (family === 4) return !blocked.check(address, 'ipv4')
-  if (family === 6) return !blocked.check(address, 'ipv6')
+  if (family === 6) return globalUnicast.check(address, 'ipv6') && !blocked.check(address, 'ipv6')
   return false
 }
 
