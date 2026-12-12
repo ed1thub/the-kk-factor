@@ -229,7 +229,7 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 - Twenty failed login attempts per IP address trigger a 15-minute cooldown.
 - Each attempt is counted atomically before the password is checked, so parallel requests get at most five password checks per email address (T2.15). A successful login gives back its IP attempt and clears the email counter, unless other failures were counted after it.
 - HTTP 429 responses include a Retry-After header.
-- Per-IP rate limits (T2.15): 300 requests a minute on every API route, 20 registrations an hour, 30 radio searches, 30 radio stream starts and 30 Guardian article requests a minute, each counted separately.
+- Per-IP rate limits (T2.15; built on express-rate-limit since the T1.20 audit, with `RateLimit` and `RateLimit-Policy` headers): 300 requests a minute on every API route, 20 registrations an hour, 30 radio searches, 30 radio stream starts and 30 Guardian article requests a minute, each counted separately.
 - Security headers (T2.15): a Content-Security-Policy without inline code, HSTS, frame, referrer and permissions policies on the site; a deny-all CSP on the JSON API. Details in [docs/staging.md](docs/staging.md) Section 3.
 - MongoDB unique and TTL indexes.
 
