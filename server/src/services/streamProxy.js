@@ -77,8 +77,9 @@ function parseHead(text) {
 // Connects to an http stream address and waits for its headers.
 // Resolves with { contentType, body }, where body is the socket positioned at the audio and
 // paused: pipe it, or call resume(), to start the audio.
-// Tests pass their own lookup and address check to reach a local test server.
-async function openStream(address, { lookup = (host) => dns.lookup(host, { all: true }), isAllowedAddress = isPublicAddress } = {}) {
+// Tests pass their own lookup and address check to reach a local test server. An aborted
+// signal (the listener left) closes the connection at once.
+async function openStream(address, { lookup = (host) => dns.lookup(host, { all: true }), isAllowedAddress = isPublicAddress, signal } = {}) {
   let url
   try {
     url = new URL(address)
@@ -112,9 +113,15 @@ async function openStream(address, { lookup = (host) => dns.lookup(host, { all: 
     let head = Buffer.alloc(0)
 
     function fail(message) {
+      signal?.removeEventListener('abort', onAbort)
       socket.destroy()
       reject(new StreamError(message))
     }
+    function onAbort() {
+      fail('The listener left')
+    }
+    if (signal?.aborted) return fail('The listener left')
+    signal?.addEventListener('abort', onAbort, { once: true })
 
     socket.setTimeout(CONNECT_TIMEOUT_MS, () => fail('The station did not answer in time'))
     socket.once('error', (err) => fail(`Connection failed (${err.code || err.message})`))
@@ -149,6 +156,7 @@ async function openStream(address, { lookup = (host) => dns.lookup(host, { all: 
       socket.setTimeout(IDLE_TIMEOUT_MS, () => socket.destroy())
       const rest = head.subarray(end + 4)
       if (rest.length) socket.unshift(rest)
+      signal?.removeEventListener('abort', onAbort)
       resolve({ contentType, body: socket })
     })
   })

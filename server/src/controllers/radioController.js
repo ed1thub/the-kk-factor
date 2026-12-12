@@ -105,18 +105,24 @@ async function streamStation(req, res) {
   }
 
   // Reserve the slot in the same step as the check (no await between them), so parallel
-  // requests cannot pass the cap together. release() frees it exactly once, on every path:
-  // an early answer, a failure, the listener leaving (even while connecting) or the station stopping.
+  // requests cannot pass the cap together. release() frees it exactly once: on an early answer,
+  // a failure, or when a running stream ends. A listener who leaves while the station is still
+  // connecting aborts the connection, and the slot is freed only once that attempt has settled,
+  // so quick open-and-close requests cannot pile up outbound connections.
   activeStreams += 1
   let body = null
   let released = false
+  const listenerLeft = new AbortController()
   function release() {
     if (released) return
     released = true
     activeStreams -= 1
     body?.destroy()
   }
-  res.on('close', release)
+  res.on('close', () => {
+    if (body) release()
+    else listenerLeft.abort()
+  })
 
   try {
     let found
@@ -144,8 +150,9 @@ async function streamStation(req, res) {
 
     let stream
     try {
-      stream = await streamProxy.openStream(address)
+      stream = await streamProxy.openStream(address, { signal: listenerLeft.signal })
     } catch (err) {
+      if (listenerLeft.signal.aborted) return undefined
       if (err instanceof streamProxy.StreamError) {
         console.warn(`[radio] Stream proxy failed for ${id}: ${err.message}`)
         return res.status(502).json({ error: 'The station stream could not be reached' })
@@ -154,10 +161,9 @@ async function streamStation(req, res) {
     }
 
     body = stream.body
-    // The listener left while the station was connecting: close the station at once.
-    if (released || res.destroyed) {
+    // The listener left just as the station answered: close the station at once.
+    if (listenerLeft.signal.aborted || res.destroyed) {
       release()
-      body.destroy()
       return undefined
     }
     // The station stopping, or an error on either side, ends both.
@@ -180,8 +186,9 @@ async function streamStation(req, res) {
     body.resume()
     return undefined
   } finally {
-    // Every answer except a running stream frees the slot here; a running stream frees it on close.
-    if (!body || released) release()
+    // Every outcome except a running stream frees the slot here, after the connection attempt
+    // has settled; a running stream frees it when it closes.
+    if (!body || released || listenerLeft.signal.aborted) release()
   }
 }
 

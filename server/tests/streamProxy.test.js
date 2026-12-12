@@ -78,6 +78,17 @@ describe('Stream client (T2.03)', () => {
     await expect(streamProxy.openStream(`http://radio.example.com:${port}/`, allowLocal)).rejects.toThrow(message)
   })
 
+  test('closes the connection when the listener leaves while connecting', async () => {
+    // A station that accepts the connection but never answers.
+    server = net.createServer(() => {})
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const { port } = server.address()
+    const controller = new AbortController()
+    const opening = streamProxy.openStream(`http://radio.example.com:${port}/`, { ...allowLocal, signal: controller.signal })
+    setTimeout(() => controller.abort(), 50)
+    await expect(opening).rejects.toThrow(/listener left/)
+  })
+
   test('fails when the station closes before sending headers', async () => {
     server = net.createServer((socket) => socket.end())
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -166,7 +177,7 @@ describe('GET /api/radio/stream/:id (T2.03)', () => {
     expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin')
     expect(res.body).toBe('AUDIO')
     // The address comes from Radio Browser, never from the request.
-    expect(streamProxy.openStream).toHaveBeenCalledWith('http://203.0.113.7:8000/live')
+    expect(streamProxy.openStream).toHaveBeenCalledWith('http://203.0.113.7:8000/live', { signal: expect.any(AbortSignal) })
   })
 
   test('answers 404 for a station the site has not shown, without calling Radio Browser', async () => {
@@ -220,11 +231,14 @@ describe('GET /api/radio/stream/:id (T2.03)', () => {
     expect(res.status).toBe(503)
   })
 
-  test('frees the slot when the listener leaves while the station is still connecting', async () => {
+  test('a listener leaving while the station connects aborts it, and the slot is freed only once it settles', async () => {
+    const { activeStreamCount } = require('../src/controllers/radioController')
     knownStation()
     let finishConnecting
+    let signal
     const body = new PassThrough()
-    jest.spyOn(streamProxy, 'openStream').mockImplementation(() => new Promise((resolve) => {
+    jest.spyOn(streamProxy, 'openStream').mockImplementation((_address, options) => new Promise((resolve) => {
+      signal = options.signal
       finishConnecting = () => resolve({ contentType: 'audio/mpeg', body })
     }))
     const server = app.listen(0)
@@ -235,12 +249,13 @@ describe('GET /api/radio/stream/:id (T2.03)', () => {
     await new Promise((resolve) => setTimeout(resolve, 100))
     req.destroy()
     await new Promise((resolve) => setTimeout(resolve, 50))
+    // The connection attempt is told to stop, but its slot stays counted until it settles.
+    expect(signal.aborted).toBe(true)
+    expect(activeStreamCount()).toBe(1)
+
     finishConnecting()
     await new Promise((resolve) => setTimeout(resolve, 50))
-
     expect(body.destroyed).toBe(true)
-    // All slots are free again: a full set of streams can still start.
-    const { activeStreamCount } = require('../src/controllers/radioController')
     expect(activeStreamCount()).toBe(0)
     server.closeAllConnections()
     await new Promise((resolve) => server.close(resolve))
