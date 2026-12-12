@@ -11,6 +11,7 @@ import Category from "./pages/Category";
 import Article from "./pages/Article";
 import ExternalArticle from "./pages/ExternalArticle";
 import BreakingNews from "./pages/BreakingNews";
+import Music from "./pages/Music";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 
@@ -40,6 +41,8 @@ export default function App() {
             path="breaking-news"
             element={<BreakingNews />}
           />
+
+          <Route path="music" element={<Music />} />
 
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />
