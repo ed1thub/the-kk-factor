@@ -54,7 +54,8 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
 | [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
-| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news added in T2.22, radio stations in T2.01) |
+| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news T2.22, radio T2.01/T2.03, media T2.12) |
+| [server/docs/media-setup.md](server/docs/media-setup.md) | Private media storage, local Azurite setup and integration tests (T2.12) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20); the Sprint 2 test cases are not added yet (Section 1 of the plan) |
@@ -122,11 +123,11 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, admin, news, external news and radio)
-    controllers/    Request handlers (health, auth, admin, news, external news and radio)
+    routes/         Route files, mounted under /api (health, auth, admin, news, external news, radio and media)
+    controllers/    Request handlers (health, auth, admin, news, external news, radio and media)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
-    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle and Station)
-    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01)
+    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station and Media)
+    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); blob storage and media reference/removal services (T2.12)
     utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
   scripts/          One-off scripts such as the database seed
   integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
@@ -175,6 +176,22 @@ Public and read-only; no login needed. Only published articles are returned.
 | GET | `/api/categories` | List categories in navigation order |
 | GET | `/api/articles?category=&page=&limit=&breaking=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10); `breaking=true` returns only breaking news (any other value returns 400) |
 | GET | `/api/articles/{id}` | Read one published article (404 if missing or not published) |
+
+### Private media storage (T2.12)
+
+Core API for authorised Admins and Editors; storage defaults to disabled until configured.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | `/api/media` | Multipart upload (`file`, optional `kind` and `altText`); requires allowlisted Origin; returns 201 |
+| GET | `/api/media?kind=&search=&page=&limit=` | Active media list, literal filename search, default 10 per page (maximum 50) |
+| GET | `/api/media/{id}` | Media metadata and a fresh read-only signed URL |
+
+- Images: JPEG, PNG and WebP, 5 MiB limit. Audio: MP3, 20 MiB parser ceiling (use files below the ceiling until exact boundary acceptance is verified). MIME type, binary signature and extension must match.
+- Files live in a private container; MongoDB stores metadata. Clients store Media IDs, not SAS URLs. Public published-article responses use signed `imageUrl` or null if no active image can be signed. Signed responses use `Cache-Control: no-store`.
+- Azure SAS URLs are HTTPS-only, read-only and valid for 15 minutes from generation. The runtime managed identity obtains a delegation key cached per server process; concurrent requests share key retrieval. Local Azurite uses its development key.
+- Configure `AZURE_STORAGE_MODE`, `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_CONTAINER` in the existing local `server/.env` or App Service settings. See [local media setup and tests](server/docs/media-setup.md) and [staging configuration](docs/staging.md). Azure runtime configuration and verification are pending.
+- Internal `mediaRemoval.js` is included but no DELETE route is exposed until both CMS and Track transactional reference protection is integrated and verified. Media library UI and CMS write workflows are separate tasks.
 
 ### External news (T2.22)
 

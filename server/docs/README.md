@@ -3,8 +3,8 @@
 The OpenAPI 3.0.3 specification is available in
 [openapi.yaml](./openapi.yaml).
 
-This specification defines the Sprint 1 API contract
-for The KK Factor online news portal (T1.22).
+This specification defines the API contract for The KK Factor online news
+portal (T1.22), extended as Sprint 2 endpoints are implemented.
 
 ## API coverage
 
@@ -18,6 +18,7 @@ for The KK Factor online news portal (T1.22).
 - Request and response schemas
 - HTTP status codes and error responses
 - JWT cookie-based authentication
+- Protected media upload, listing and retrieval with temporary signed URLs (T2.12)
 
 ## Implementation status
 
@@ -37,6 +38,13 @@ for The KK Factor online news portal (T1.22).
 | GET /api/radio/stations, GET /api/radio/stations/featured, POST /api/radio/stations/{id}/click | T2.01 | Implemented |
 | POST /api/admin/radio/stations, DELETE /api/admin/radio/stations/{id} (Admin only) | T2.01 | Implemented |
 | GET /api/radio/stream/{id} (HTTPS stream proxy) | T2.03 | Implemented |
+| POST /api/media | T2.12 | Implemented (Admin/Editor) |
+| GET /api/media | T2.12 | Implemented (Admin/Editor) |
+| GET /api/media/{id} | T2.12 | Implemented (Admin/Editor) |
+
+## Media (T2.12)
+
+See [media-setup.md](./media-setup.md) for local Azurite, upload validation, signed URL expiry, staging configuration and integration testing. Storage defaults to disabled. Uploads require an allowlisted Origin and all three operations require an active Admin/Editor session. No media DELETE route is registered; CMS and Track transactional reference checks must be verified before it is enabled. Azure deployment verification is pending.
 
 ## Authentication and security (T1.09)
 
