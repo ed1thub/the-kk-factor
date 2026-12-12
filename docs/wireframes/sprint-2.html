@@ -297,6 +297,8 @@
             }
         }
 
+        /* .btn sets display, which would otherwise override the hidden attribute */
+        [hidden] { display: none !important }
         .btn { display: inline-block; border: 1px solid #888; padding: 8px 12px; text-decoration: none; background: white }
         button[aria-pressed="true"] { background: #333; color: white }
         .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
