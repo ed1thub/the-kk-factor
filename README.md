@@ -36,7 +36,7 @@ From the project proposal:
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
 - Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build, an `npm audit` dependency scan, a Gitleaks secret scan and CodeQL static analysis on every pull request; merges to `main` deploy to Azure staging)
 
-Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). Socket.IO and streaming are added in later sprints. This README is updated as each one lands.
+Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio API and stream proxy are in place (T2.01, T2.03); the radio page and player (T2.02, T2.04, T2.06) and Socket.IO (Sprint 3) are added later. This README is updated as each one lands.
 
 ## Repository structure
 
@@ -57,11 +57,11 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news added in T2.22, radio stations in T2.01) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
-| [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20) |
+| [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20); the Sprint 2 test cases are not added yet (Section 1 of the plan) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news and T2.01 radio stations |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning and T2.03 stream proxy |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 
 ## Local setup
@@ -229,7 +229,7 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 - Twenty failed login attempts per IP address trigger a 15-minute cooldown.
 - Each attempt is counted atomically before the password is checked, so parallel requests get at most five password checks per email address (T2.15). A successful login gives back its IP attempt and clears the email counter, unless other failures were counted after it.
 - HTTP 429 responses include a Retry-After header.
-- Per-IP rate limits (T2.15): 300 requests a minute on every API route, 20 registrations an hour, 30 radio searches and 30 Guardian article requests a minute.
+- Per-IP rate limits (T2.15; built on express-rate-limit since the T1.20 audit, with `RateLimit` and `RateLimit-Policy` headers): 300 requests a minute on every API route, 20 registrations an hour, 30 radio searches, 30 radio stream starts and 30 Guardian article requests a minute, each counted separately.
 - Security headers (T2.15): a Content-Security-Policy without inline code, HSTS, frame, referrer and permissions policies on the site; a deny-all CSP on the JSON API. Details in [docs/staging.md](docs/staging.md) Section 3.
 - MongoDB unique and TTL indexes.
 
@@ -290,7 +290,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (11/12/2026, T2.15 branch): locally, `npm test` passes 331 server tests with 1 skipped, across 14 of 15 test suites, and 4 client tests (`client/src/lib/api.test.js`, Node's built-in test runner, run by the same command). CI also runs the MongoDB integration cases (13 after T2.15). The skipped test is the wrapper for those native MongoDB integration cases, which run in CI. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
+Current status (12/12/2026, `main` after T2.03 and the T1.20 audit fix): locally, `npm test` passes 371 server tests with 1 skipped, across 15 of 16 test suites, and 4 client tests (`client/src/lib/api.test.js`, Node's built-in test runner, run by the same command). CI also runs the MongoDB integration cases (13 after T2.15). The skipped test is the wrapper for those native MongoDB integration cases, which run in CI. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 

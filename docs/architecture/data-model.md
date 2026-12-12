@@ -22,7 +22,7 @@ Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalA
 
 ## 2. Entities
 
-Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 11/12/2026.
+Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 12/12/2026.
 
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |

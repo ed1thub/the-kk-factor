@@ -36,7 +36,7 @@ async function register(req, res, next) {
   try {
     const { name, email, password } = req.body
 
-    const existingUser = await User.findOne({ email })
+    const existingUser = await User.findOne({ email: { $eq: email } })
 
     if (existingUser) {
       return res.status(409).json({
@@ -94,7 +94,7 @@ async function login(req, res, next) {
       })
     }
 
-    const user = await User.findOne({ email }).select('+passwordHash')
+    const user = await User.findOne({ email: { $eq: email } }).select('+passwordHash')
 
     const passwordMatches = user
       ? await user.comparePassword(password)

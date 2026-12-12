@@ -109,8 +109,16 @@ function sanitizeBody(html) {
 // text: tags are removed and the common entities decoded, and the words are not changed.
 function toPlainText(value) {
   if (typeof value !== 'string') return null
-  const text = value
-    .replace(/<[^>]*>/g, '')
+  // Tags are removed until a pass finds none, so no tag can be left behind (CodeQL
+  // js/incomplete-multi-character-sanitization).
+  let stripped = value
+  let previous
+  do {
+    previous = stripped
+    stripped = stripped.replace(/<[^>]*>/g, '')
+  } while (stripped !== previous)
+
+  const text = stripped
     .replace(/&nbsp;/g, ' ')
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;|&apos;/g, "'")

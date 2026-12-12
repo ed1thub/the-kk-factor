@@ -41,7 +41,7 @@ async function listArticles(req, res) {
   }
 
   if (category) {
-    const found = await Category.findOne({ slug: category }).select('_id').lean()
+    const found = await Category.findOne({ slug: { $eq: category } }).select('_id').lean()
 
     // An unknown category is not an error: it simply has no articles.
     if (!found) {

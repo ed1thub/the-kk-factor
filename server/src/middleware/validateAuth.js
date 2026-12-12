@@ -1,4 +1,6 @@
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// The domain is one or more dot-separated labels that cannot themselves contain a dot, so the
+// pattern has only one way to match and cannot backtrack polynomially (CodeQL js/polynomial-redos).
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
 
 function isValidBody(body, allowedFields) {
   return (

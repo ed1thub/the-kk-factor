@@ -101,18 +101,25 @@ describe('Rate limiting', () => {
     expect(Number(refused.headers['retry-after'])).toBeLessThanOrEqual(60)
   })
 
-  it('counts each address separately', async () => {
-    const limit = rateLimit({ windowMs: 60_000, max: 1 })
-    const respond = (ip) => {
-      let status = 200
-      const res = { set() {}, status(code) { status = code; return { json() {} } } }
-      limit({ ip }, res, () => {})
-      return status
-    }
+  // A test app that answers as if the request came from the address in the X-Test-Ip header.
+  function appFromAddress(limit) {
+    const testApp = express()
+    testApp.use((req, res, next) => {
+      Object.defineProperty(req, 'ip', { value: req.get('X-Test-Ip') })
+      next()
+    })
+    testApp.get('/', limit, (req, res) => res.json({ ok: true }))
+    testApp.use((err, req, res, _next) => res.status(err.status || 500).json({ error: err.message }))
+    return testApp
+  }
 
-    expect(respond('203.0.113.1')).toBe(200)
-    expect(respond('203.0.113.2')).toBe(200)
-    expect(respond('203.0.113.1')).toBe(429)
+  it('counts each address separately', async () => {
+    const testApp = appFromAddress(rateLimit({ windowMs: 60_000, max: 1 }))
+    const from = (ip) => request(testApp).get('/').set('X-Test-Ip', ip)
+
+    expect((await from('203.0.113.1')).status).toBe(200)
+    expect((await from('203.0.113.2')).status).toBe(200)
+    expect((await from('203.0.113.1')).status).toBe(429)
   })
 
   it('counts IPv6 addresses per /64 network, so changing address does not reset the count', () => {
@@ -124,11 +131,10 @@ describe('Rate limiting', () => {
     expect(limitKey({ ip: '::ffff:203.0.113.9' })).toBe('203.0.113.9')
   })
 
-  it('refuses a request whose address cannot be read with 400 instead of sharing one count', () => {
-    const limit = rateLimit({ windowMs: 60_000, max: 1 })
-    expect(() => limit({ ip: 'not-an-ip' }, {}, () => {})).toThrow(
-      expect.objectContaining({ status: 400 }),
-    )
+  it('refuses a request whose address cannot be read with 400 instead of sharing one count', async () => {
+    const testApp = appFromAddress(rateLimit({ windowMs: 60_000, max: 1 }))
+
+    expect((await request(testApp).get('/').set('X-Test-Ip', 'not-an-ip')).status).toBe(400)
   })
 
   it('starts counting again in the next window', async () => {
@@ -170,6 +176,25 @@ describe('Rate limiting', () => {
     }
 
     expect((await request(app).get('/api/external-news/article?id=bad')).status).toBe(429)
+  })
+
+  it('limits radio stream starts to 30 a minute per address', async () => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      expect((await request(app).get('/api/radio/stream/bad')).status).toBe(400)
+    }
+
+    expect((await request(app).get('/api/radio/stream/bad')).status).toBe(429)
+  })
+
+  it('counts radio searches, stream starts and Guardian articles separately', async () => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      await request(app).get('/api/radio/stations?limit=0')
+    }
+    expect((await request(app).get('/api/radio/stations?limit=0')).status).toBe(429)
+
+    // Using up the search limit leaves the other two untouched.
+    expect((await request(app).get('/api/radio/stream/bad')).status).toBe(400)
+    expect((await request(app).get('/api/external-news/article?id=bad')).status).toBe(400)
   })
 
   it('limits every API route to 300 a minute per address', async () => {

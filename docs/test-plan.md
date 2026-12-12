@@ -27,7 +27,7 @@ This plan defines how the team proves that each Sprint 1 user story meets its ac
 
 **Not in this plan:** features planned for Sprints 2 and 3 (radio, music player, CMS, search, live updates) and the tests that belong to them, such as dependency scanning and CodeQL (T2.16), OWASP ZAP scanning (T3.11), load testing (T3.12), end-to-end testing (T3.13) and user acceptance testing (T3.15). They are added to this plan when their sprint starts.
 
-**Sprint 2 status (11/12/2026):** Sprint 2 started on 07/12/2026, but its test cases (TC-05-xx onwards) have not yet been added to this plan. Until they are, the tests for the Sprint 2 work merged so far are recorded with their evidence: [T2.22 external news](test-evidence/sprint-2/t2.22-external-news.md), [T2.01 radio stations](test-evidence/sprint-2/t2.01-radio-stations.md), [T2.15 security hardening](test-evidence/sprint-2/t2.15-security-hardening.md) [T2.16 dependency and code scanning](test-evidence/sprint-2/t2.16-dependency-and-code-scanning.md) and [T2.03 stream proxy](test-evidence/sprint-2/t2.03-stream-proxy.md).
+**Sprint 2 status (11/12/2026):** Sprint 2 started on 07/12/2026, but its test cases (TC-05-xx onwards) have not yet been added to this plan. Until they are, the tests for the Sprint 2 work merged so far are recorded with their evidence: [T2.22 external news](test-evidence/sprint-2/t2.22-external-news.md), [T2.01 radio stations](test-evidence/sprint-2/t2.01-radio-stations.md), [T2.15 security hardening](test-evidence/sprint-2/t2.15-security-hardening.md), [T2.16 dependency and code scanning](test-evidence/sprint-2/t2.16-dependency-and-code-scanning.md) and [T2.03 stream proxy](test-evidence/sprint-2/t2.03-stream-proxy.md).
 
 ## 2. Test approach
 

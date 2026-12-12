@@ -141,7 +141,7 @@ describe('GET /api/articles', () => {
     const res = await request(app).get('/api/articles?category=technology&page=3&limit=5')
 
     expect(res.status).toBe(200)
-    expect(findOneMock).toHaveBeenCalledWith({ slug: 'technology' })
+    expect(findOneMock).toHaveBeenCalledWith({ slug: { $eq: 'technology' } })
     expect(findMock).toHaveBeenCalledWith({ status: 'published', category: technology._id })
     expect(query.calls.skip).toBe(10)
     expect(query.calls.limit).toBe(5)
