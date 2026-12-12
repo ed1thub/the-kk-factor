@@ -867,6 +867,8 @@
 
                 item.querySelector('.acts').hidden = asking;
                 item.querySelector('.confirm').hidden = !asking;
+                // The focused button was just hidden, so move focus to its replacement.
+                item.querySelector(asking ? '[data-confirm]' : '[data-del]').focus();
             } else if (item && b.hasAttribute('data-confirm')) {
                 item.remove();
                 say('Prototype only. Nothing was deleted on a server.');
