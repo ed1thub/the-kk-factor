@@ -87,9 +87,9 @@ export default function Menu() {
               Live Radio
             </a>
 
-            <a href="/#music" onClick={closeMenu}>
+            <Link to="/music" onClick={closeMenu}>
               Music
-            </a>
+            </Link>
 
             <p className="menu-label">ACCOUNT</p>
 

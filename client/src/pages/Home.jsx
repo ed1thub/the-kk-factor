@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import "../components/music.css";
 import { useEffect, useState } from "react";
 import ArticleCard from "../components/ArticleCard";
 import { getArticles } from "../lib/news";
@@ -92,19 +94,15 @@ export default function Home() {
             </div>
           </section>
 
-          <section className="music-panel" id="music">
-            <p className="eyebrow">
-              THE LISTENING ROOM
-            </p>
-
-            <h2>Music, curated.</h2>
-
-            <p>
-              Discover music and playlists alongside
-              the stories of the day.
-            </p>
-
-            <span className="byline">COMING SOON</span>
+          <section className="music-teaser" id="music">
+            <div>
+              <p className="music-teaser__eyebrow">THE LISTENING ROOM</p>
+              <h2>Music, curated.</h2>
+              <p>Find a quieter frequency between the headlines.</p>
+            </div>
+            <Link className="music-teaser__link" to="/music">
+              Enter the listening room <span aria-hidden="true">↗</span>
+            </Link>
           </section>
         </aside>
       </div>
