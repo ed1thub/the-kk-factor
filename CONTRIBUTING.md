@@ -69,7 +69,7 @@ Examples:
 
 - Title: `T1.xx: short description`, for example `T1.08: Register and login endpoints`.
 - Fill in every section of the pull request template, including the Definition of Done checklist.
-- Both **CI** checks must pass before merge: **Lint, test and build** (which also fails on any high or critical `npm audit` finding), and **Secret scan (Gitleaks)**. The **CodeQL** check must also be green, or every alert it raises fixed or explained in the pull request. Save time by running `npm run lint`, `npm test` and `npm run build` locally before you push.
+- Both **CI** checks must pass before merge: **Lint, test and build** (which also fails on any high or critical `npm audit` finding), and **Secret scan (Gitleaks)**. The **CodeQL** check is also required: fix every high or critical alert it raises. Save time by running `npm run lint`, `npm test` and `npm run build` locally before you push.
 - At least one approving review from another member is required before merge.
 - Pull requests that touch authentication, tokens or role-based access control also need a review from Anas Delowar (security reviewer).
 - Resolve every review comment before merging.
