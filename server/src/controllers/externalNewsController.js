@@ -13,7 +13,7 @@ async function listExternalNews(req, res) {
   const { category, limit } = res.locals.externalNewsQuery
   const filter = {
     expiresAt: { $gt: new Date() },
-    category: category || { $in: guardian.CATEGORIES },
+    category: category ? { $eq: category } : { $in: guardian.CATEGORIES },
   }
 
   const items = await ExternalArticle.find(filter)
@@ -73,7 +73,7 @@ async function getExternalArticle(req, res) {
 
   const stored = await ExternalArticle.findOne({
     source: 'guardian',
-    externalId: id,
+    externalId: { $eq: id },
     expiresAt: { $gt: now },
     body: { $ne: null },
   })
