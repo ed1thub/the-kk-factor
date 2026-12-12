@@ -81,6 +81,35 @@ describe('CORS policy', () => {
   })
 })
 
+describe('Origin check on requests that change data', () => {
+  // /api/not-a-route has no route of its own, so these show the check in app.js covers every
+  // POST, PUT, PATCH and DELETE, including routes that forget validateOrigin.
+  it.each(['post', 'put', 'patch', 'delete'])('refuses %s with no Origin', async (method) => {
+    const res = await request(app)[method]('/api/not-a-route')
+
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual({ error: 'Forbidden origin' })
+  })
+
+  it('refuses a request from another site', async () => {
+    const res = await request(app).post('/api/not-a-route').set('Origin', 'https://attacker.example')
+
+    expect(res.status).toBe(403)
+  })
+
+  it('lets the allowed site through to the route', async () => {
+    const res = await request(app).post('/api/not-a-route').set('Origin', allowedOrigin)
+
+    expect(res.status).toBe(404)
+  })
+
+  it('needs no Origin for reads', async () => {
+    const res = await request(app).get('/api/not-a-route')
+
+    expect(res.status).toBe(404)
+  })
+})
+
 describe('Rate limiting', () => {
   function appWith(limit) {
     const testApp = express()
@@ -152,13 +181,14 @@ describe('Rate limiting', () => {
   })
 
   it('limits registration to 20 a hour per address', async () => {
-    // No Origin header, so each allowed request stops at the Origin check (403) before any
-    // database call; the 21st is refused by the limit first.
+    // An empty body stops at validation (400) before any database call; the 21st is refused
+    // by the limit first.
+    const register = () => request(app).post('/api/auth/register').set('Origin', allowedOrigin).send({})
     for (let attempt = 0; attempt < 20; attempt++) {
-      expect((await request(app).post('/api/auth/register').send({})).status).toBe(403)
+      expect((await register()).status).toBe(400)
     }
 
-    expect((await request(app).post('/api/auth/register').send({})).status).toBe(429)
+    expect((await register()).status).toBe(429)
   })
 
   it('limits radio searches to 30 a minute per address', async () => {

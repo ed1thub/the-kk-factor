@@ -22,7 +22,7 @@ OWASP references use the Top 10:2025 [1], consistent with the project test plan.
 | S2 | Spoofing | Stolen or replayed refresh token | High | Short-lived access tokens; refresh rotation, server-side revocation and secure cookies | A07 |
 | T1 | Tampering | Modified JWT or untrusted role claims | High | Verify signature, expiry and token purpose; reject invalid tokens | A04 Cryptographic Failures; A01 Broken Access Control |
 | T2 | Tampering | Malformed input or NoSQL operators in API requests | High | Validate types, allowed fields and query parameters server-side | A05 Injection |
-| T3 | Tampering | Cross-site requests using authentication cookies | High | SameSite=Lax and Origin validation for state-changing requests | A01 |
+| T3 | Tampering | Cross-site requests using authentication cookies | High | SameSite=Lax and Origin validation for state-changing requests, applied in `app.js` to every POST, PUT, PATCH and DELETE under `/api` (T2.15, 13/12/2026), so a new route cannot leave it out | A01 |
 | R1 | Repudiation | Login abuse or session revocation cannot be investigated | Medium | Recommend security event logging with timestamps and outcome, excluding credentials and tokens | A09 Security Logging & Alerting Failures |
 | I1 | Information disclosure | Password hashes, tokens or secrets exposed in responses, logs or transport | High | Explicit response allowlist, HttpOnly/Secure cookies, HTTPS, Gitleaks and restricted secrets | A04; A02 Security Misconfiguration |
 | I2 | Information disclosure | Duplicate registration reveals whether an email exists | Medium | Contract intentionally returns 409; document residual risk and recommend registration abuse controls and future generic registration responses | A07 |
