@@ -125,9 +125,9 @@ async function listMedia(req, res) {
   // legacy records without a deletionState field.
   const filter = activeMediaFilter()
 
-  if (kind) {
-    filter.kind = kind
-  }
+ if (kind) {
+  filter.kind = { $eq: kind }
+}
 
   if (search) {
     filter.originalName = {
@@ -177,9 +177,9 @@ async function listMedia(req, res) {
 async function getMedia(req, res) {
   // Do not return media that is undergoing deletion.
   const media = await Media.findOne({
-    _id: req.params.id,
-    ...activeMediaFilter(),
-  }).lean()
+   _id: { $eq: req.params.id },
+   ...activeMediaFilter(),
+   }).lean()
 
   if (!media) {
     return res.status(404).json({

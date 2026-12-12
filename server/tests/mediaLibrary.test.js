@@ -1,4 +1,4 @@
-const request = require('supertest')
+﻿const request = require('supertest')
 const crypto = require('node:crypto')
 
 const app = require('../src/app')
@@ -190,13 +190,13 @@ describe('GET /api/media (T2.12)', () => {
 
     // Special regex characters must be treated literally.
      const expectedFilter = {
-       ...expectedActiveFilter,
-       kind: 'image',
-       originalName: {
-         $regex: 'news\\.\\*',
-         $options: 'i',
-    },
-}
+      ...expectedActiveFilter,
+      kind: { $eq: 'image' },
+      originalName: {
+        $regex: 'news\\.\\*',
+        $options: 'i',
+      },
+    }
 
     expect(Media.find)
       .toHaveBeenCalledWith(expectedFilter)
@@ -331,7 +331,7 @@ describe('GET /api/media/:id (T2.12)', () => {
 
     expect(Media.findOne)
       .toHaveBeenCalledWith({
-        _id: mediaId,
+        _id: { $eq: mediaId },
     ...expectedActiveFilter,
     })
 
@@ -427,7 +427,7 @@ describe('Media lifecycle protection (T2.12)', () => {
 
     expect(Media.findOne)
       .toHaveBeenCalledWith({
-        _id: mediaId,
+        _id: { $eq: mediaId },
         ...expectedActiveFilter,
       })
 
@@ -446,7 +446,7 @@ describe('Media lifecycle protection (T2.12)', () => {
 
     expect(Media.findOne)
       .toHaveBeenCalledWith({
-        _id: mediaId,
+        _id: { $eq: mediaId },
         ...expectedActiveFilter,
       })
 
