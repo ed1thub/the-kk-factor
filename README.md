@@ -34,7 +34,7 @@ From the project proposal:
 - Streaming: radio stations from the Radio Browser API, searched through the server (T2.01); Icecast/SHOUTcast streams played through the HTML5 Audio API (radio page and player from T2.02 and T2.04)
 - External news: The Guardian Open Platform Content API, called only from the server (T2.22)
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
-- Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build and a Gitleaks secret scan on every pull request; merges to `main` deploy to Azure staging)
+- Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build, an `npm audit` dependency scan, a Gitleaks secret scan and CodeQL static analysis on every pull request; merges to `main` deploy to Azure staging)
 
 Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). Socket.IO and streaming are added in later sprints. This README is updated as each one lands.
 
