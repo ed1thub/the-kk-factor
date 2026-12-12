@@ -33,6 +33,14 @@ const env = {
   // Most articles fetched one at a time per day (UTC), when a reader opens an article that is
   // no longer stored. Keeps the provider's daily quota for the scheduled refresh, and stops
   // anyone using the article page to exhaust it.
+  // Radio stream proxy (T2.03). Origin the browser uses for GET /api/radio/stream/:id,
+  // for example https://<app>.azurewebsites.net. Empty means the same site (local development).
+  // Static Web Apps ends every /api request after 45 seconds, so staging sets this to the API's
+  // own address. Only an https origin with no path is accepted.
+  streamProxyOrigin: /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(process.env.STREAM_PROXY_ORIGIN || '')
+    ? process.env.STREAM_PROXY_ORIGIN.toLowerCase()
+    : '',
+
   externalNewsOnDemandDailyLimit: Math.max(0, Number(process.env.EXTERNAL_NEWS_ON_DEMAND_DAILY_LIMIT ?? 150) || 0),
 }
 

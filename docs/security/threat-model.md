@@ -30,6 +30,8 @@ OWASP references use the Top 10:2025 [1], consistent with the project test plan.
 | D1 | Denial of service | Repeated bcrypt operations exhaust API resources or throttling locks out legitimate users | High | Email/IP throttling, bounded request sizes and monitoring; verify trusted proxy configuration | A06 Insecure Design |
 | E1 | Elevation of privilege | Public registration assigns Admin or Editor role | High | Reject unexpected fields and assign Reader server-side | A01 |
 | E2 | Elevation of privilege | Reader accesses protected Admin/Editor endpoint | High | Server-side authentication and RBAC; deny by default | A01 |
+| E3 | Elevation of privilege | Radio stream proxy (T2.03) used to reach internal addresses (server-side request forgery) or as an open relay | High | Client sends only a station ID; address taken from Radio Browser for stations the site has shown; plain `http` only; port 80 or 1024 and above; public IP addresses only, checked on the address actually connected to (no DNS rebinding); no redirects; audio content types only | A01 (includes server-side request forgery) |
+| D2 | Denial of service | Many proxied streams use up the API's bandwidth and connections | Medium | At most 20 streams at once (503 with `Retry-After`), 30 a minute per IP to start one, idle streams closed after 30 s | A06 |
 
 ## 3. Planned security test cases
 

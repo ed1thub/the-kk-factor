@@ -36,6 +36,7 @@ for The KK Factor online news portal (T1.22).
 | GET /api/external-news, GET /api/external-news/article | T2.22 | Implemented |
 | GET /api/radio/stations, GET /api/radio/stations/featured, POST /api/radio/stations/{id}/click | T2.01 | Implemented |
 | POST /api/admin/radio/stations, DELETE /api/admin/radio/stations/{id} (Admin only) | T2.01 | Implemented |
+| GET /api/radio/stream/{id} (HTTPS stream proxy) | T2.03 | Implemented |
 
 ## Authentication and security (T1.09)
 

@@ -1,5 +1,6 @@
 const Station = require('../models/Station')
 const radioBrowser = require('../services/radioBrowserClient')
+const streamProxy = require('../services/streamProxy')
 
 const { toStationResponse } = Station
 const UNAVAILABLE = { error: 'The radio directory is not available right now' }
@@ -82,6 +83,123 @@ async function countStationClick(req, res) {
   return res.status(204).end()
 }
 
+// Streams being relayed now. Each one holds a connection and the station's bitrate in
+// bandwidth (about 16 KB/s at 128 kbps), so the number is capped.
+// shortcut: counted per process, and per-IP limits are weaker on the direct App Service route
+// (the forwarded address is not the one Express trusts there); the cap keeps the cost bounded.
+// Move to a shared count with the per-IP fix if the API is scaled out.
+const MAX_ACTIVE_STREAMS = 20
+let activeStreams = 0
+
+// GET /api/radio/stream/:id (T2.03)
+// Relays a station that has no working HTTPS stream. The address comes from Radio Browser,
+// never from the request, and only for stations the site has shown.
+async function streamStation(req, res) {
+  const id = res.locals.stationId
+  if (!(await isKnownStation(id))) {
+    return res.status(404).json({ error: 'Not found' })
+  }
+  if (activeStreams >= MAX_ACTIVE_STREAMS) {
+    res.set('Retry-After', '30')
+    return res.status(503).json({ error: 'Too many stations are playing through the proxy. Please try again shortly.' })
+  }
+
+  // Reserve the slot in the same step as the check (no await between them), so parallel
+  // requests cannot pass the cap together. release() frees it exactly once: on an early answer,
+  // a failure, or when a running stream ends. A listener who leaves while the station is still
+  // connecting aborts the connection, and the slot is freed only once that attempt has settled,
+  // so quick open-and-close requests cannot pile up outbound connections.
+  activeStreams += 1
+  let body = null
+  let released = false
+  const listenerLeft = new AbortController()
+  function release() {
+    if (released) return
+    released = true
+    activeStreams -= 1
+    body?.destroy()
+  }
+  res.on('close', () => {
+    if (body) release()
+    else listenerLeft.abort()
+  })
+
+  try {
+    let found
+    try {
+      found = await radioBrowser.getStation(id)
+    } catch (err) {
+      if (err instanceof radioBrowser.RadioBrowserError) {
+        console.warn(`[radio] Station lookup failed: ${err.message}`)
+        return res.status(503).json(UNAVAILABLE)
+      }
+      throw err
+    }
+    if (!found) {
+      return res.status(404).json({ error: 'Not found' })
+    }
+
+    const raw = found.raw
+    const address = raw.url_resolved || raw.url
+    if (raw.hls === 1 || raw.hls === true) {
+      return res.status(400).json({ error: 'HLS stations are not relayed' })
+    }
+    if (typeof address !== 'string' || !address.startsWith('http://')) {
+      return res.status(400).json({ error: 'This station plays directly over HTTPS' })
+    }
+
+    let stream
+    try {
+      stream = await streamProxy.openStream(address, { signal: listenerLeft.signal })
+    } catch (err) {
+      if (listenerLeft.signal.aborted) return undefined
+      if (err instanceof streamProxy.StreamError) {
+        console.warn(`[radio] Stream proxy failed for ${id}: ${err.message}`)
+        return res.status(502).json({ error: 'The station stream could not be reached' })
+      }
+      throw err
+    }
+
+    body = stream.body
+    // The listener left just as the station answered: close the station at once.
+    if (listenerLeft.signal.aborted || res.destroyed) {
+      release()
+      return undefined
+    }
+    // The station stopping, or an error on either side, ends both.
+    body.on('close', () => {
+      release()
+      res.end()
+    })
+    res.on('error', release)
+
+    res.set({
+      'Content-Type': stream.contentType,
+      'Cache-Control': 'no-store',
+      // The audio element on the site loads this from the API's own address (another origin
+      // on Azure), which Helmet's default same-origin policy would block.
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    })
+    // Send the headers now, so the player knows the stream started before the first audio arrives.
+    res.status(200).flushHeaders()
+    body.pipe(res)
+    body.resume()
+    return undefined
+  } finally {
+    // Every outcome except a running stream frees the slot here, after the connection attempt
+    // has settled; a running stream frees it when it closes.
+    if (!body || released || listenerLeft.signal.aborted) release()
+  }
+}
+
+function resetStreamCount() {
+  activeStreams = 0
+}
+
+function activeStreamCount() {
+  return activeStreams
+}
+
 // POST /api/admin/radio/stations (T2.01), Admin only.
 // The station details come from Radio Browser, never from the request body.
 async function addFeaturedStation(req, res) {
@@ -144,5 +262,9 @@ module.exports = {
   countStationClick,
   addFeaturedStation,
   removeFeaturedStation,
+  streamStation,
   resetClickLog,
+  resetStreamCount,
+  activeStreamCount,
+  MAX_ACTIVE_STREAMS,
 }
