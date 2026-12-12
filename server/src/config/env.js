@@ -4,6 +4,14 @@
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 4000,
+  // Media storage configuration (T2.12).
+  // Modes: disabled, azurite, azure.
+  azureStorageMode: process.env.AZURE_STORAGE_MODE || 'disabled',
+  azureStorageAccountName: process.env.AZURE_STORAGE_ACCOUNT_NAME || '',
+  azureStorageContainer: process.env.AZURE_STORAGE_CONTAINER || 'media',
+
+  // Lifetime of temporary media access URLs in minutes.
+  mediaSasExpiryMinutes: 15,
   mongodbUri: process.env.MONGODB_URI || '',
 
   // Comma-separated list of front-end origins allowed to call the API with credentials.

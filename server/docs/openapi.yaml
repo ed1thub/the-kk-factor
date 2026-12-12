@@ -9,8 +9,9 @@ info:
     Task T1.22 - Sprint 1.
 
     The health, authentication (T1.08, T1.09), public news
-    (T1.13), external news (T2.22) and radio station (T2.01)
-    endpoints are implemented.
+    (T1.13), external news (T2.22), radio station (T2.01),
+    radio stream proxy (T2.03) and core media (T2.12)
+    endpoints are implemented. Media deletion is not exposed.
     The role-protected endpoint implements Sprint 1
     role-based access control (T1.11).
 
@@ -35,6 +36,8 @@ tags:
     description: Current headlines from The Guardian Open Platform, by category
   - name: Radio
     description: Live radio stations from the Radio Browser directory and the Admin featured list
+  - name: Media
+    description: Protected image and audio upload, listing and signed retrieval (T2.12)
 
 paths:
 
@@ -283,7 +286,9 @@ paths:
         Returns only published articles, newest first. No login is needed.
         An unknown but well-formed category slug returns an empty list, not an error.
         A page past the last page returns an empty list with the correct totals.
-        imageUrl is null until image storage is added (T2.12).
+        imageUrl is a temporary read-only SAS URL for an active image, or null
+        if no image is available or signing fails (T2.12). Responses use no-store.
+        Articles without a category are omitted; totals may still count them.
         breaking=true returns only articles flagged as breaking news (Breaking News page and ticker).
       operationId: getArticles
       parameters:
@@ -325,6 +330,11 @@ paths:
       responses:
         '200':
           description: News articles retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -341,6 +351,8 @@ paths:
       summary: Retrieve an individual published article
       description: |
         Draft, scheduled and unpublished articles return 404, the same as missing ones.
+        Articles whose category no longer exists also return 404.
+        imageUrl follows the same signed URL rules as the list; responses use no-store.
       operationId: getArticleById
       parameters:
         - name: id
@@ -354,6 +366,11 @@ paths:
       responses:
         '200':
           description: Article retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -362,6 +379,197 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /media:
+    get:
+      tags: [Media]
+      summary: List media for the editorial library
+      description: |
+        Requires an authenticated Admin or Editor with an active session.
+        Excludes media undergoing deletion. Ordered by createdAt descending,
+        then ID descending. Search matches original filenames as case-insensitive
+        literal text. Empty or whitespace-only search returns unfiltered results.
+        Unknown and repeated query parameters are rejected. Each result includes
+        a fresh read-only signed URL (15 minutes from generation). A page beyond the last page is empty.
+      operationId: listMedia
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin, editor]
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum: [image, audio]
+        - name: search
+          in: query
+          description: Up to 100 characters before trimming; no control characters.
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          description: Positive decimal integer without leading zeroes.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+        - name: limit
+          in: query
+          description: Positive decimal integer without leading zeroes.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Media list with pagination
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Media storage or URL signing unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Media]
+      summary: Upload an image or MP3 to private blob storage
+      description: |
+        Requires an authenticated Admin or Editor with an active session and
+        an allowlisted Origin header. Send one non-empty file using multipart/form-data.
+        Supported formats are JPEG, PNG, WebP (5 MiB limit) and MP3 (20 MiB limit).
+        Use files below the 20 MiB parser ceiling; exact ceiling acceptance is not verified.
+        Declared MIME type, detected binary format and filename extension must agree.
+        The server derives kind and size, generates a random blob identifier,
+        records the authenticated uploader and returns a temporary read-only URL (15 minutes from generation).
+        File signature checks are not malware scanning.
+      operationId: createMedia
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin, editor]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MediaUploadRequest'
+            encoding:
+              file:
+                contentType: image/jpeg, image/png, image/webp, audio/mpeg
+      responses:
+        '201':
+          description: Media uploaded successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient role permissions or missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: File exceeds the permitted upload size
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported multipart request, MIME type, file content or extension mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Media storage, URL signing or metadata persistence unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /media/{id}:
+    get:
+      tags: [Media]
+      summary: Retrieve media metadata and a fresh signed URL
+      description: |
+        Requires an authenticated Admin or Editor with an active session.
+        Missing media and media undergoing deletion both return 404.
+        Use this endpoint to obtain a replacement read-only URL after expiry.
+      operationId: getMedia
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin, editor]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Media metadata and signed URL
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Media storage or URL signing unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -977,6 +1185,7 @@ components:
         - title
         - summary
         - content
+        - imageUrl
         - category
         - author
         - publishedAt
@@ -997,6 +1206,7 @@ components:
           type: string
           format: uri
           nullable: true
+          description: Read-only SAS URL (15 minutes from generation), or null if no active image can be signed.
         category:
           $ref: '#/components/schemas/Category'
         author:
@@ -1035,6 +1245,91 @@ components:
             totalPages:
               type: integer
               example: 3
+
+    MediaUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: One JPEG, PNG, WebP or MP3 file with matching MIME type and extension.
+        kind:
+          type: string
+          enum: [image, audio]
+          description: Optional; must match the detected file kind if provided.
+        altText:
+          type: string
+          maxLength: 500
+          default: ''
+          description: Optional alternative text, trimmed by the server; no control characters after trimming.
+
+    Media:
+      type: object
+      required: [id, originalName, kind, contentType, sizeBytes, altText, uploadedBy, createdAt, updatedAt, url]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        originalName:
+          type: string
+          maxLength: 255
+          example: technology.jpg
+        kind:
+          type: string
+          enum: [image, audio]
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp, audio/mpeg]
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 20971520
+        altText:
+          type: string
+          maxLength: 500
+        uploadedBy:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: Authenticated uploader's User ObjectId.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        url:
+          type: string
+          format: uri
+          description: Temporary read-only SAS URL, valid for 15 minutes from generation; HTTPS on Azure, HTTP permitted for local Azurite. Treat as a bearer credential and do not log it.
+
+    MediaList:
+      type: object
+      required: [media, pagination]
+      properties:
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+        pagination:
+          type: object
+          required: [page, limit, total, totalPages]
+          properties:
+            page:
+              type: integer
+              minimum: 1
+              maximum: 1000
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 50
+            total:
+              type: integer
+              minimum: 0
+            totalPages:
+              type: integer
+              minimum: 0
 
     ExternalArticle:
       type: object
