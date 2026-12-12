@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>THE KK FACTOR | T2.18 Wireframes</title>
+    <link rel="icon" href="data:,">
+
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: #e8e8e8;
+            color: #222;
+            font: 14px Arial, sans-serif
+        }
+
+        a {
+            color: inherit
+        }
+
+        button,
+        input {
+            font: inherit
+        }
+
+        button {
+            cursor: pointer;
+            background: white;
+            border: 1px solid #888;
+            padding: 8px 12px
+        }
+
+        button:hover,
+        a:hover {
+            background: #eee
+        }
+
+        a:focus-visible,
+        button:focus-visible,
+        input:focus-visible {
+            outline: 3px solid #555;
+            outline-offset: 3px
+        }
+
+        .prototype {
+            padding: 10px;
+            background: #f6f6f6;
+            border-bottom: 1px solid #aaa;
+            font-size: 12px
+        }
+
+        .prototype nav {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px
+        }
+
+        .paper {
+            max-width: 1100px;
+            margin: 20px auto;
+            background: white;
+            padding: 24px;
+            min-height: 650px
+        }
+
+        .utility {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid;
+            padding-bottom: 8px;
+            flex-wrap: wrap
+        }
+
+        .search {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap
+        }
+
+        .search input {
+            min-width: 0;
+            width: 180px;
+            padding: 7px;
+            border: 1px solid #999
+        }
+
+        .masthead {
+            text-align: center;
+            font: bold clamp(30px, 7vw, 72px) Georgia, serif;
+            letter-spacing: -2px;
+            margin: 22px 0
+        }
+
+        .masthead a {
+            text-decoration: none
+        }
+
+        .categories {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            border-top: 3px double;
+            border-bottom: 1px solid;
+            padding: 10px;
+            font-family: Georgia, serif
+        }
+
+        .categories a {
+            text-decoration: none
+        }
+
+        .drawer {
+            border: 1px solid;
+            padding: 15px;
+            margin: 10px 0;
+            background: #fafafa
+        }
+
+        .drawer nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 12px
+        }
+
+        .section {
+            font-size: 12px;
+            letter-spacing: 2px;
+            border-bottom: 3px double;
+            padding-bottom: 8px;
+            margin: 22px 0 14px
+        }
+
+        .ticker {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            border: 1px solid #999;
+            padding: 10px;
+            margin-top: 15px;
+            background: #f4f4f4
+        }
+
+        .ticker strong {
+            white-space: nowrap
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 20px
+        }
+
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px
+        }
+
+        .image {
+            display: grid;
+            place-items: center;
+            min-height: 130px;
+            background: #eee;
+            border: 1px solid #aaa;
+            color: #777;
+            font-size: 11px;
+            margin: 12px 0
+        }
+
+        .headline {
+            display: block;
+            font: bold 30px/1.1 Georgia, serif;
+            text-decoration: none;
+            margin: 8px 0
+        }
+
+        .small {
+            font-size: 22px
+        }
+
+        .lines {
+            height: 45px;
+            margin: 12px 0;
+            background: repeating-linear-gradient(
+                #ccc 0 2px,
+                transparent 2px 10px
+            )
+        }
+
+        .meta {
+            font-size: 11px;
+            color: #666
+        }
+
+        .media {
+            border: 1px solid #999;
+            padding: 12px;
+            margin-bottom: 15px
+        }
+
+        .media h3 {
+            font: 22px Georgia;
+            margin: 0 0 10px
+        }
+
+        .article {
+            max-width: 700px;
+            margin: auto
+        }
+
+        .article h2 {
+            font: bold 40px Georgia
+        }
+
+        .article .image {
+            min-height: 220px
+        }
+
+        .auth {
+            max-width: 380px;
+            margin: 40px auto;
+            padding: 25px;
+            border: 1px solid #aaa
+        }
+
+        .auth h2 {
+            font: 32px Georgia;
+            margin-top: 0
+        }
+
+        .auth label {
+            display: block;
+            margin: 15px 0 5px
+        }
+
+        .auth input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #999
+        }
+
+        .primary {
+            width: 100%;
+            background: #333;
+            color: white;
+            margin: 20px 0 10px
+        }
+
+        .primary:hover {
+            background: #555
+        }
+
+        .feedback {
+            font-size: 12px
+        }
+
+        footer {
+            border-top: 3px double;
+            margin-top: 35px;
+            padding-top: 12px;
+            font-size: 11px
+        }
+
+        @media(max-width:650px) {
+            .paper {
+                margin: 0;
+                padding: 15px
+            }
+
+            .grid,
+            .category-grid {
+                grid-template-columns: 1fr
+            }
+
+            .ticker {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 5px
+            }
+
+            .search input {
+                width: 140px
+            }
+
+            .article h2 {
+                font-size: 30px
+            }
+        }
+
+        .btn { display: inline-block; border: 1px solid #888; padding: 8px 12px; text-decoration: none; background: white }
+        button[aria-pressed="true"] { background: #333; color: white }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
+        .row-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px }
+        .card { border: 1px solid #999; padding: 10px }
+        .card .image { min-height: 70px; margin: 0 0 8px }
+        .station { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #ccc; padding: 10px 0; flex-wrap: wrap }
+        .station .logo { width: 48px; height: 48px; flex: none; display: grid; place-items: center; background: #eee; border: 1px solid #aaa; color: #777; font-size: 10px }
+        .station .info { flex: 1 1 160px; min-width: 0 }
+        .badge { display: inline-block; border: 1px solid #666; padding: 1px 6px; font-size: 11px }
+        .split { display: grid; grid-template-columns: 2fr 1fr; gap: 20px }
+        .panel { border: 1px solid #999; padding: 14px; margin-bottom: 15px }
+        .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
+        .field { display: block; margin: 10px 0 }
+        .field input[type=range] { width: 100%; max-width: 420px }
+        .queue { list-style: none; padding: 0; margin: 0 }
+        .queue button { width: 100%; text-align: left; margin-bottom: 6px }
+        .queue button[aria-current="true"] { border: 2px solid #222; background: #eee }
+        #playerBar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #f0f0f0; border: 1px solid #666; padding: 8px 12px; margin-top: 20px }
+        #playerBar p { margin: 0; flex: 1 1 160px; min-width: 0 }
+        @media(max-width:650px) { .row-cards, .split { grid-template-columns: 1fr } }
+    </style>
+</head>
+
+<body>
+
+    <div class="prototype">
+        <strong>T2.18 | Sprint 2 low-fidelity clickable wireframes</strong>
+
+        <nav aria-label="Prototype screens">
+            <strong>Week 1: Radio, Music</strong>
+            <a href="#radio">Radio</a>
+            <a href="#radio/station">Station details</a>
+            <a href="#music">Music</a>
+        </nav>
+        <nav aria-label="Prototype screens, week 2">
+            <strong>Week 2: Home, Business, CMS dashboard, Articles, Editor, Media library, Reader 403</strong>
+            <a href="#home">Home</a>
+            <a href="#business">Business</a>
+            <a href="#admin">CMS dashboard</a>
+            <a href="#admin/articles">Articles</a>
+            <a href="#admin/edit">Editor</a>
+            <a href="#admin/media">Media library</a>
+            <a href="#admin/403">Reader 403</a>
+        </nav>
+        <p class="meta">The bar stays while you change pages (background playback, T2.07).</p>
+    </div>
+
+    <div class="paper">
+
+        <header>
+
+            <div class="utility">
+
+                <button id="menuButton" aria-expanded="false" aria-controls="drawer">
+                    ☰ MENU
+                </button>
+
+                <span class="meta">DATE / DIGITAL EDITION</span>
+
+                <form class="search" id="searchForm" role="search">
+                    <input type="search" aria-label="Search news" placeholder="Search news" required>
+                    <button>Search</button>
+                </form>
+
+            </div>
+
+            <p id="searchFeedback" class="feedback" role="status"></p>
+
+            <div id="drawer" class="drawer" hidden>
+                <button id="closeMenu">Close menu</button>
+                <nav id="drawerLinks" aria-label="Menu"></nav>
+            </div>
+
+            <h1 class="masthead">
+                <a href="#home">THE KK FACTOR</a>
+            </h1>
+
+            <nav class="categories" id="categories" aria-label="News categories"></nav>
+
+        </header>
+
+        <main id="screen"></main>
+
+        <footer>
+            THE KK FACTOR | T2.18 Design Prototype
+        </footer>
+
+        <div id="playerBar">
+            <strong id="playerSource">Radio</strong>
+            <p id="playerStatus" role="status">Nothing playing</p>
+            <button id="playerToggle" aria-pressed="false">Play / Pause</button>
+            <a class="btn" id="playerOpen" href="#radio">Open player</a>
+        </div>
+
+    </div>
+
+    <script>
+        // Category links reuse the signed-off T1.07 screens except Business, which Sprint 2 adds.
+        const cats = {
+            sports: 'Sports',
+            business: 'Business',
+            health: 'Health',
+            technology: 'Technology',
+            entertainment: 'Entertainment',
+            travel: 'Travel'
+        };
+
+        const screen = document.getElementById('screen'),
+            drawer = document.getElementById('drawer'),
+            menu = document.getElementById('menuButton'),
+            catHref = k => k === 'business' ? '#business' : `index.html#category/${k}`;
+
+        const links = Object.entries(cats)
+            .map(([key, name]) => `<a href="${catHref(key)}">${name}</a>`)
+            .join('');
+
+        document.getElementById('categories').innerHTML =
+            `<a href="#home">Latest</a>${links}<a href="#radio">Radio</a><a href="#music">Music</a>`;
+
+        document.getElementById('drawerLinks').innerHTML =
+            `<a href="#home">Home</a>${links}<a href="index.html#login">Login</a><a href="index.html#register">Create account</a>`;
+
+        function toggle(open) {
+            drawer.hidden = !open;
+            menu.setAttribute('aria-expanded', String(open));
+        }
+
+        menu.onclick = () => toggle(drawer.hidden);
+        document.getElementById('closeMenu').onclick = () => toggle(false);
+
+        document.getElementById('searchForm').onsubmit = e => {
+            e.preventDefault();
+            document.getElementById('searchFeedback').textContent =
+                'Search results placeholder. Search is not connected in this wireframe.';
+        };
+
+        const image = () => '<div class="image">IMAGE PLACEHOLDER</div>',
+            lines = () => '<div class="lines" aria-hidden="true"></div>',
+            section = t => `<h2 class="section">${t}</h2>`;
+
+        // The bar lives outside #screen, so it survives route changes.
+        function setPlayer(text, source) {
+            document.getElementById('playerStatus').textContent = text;
+
+            if (source) {
+                document.getElementById('playerSource').textContent = source;
+                document.getElementById('playerOpen').href = source === 'Music' ? '#music' : '#radio/station';
+            }
+        }
+
+        const stationRow = n => `
+            <div class="station">
+                <div class="logo" aria-hidden="true">LOGO</div>
+                <div class="info">
+                    <a href="#radio/station"><strong>Station name ${n}</strong></a>
+                    <span class="meta">CC | tag, tag | Codec, 000 kbps</span>
+                    ${n === 3 ? '<span class="badge">HLS</span>' : ''}
+                </div>
+                <a class="btn" href="#radio/station">Details</a>
+            </div>`;
+
+        function radio() {
+            const chips = ['Pop', 'News', 'Jazz', 'Rock', 'Talk', 'Classical']
+                .map(g => `<button data-toggle aria-pressed="false">${g}</button>`).join('');
+
+            return `
+                ${section('LIVE RADIO')}
+
+                <form class="search" id="radioSearch" role="search">
+                    <input type="search" aria-label="Search stations" placeholder="Search stations">
+                    <button>Search stations</button>
+                </form>
+
+                <div class="chips" role="group" aria-label="Genres">${chips}</div>
+
+                ${section('FEATURED STATIONS')}
+
+                <div class="row-cards">
+                    ${[1, 2, 3, 4].map(n => `
+                        <div class="card">
+                            ${image()}
+                            <a href="#radio/station"><strong>Station name</strong></a>
+                            <p class="meta">CC | tag</p>
+                        </div>`).join('')}
+                </div>
+
+                ${section('ALL STATIONS')}
+
+                ${[1, 2, 3, 4, 5, 6].map(stationRow).join('')}
+
+                ${stationPanel()}
+            `;
+        }
+
+        function stationPanel() {
+            return `
+                ${section('STATION DETAILS')}
+
+                <div class="panel" id="station">
+                    <div class="station" style="border:0">
+                        <div class="logo" aria-hidden="true">LOGO</div>
+                        <div class="info">
+                            <h3>Station name</h3>
+                            <p class="meta">Country: CC | Tags: tag, tag | Codec, 000 kbps</p>
+                            <a href="#radio/station">Homepage link placeholder</a>
+                        </div>
+                    </div>
+
+                    <div class="controls">
+                        <button data-state="play">Play</button>
+                    </div>
+
+                    <p class="meta">Song titles are not shown.</p>
+
+                    <div class="controls" role="group" aria-label="Playback states (wireframe)">
+                        <button data-state="Connecting to Station name...">Connecting</button>
+                        <button data-state="Playing: Station name (live)">Playing</button>
+                        <button data-state="Connection lost. Reconnecting, attempt 2 of 3...">Reconnecting</button>
+                        <button data-state="Station unavailable after 3 attempts." data-failed>Failed</button>
+                    </div>
+
+                    <a class="btn" id="tryAnother" href="#radio" hidden>Try another station</a>
+                </div>
+            `;
+        }
+
+        const radioStation = () => `<a href="#radio">← Back to stations</a>${stationPanel()}`;
+
+        const tracks = ['Track title one', 'Track title two', 'Track title three', 'Track title four', 'Track title five'];
+
+        function music() {
+            const queue = tracks.map((t, i) => `
+                <li><button data-track="${i}" ${i === 0 ? 'aria-current="true"' : ''}>${i + 1}. ${t}${i === 0 ? ' (current)' : ''}</button></li>`).join('');
+
+            return `
+                ${section('MUSIC')}
+
+                <div class="split">
+                    <div>
+                        <div class="panel">
+                            ${image()}
+                            <h3 id="npTitle">Track title one</h3>
+                            <p class="meta">Artist name</p>
+                            <p class="meta">Licence: name | Source | Attribution</p>
+
+                            <label class="field">Seek
+                                <input type="range" min="0" max="100" value="20">
+                            </label>
+                            <p class="meta">0:42 / 3:30</p>
+
+                            <div class="controls">
+                                <button>Previous</button>
+                                <button aria-pressed="false" data-toggle>Play / Pause</button>
+                                <button>Next</button>
+                                <button aria-pressed="false" data-toggle>Shuffle</button>
+                                <button aria-pressed="false" data-toggle>Repeat</button>
+                            </div>
+
+                            <label class="field">Volume
+                                <input type="range" min="0" max="100" value="70">
+                            </label>
+                        </div>
+
+                        <div class="panel">
+                            <h3>Queue</h3>
+                            <ul class="queue">${queue}</ul>
+                        </div>
+                    </div>
+
+                    <aside class="panel">
+                        <h3>Playlists</h3>
+                        <button id="savePlaylist">Save to playlist</button>
+                        <p class="meta">Log in to save playlists</p>
+                        <p id="saveFeedback" class="feedback" role="status"></p>
+                    </aside>
+                </div>
+            `;
+        }
+
+        // Add a route here: key is "page" or "page/sub"; the full key wins over the page key.
+        const routes = {
+            radio,
+            'radio/station': radioStation,
+            music,
+            home: () => `${section('HOME')}<p>Home page: see Week 2 wireframes</p>`
+        };
+
+        function render() {
+            const [page = 'home', sub] = location.hash.slice(1).split('/'),
+                key = sub ? `${page}/${sub}` : page,
+                pick = k => Object.hasOwn(routes, k) ? routes[k] : null;
+
+            toggle(false);
+            document.getElementById('searchFeedback').textContent = '';
+
+            screen.innerHTML = (pick(key) || pick(page) || routes.home)();
+            window.scrollTo(0, 0);
+        }
+
+        // One delegated handler, so every route's buttons work without per-route wiring.
+        screen.addEventListener('click', e => {
+            const b = e.target.closest('button');
+
+            if (!b) return;
+
+            if (b.dataset.toggle !== undefined) {
+                b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+            } else if (b.dataset.state) {
+                const play = b.dataset.state === 'play';
+
+                setPlayer(play ? 'Playing: Station name (live)' : b.dataset.state, 'Radio');
+                document.getElementById('tryAnother').hidden = b.dataset.failed === undefined;
+            } else if (b.dataset.track) {
+                const i = Number(b.dataset.track);
+
+                screen.querySelectorAll('[data-track]').forEach(q => {
+                    const on = q === b;
+
+                    q.toggleAttribute('aria-current', on);
+                    if (on) q.setAttribute('aria-current', 'true');
+                    q.textContent = `${Number(q.dataset.track) + 1}. ${tracks[Number(q.dataset.track)]}${on ? ' (current)' : ''}`;
+                });
+                document.getElementById('npTitle').textContent = tracks[i];
+                setPlayer(`Playing: ${tracks[i]}`, 'Music');
+            } else if (b.id === 'savePlaylist') {
+                document.getElementById('saveFeedback').textContent =
+                    'Log in to save playlists. Nothing was saved in this wireframe.';
+            }
+        });
+
+        screen.addEventListener('submit', e => e.preventDefault());
+
+        document.getElementById('playerToggle').onclick = e =>
+            e.target.setAttribute('aria-pressed', String(e.target.getAttribute('aria-pressed') !== 'true'));
+
+        window.addEventListener('hashchange', render);
+        render();
+    </script>
+
+</body>
+</html>
