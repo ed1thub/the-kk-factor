@@ -1,4 +1,4 @@
-# T2.12 — Private media storage: developer setup and integration
+# T2.12 - Private media storage: developer setup and integration
 
 The KK Factor | BN304 Industry Based Project 2 | Sprint 2
 
