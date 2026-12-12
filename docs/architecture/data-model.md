@@ -22,7 +22,7 @@ Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalA
 
 ## 2. Entities
 
-Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 11/12/2026.
+Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 12/12/2026.
 
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |
@@ -143,7 +143,7 @@ The allowed file types and size limits are set in T2.12.
 | --- | --- | --- |
 | `radioBrowserUuid` | String | Required, unique; the station's `stationuuid` in the Radio Browser API [7] |
 | `name` | String | Required |
-| `streamUrl` | String | Required; always `https`. The resolved stream URL (`url_resolved`); an `http://` URL on the default port is stored as `https://` and played through the HTTPS stream proxy (T2.03) only if that fails (spike T1.16). Stations with no possible HTTPS address are not stored |
+| `streamUrl` | String | Always `https`, or null. The resolved stream URL (`url_resolved`); an `http://` URL on the default port is stored as `https://` and played through the HTTPS stream proxy only if that fails (spike T1.16). Null when the `http://` address has an IP host or a non-standard port: the station then plays only through the proxy (T2.03). HLS over `http` is not stored |
 | `streamUpgraded` | Boolean | True when the stream was listed as `http://` and rewritten to `https://` (added in T2.01) |
 | `homepage` | String | Optional; `http` or `https` link |
 | `favicon` | String | Optional; the logo, `https` only (added in T2.01, spike T1.16) |

@@ -13,7 +13,7 @@ async function listExternalNews(req, res) {
   const { category, limit } = res.locals.externalNewsQuery
   const filter = {
     expiresAt: { $gt: new Date() },
-    category: category || { $in: guardian.CATEGORIES },
+    category: category ? { $eq: category } : { $in: guardian.CATEGORIES },
   }
 
   const items = await ExternalArticle.find(filter)
@@ -34,6 +34,8 @@ async function listExternalNews(req, res) {
 }
 
 // Daily budget for articles fetched one at a time, counted per UTC day in this process.
+// shortcut: per-process; with N App Service instances the budget is N times higher. Keep it
+// in MongoDB if the API is ever scaled out.
 const onDemand = { day: '', used: 0 }
 
 function takeOnDemandFetch(now = new Date()) {
@@ -71,7 +73,7 @@ async function getExternalArticle(req, res) {
 
   const stored = await ExternalArticle.findOne({
     source: 'guardian',
-    externalId: id,
+    externalId: { $eq: id },
     expiresAt: { $gt: now },
     body: { $ne: null },
   })

@@ -66,12 +66,17 @@ jobs:
 
       # Production dependencies of the API only (no client or test packages).
       - name: Package API
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           npm ci --omit=dev --workspace server --include-workspace-root=false
           mkdir -p api-package
           # scripts/ ships the database seed (T1.14), run by hand from the App Service SSH console.
           cp -r server/src server/scripts server/package.json api-package/
           cp -r node_modules api-package/
+          # The commit /api/health reports, so the smoke test below can tell this release
+          # from the container it replaces.
+          echo "{\"commit\":\"${SHA::7}\"}" > api-package/build.json
           rm -f api-package/node_modules/kk-factor-server api-package/node_modules/kk-factor-client
           cd api-package && zip -qr ../api.zip .
 
@@ -89,18 +94,21 @@ jobs:
           package: api.zip
 
       # Smoke test through the static web app, the same path a browser uses.
+      # The old container keeps answering for a few minutes after the deploy, so wait until
+      # /api/health reports this release's commit as well as a database connection (T2.15).
       - name: Check the deployed site over HTTPS
         env:
           SITE: https://blue-plant-05f65f500.4.azurestaticapps.net
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           curl -sSf -o /dev/null "$SITE/"
-          for attempt in $(seq 1 18); do
+          for attempt in $(seq 1 30); do
             body=$(curl -sS "$SITE/api/health" || true)
             echo "Attempt $attempt: $body"
-            if echo "$body" | grep -q '"database":"connected"'; then
+            if echo "$body" | grep -q '"database":"connected"' && echo "$body" | grep -q "\"commit\":\"${SHA::7}\""; then
               exit 0
             fi
             sleep 10
           done
-          echo "The API did not report a database connection within 3 minutes."
+          echo "The API did not report commit ${SHA::7} with a database connection within 5 minutes."
           exit 1
