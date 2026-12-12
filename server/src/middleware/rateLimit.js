@@ -1,10 +1,12 @@
+const { rateLimit: expressRateLimit, MemoryStore } = require('express-rate-limit')
 const { getClientIp } = require('../utils/clientIp')
 
-// Fixed-window request limit per client IP address (T2.15, NFR-04).
+// Request limit per client IP address (T2.15, NFR-04), built on express-rate-limit so that
+// CodeQL's js/missing-rate-limiting check recognises it (T2.16).
 // The client IP comes from Express's trusted proxy setting (app.js), validated by
 // utils/clientIp.js; an address that cannot be read is refused with 400, as login does.
-// shortcut: counts are kept in this process, so with N App Service instances each IP gets N
-// times the limit; move them to MongoDB if the API is ever scaled out.
+// shortcut: counts are kept in this process (MemoryStore), so with N App Service instances
+// each IP gets N times the limit; use a shared store if the API is ever scaled out.
 
 const limiters = []
 
@@ -23,34 +25,22 @@ function limitKey(req) {
 }
 
 function rateLimit({ windowMs, max }) {
-  let windowStart = 0
-  let counts = new Map()
+  const store = new MemoryStore()
 
-  function limit(req, res, next) {
-    const now = Date.now()
+  const limit = expressRateLimit({
+    windowMs,
+    limit: max,
+    store,
+    keyGenerator: limitKey,
+    // RateLimit and RateLimit-Policy headers on every answer, and Retry-After on a 429.
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (req, res) => res.status(429).json({ error: 'Too many requests. Please try again later.' }),
+    // limitKey already counts IPv6 addresses per /64 network.
+    validate: { keyGeneratorIpFallback: false },
+  })
 
-    // A new window starts with empty counts, so memory holds one window of addresses only.
-    if (now - windowStart >= windowMs) {
-      windowStart = now
-      counts = new Map()
-    }
-
-    const key = limitKey(req)
-    const used = (counts.get(key) || 0) + 1
-    counts.set(key, used)
-
-    if (used > max) {
-      res.set('Retry-After', String(Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000))))
-      return res.status(429).json({ error: 'Too many requests. Please try again later.' })
-    }
-
-    return next()
-  }
-
-  limit.reset = () => {
-    windowStart = 0
-    counts = new Map()
-  }
+  limit.reset = () => store.resetAll()
 
   limiters.push(limit)
   return limit
