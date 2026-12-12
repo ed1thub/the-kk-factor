@@ -1286,8 +1286,9 @@ components:
     TooManyRequests:
       description: |
         Too many requests from this IP address (T2.15). Every /api request is limited to 300 a
-        minute per address; registration to 20 an hour; radio search and Guardian articles by
-        ID to 30 a minute. Counts reset at the end of each window.
+        minute per address; registration to 20 an hour; radio search, radio stream starts and
+        Guardian articles by ID to 30 a minute each, counted separately. Counts reset at the end
+        of each window.
       headers:
         Retry-After:
           description: Seconds until the current window ends

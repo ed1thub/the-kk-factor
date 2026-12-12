@@ -70,8 +70,19 @@ const apiLimit = rateLimit({ windowMs: MINUTE, max: 300 })
 // Account creation: slows down automated sign-ups and email enumeration (threat model).
 const registerLimit = rateLimit({ windowMs: 60 * MINUTE, max: 20 })
 
-// Endpoints that call an outside provider when the answer is not cached or stored
-// (Radio Browser search, Guardian article by ID).
-const upstreamLimit = rateLimit({ windowMs: MINUTE, max: 30 })
+// Endpoints that call an outside provider when the answer is not cached or stored. Each has its
+// own count, so searching for stations does not use up a reader's Guardian or stream requests.
+const radioSearchLimit = rateLimit({ windowMs: MINUTE, max: 30 })
+const streamStartLimit = rateLimit({ windowMs: MINUTE, max: 30 })
+const guardianArticleLimit = rateLimit({ windowMs: MINUTE, max: 30 })
 
-module.exports = { rateLimit, limitKey, resetRateLimits, apiLimit, registerLimit, upstreamLimit }
+module.exports = {
+  rateLimit,
+  limitKey,
+  resetRateLimits,
+  apiLimit,
+  registerLimit,
+  radioSearchLimit,
+  streamStartLimit,
+  guardianArticleLimit,
+}

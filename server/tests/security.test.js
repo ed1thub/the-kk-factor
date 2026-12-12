@@ -172,6 +172,25 @@ describe('Rate limiting', () => {
     expect((await request(app).get('/api/external-news/article?id=bad')).status).toBe(429)
   })
 
+  it('limits radio stream starts to 30 a minute per address', async () => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      expect((await request(app).get('/api/radio/stream/bad')).status).toBe(400)
+    }
+
+    expect((await request(app).get('/api/radio/stream/bad')).status).toBe(429)
+  })
+
+  it('counts radio searches, stream starts and Guardian articles separately', async () => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      await request(app).get('/api/radio/stations?limit=0')
+    }
+    expect((await request(app).get('/api/radio/stations?limit=0')).status).toBe(429)
+
+    // Using up the search limit leaves the other two untouched.
+    expect((await request(app).get('/api/radio/stream/bad')).status).toBe(400)
+    expect((await request(app).get('/api/external-news/article?id=bad')).status).toBe(400)
+  })
+
   it('limits every API route to 300 a minute per address', async () => {
     for (let attempt = 0; attempt < 300; attempt++) {
       await request(app).get('/api/does-not-exist')
