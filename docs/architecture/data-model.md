@@ -8,7 +8,7 @@ The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. T
 
 *Figure 1: Entity relationship diagram of The KK Factor (source: created by the team).*
 
-Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalArticle (T2.22) or the Station fields added in T2.01; the tables in Section 3 are the current model until the diagram is redrawn.
+Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalArticle (T2.22) or the Station fields added in T2.01 and Media lifecycle fields added in T2.12; the tables in Section 3 are the current model until the diagram is redrawn.
 
 ## 1. Design rules
 
@@ -17,7 +17,7 @@ Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalA
 3. **MongoDB has no foreign keys, so the API enforces references.** Every reference is checked when it is written, and Section 5 lists the rules for deleting referenced documents.
 4. **Uniqueness is enforced by unique indexes**, including compound ones such as one saved entry per Reader and article [3]. Short-lived security records expire through TTL indexes [4].
 5. **Sensitive fields are never returned by default.** Password and token hashes use `select: false`, and no plain-text password, token, email or IP address used for throttling is stored.
-6. **Files are stored in private Blob Storage, not in MongoDB.** The database keeps only the blob name. The API creates a time-limited SAS URL each time it returns a file, so SAS URLs are never stored (US-08).
+6. **Files are stored in private Blob Storage, not in MongoDB.** The database keeps the blob name and media metadata, not the file bytes. The API creates a time-limited SAS URL each time it returns a file, so SAS URLs are never stored (US-08).
 7. **Conventions.** Field names use camelCase, enum values are lowercase (as `role` already is), and every model has `createdAt` and `updatedAt` from Mongoose timestamps. These two fields are not repeated in the tables below.
 
 ## 2. Entities
@@ -31,7 +31,7 @@ Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
 | Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
-| Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Planned |
+| Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Implemented (`Media.js`); deletion route disabled, Azure verification pending |
 | Station | Featured radio stations picked by an Admin | O2, FR-03, Q7 | T2.01 (S2) | Implemented (`Station.js`) |
 | Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Planned |
 | Playlist | A Reader's playlists | O3, FR-04, Q5 | T2.05 (S2) | Planned |
@@ -119,23 +119,25 @@ How the stored article maps to the `Article` schema in the contract:
 | `title`, `summary`, `content`, `publishedAt` | Same fields |
 | `category` | The referenced Category (`id`, `name`, `slug`) |
 | `author` | The referenced User's `name`, or `The KK Factor` if the account is missing. The contract returns a name, not an email or ID |
-| `imageUrl` | A time-limited SAS URL created from `image.blobName` for each response, or null when there is no image |
+| `imageUrl` | A temporary read-only SAS URL for an active image, or null if no image is available or signing fails |
 
 The public endpoints return only articles whose `status` is `published`. `isBreaking` was added to the article response, with a `breaking=true` filter, in T1.21 so the Breaking News page and ticker can use the live API. `status` and `scheduledFor` are added to the contract when the CMS API (T2.10) is built, and the real-time breaking-news events arrive with T3.05.
 
-### 3.6 Media
+### 3.6 Media (implemented in T2.12)
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `blobName` | String | Required, unique; a random name chosen by the API, never the uploaded file name |
-| `originalName` | String | The uploaded file name, for display in the media library |
-| `kind` | String | `image` or `audio` |
-| `contentType` | String | Required; checked against an allowed list when the file is uploaded |
-| `sizeBytes` | Number | Required; checked against a size limit when the file is uploaded |
-| `altText` | String | Text alternative for images (accessibility, NFR-06) |
-| `uploadedBy` | Ref User | Required; an Editor or Admin (Q6) |
+| `blobName` | String | Required, unique, trimmed; server-generated UUID, never the uploaded file name |
+| `originalName` | String | Required, trimmed; upload validates display name, maximum 255 characters, no path separators or control characters |
+| `kind` | String | Required; `image` or `audio`, derived from detected format |
+| `contentType` | String | Required, trimmed and lowercase; upload validates declared MIME type, binary signature and extension |
+| `sizeBytes` | Number | Required positive safe integer; upload applies type-specific size limits |
+| `altText` | String | Trimmed, default empty string; upload allows up to 500 characters after trimming (NFR-06) |
+| `uploadedBy` | Ref User | Required; authenticated Editor or Admin (Q6) |
+| `deletionState` | String | Internal, `active` or `deleting`, default `active`, `select: false`; legacy records without the field are active |
+| `referenceVersion` | Number | Internal, default 0, minimum 0, `select: false`; incremented to acquire the common transactional write guard |
 
-The allowed file types and size limits are set in T2.12.
+Upload policy: JPEG (`.jpg`, `.jpeg`), PNG and WebP images up to 5 MiB; MP3 audio up to the 20 MiB parser ceiling (exact ceiling acceptance not verified). File signature validation is not malware scanning. File bytes are held in private Blob Storage. Media ID is the persistent reference; SAS URLs are generated on demand, valid for 15 minutes from generation, and are not stored. Azure delegation keys are cached per API process, not in MongoDB. Listing and retrieval exclude `deleting` records; listing uses a stable `{ createdAt: -1, _id: -1 }` sort and literal case-insensitive filename search.
 
 ### 3.7 Station (implemented in T2.01)
 
@@ -295,11 +297,13 @@ Because MongoDB does not check references, the API applies these rules:
 | --- | --- |
 | A category has articles | It cannot be deleted |
 | An article is unpublished | Saved entries stay but are hidden from the Reader's list until it is published again; a live story that links to it keeps the link |
-| A media file is used by an article or track | It cannot be deleted from the media library (T2.13) until nothing uses it |
+| A media file is used by an article or track | Internal deletion preparation refuses removal while any Article or Track references it, including unpublished articles. The media DELETE route is disabled until both reference-writing paths are verified |
 | A track is deleted | It is removed from every playlist that contains it |
 | A station is used by a scheduled radio show | It cannot be removed from the featured list until the slot is changed or removed |
 | A live story is closed | No new updates can be posted to it; its updates stay readable |
 | A user logs out | Their refresh session is revoked (T1.09) |
+
+**Media reference integrity (T2.12).** `mediaReferences.js` provides `withMediaReference(mediaId, kind, operation)` and `acquireMediaReference(mediaId, kind, session)`. Reference creation and deletion preparation increment the same Media document's `referenceVersion` in a transaction; all dependent writes must use the same session. A replica set or other transaction-capable MongoDB deployment is required. `mediaRemoval.js` handles blob deletion and metadata cleanup with a recoverable `deleting` state, but is not exposed by an API route. CMS and Track integration and reference lookup indexes must be verified before enabling deletion; the shared guard alone does not protect writes that bypass it.
 
 No story in the plan deletes user accounts. If one is added, its rules are agreed and added here first.
 
@@ -308,7 +312,7 @@ No story in the plan deletes user accounts. If one is added, its rules are agree
 | Point | Settled by |
 | --- | --- |
 | Which Radio Browser fields to keep for featured stations | Spike T1.16 suggests adding `favicon`, `codec`, `hls` and `lastcheckok`; decided in T2.01 |
-| Allowed media types and size limits | T2.12 |
+| Media deletion activation and reference lookup indexes | After CMS and Track transaction integration is verified (T2.10/T2.05/T2.12/T2.13) |
 | Whether keyword search uses a text index (as planned) or Atlas Search | T2.14 |
 | Whether overlap checks also apply between a radio show and a live coverage slot, or only within one kind (this model assumes within one kind) | Confirm with the client before T3.07 |
 | Which sprint builds saved articles | The client, when prioritising the Product Backlog |

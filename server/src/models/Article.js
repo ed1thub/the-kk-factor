@@ -26,9 +26,8 @@ const articleSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-
-    // Optional image file in Blob Storage. The Media model and SAS URLs arrive in T2.12;
-    // until then the API returns imageUrl as null.
+       // Optional image reference to private Blob Storage.
+       // The News controller resolves active images and generates SAS URLs (T2.12).
     image: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Media',
@@ -101,7 +100,7 @@ function toArticleResponse(article) {
     title: article.title,
     summary: article.summary,
     content: article.content,
-    imageUrl: null, // SAS URLs for images are created in T2.12
+    imageUrl: null, // Populated by the News controller when available.
     category: toCategoryResponse(article.category),
     author: article.author?.name || FALLBACK_AUTHOR,
     publishedAt: article.publishedAt.toISOString(),

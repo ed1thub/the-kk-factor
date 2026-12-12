@@ -1,0 +1,202 @@
+const Media = require('../models/Media')
+const storage = require('../services/blobStorage')
+
+const {
+  activeMediaFilter,
+} = require('../services/mediaReferences')
+
+// Only return fields needed by the media library and players.
+// Do not expose storage credentials or a separate blobName field.
+function toMediaResponse(media, url) {
+  return {
+    id: String(media._id),
+    originalName: media.originalName,
+    kind: media.kind,
+    contentType: media.contentType,
+    sizeBytes: media.sizeBytes,
+    altText: media.altText,
+    uploadedBy: String(media.uploadedBy),
+    createdAt: media.createdAt,
+    updatedAt: media.updatedAt,
+    url,
+  }
+}
+
+// Best-effort cleanup when an upload cannot be completed.
+async function cleanupBlob(blobName) {
+  try {
+    await storage.deleteBlob(blobName)
+  } catch {
+    console.warn('[media] Blob cleanup failed:', blobName)
+  }
+}
+
+// POST /api/media (T2.12).
+// Authentication, authorisation, origin checks and file
+// validation must complete before this controller runs.
+async function createMedia(req, res) {
+  const metadata = req.mediaUpload
+
+  const blobName = await storage.uploadBlob(
+    req.file.buffer,
+    metadata.contentType,
+  )
+
+  let url
+
+  try {
+    url = await storage.generateReadUrl(blobName)
+  } catch (error) {
+    await cleanupBlob(blobName)
+    throw error
+  }
+
+  let media
+
+  try {
+    media = await Media.create({
+      ...metadata,
+      blobName,
+      uploadedBy: req.user._id,
+    })
+  } catch {
+    // A database operation can fail after the write succeeds.
+    // Check whether metadata exists before deleting the blob.
+    try {
+      const existing = await Media.exists({ blobName })
+
+      if (!existing) {
+        await cleanupBlob(blobName)
+      }
+    } catch {
+      console.warn(
+        '[media] Unable to confirm metadata persistence:',
+        blobName,
+      )
+    }
+
+    const error = new Error('Unable to save media metadata')
+    error.status = 503
+    throw error
+  }
+
+  // Prevent caching responses containing temporary SAS URLs.
+  res.set('Cache-Control', 'no-store')
+
+  return res.status(201).json(
+    toMediaResponse(media, url),
+  )
+}
+
+// Escape user input so searches are treated as literal text,
+// rather than executable regular expression patterns.
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function buildPagination(page, limit, total) {
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  }
+}
+
+// Generate a fresh signed URL for a stored media record.
+async function buildSignedMediaResponse(media) {
+  const url = await storage.generateReadUrl(
+    media.blobName,
+  )
+
+  return toMediaResponse(media, url)
+}
+
+// GET /api/media (T2.12).
+async function listMedia(req, res) {
+  const {
+    kind,
+    search,
+    page,
+    limit,
+  } = res.locals.mediaQuery
+
+  // Exclude media undergoing deletion while supporting
+  // legacy records without a deletionState field.
+  const filter = activeMediaFilter()
+
+ if (kind) {
+  filter.kind = { $eq: kind }
+}
+
+  if (search) {
+    filter.originalName = {
+      $regex: escapeRegex(search),
+      $options: 'i',
+    }
+  }
+
+  const [items, total] = await Promise.all([
+    Media.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+
+    Media.countDocuments(filter),
+  ])
+
+  // Generate URLs in small batches to limit simultaneous
+  // requests to the storage service.
+  const media = []
+  const batchSize = 5
+
+  for (let index = 0; index < items.length; index += batchSize) {
+    const batch = items.slice(index, index + batchSize)
+
+    const responses = await Promise.all(
+      batch.map(buildSignedMediaResponse),
+    )
+
+    media.push(...responses)
+  }
+
+  res.set('Cache-Control', 'no-store')
+
+  return res.json({
+    media,
+    pagination: buildPagination(
+      page,
+      limit,
+      total,
+    ),
+  })
+}
+
+// GET /api/media/:id (T2.12).
+async function getMedia(req, res) {
+  // Do not return media that is undergoing deletion.
+  const media = await Media.findOne({
+   _id: { $eq: req.params.id },
+   ...activeMediaFilter(),
+   }).lean()
+
+  if (!media) {
+    return res.status(404).json({
+      error: 'Not found',
+    })
+  }
+
+  const response = await buildSignedMediaResponse(media)
+
+  res.set('Cache-Control', 'no-store')
+
+  return res.json(response)
+}
+
+module.exports = {
+  createMedia,
+  listMedia,
+  getMedia,
+  toMediaResponse,
+}
