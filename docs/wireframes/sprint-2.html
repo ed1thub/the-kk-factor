@@ -319,6 +319,14 @@
         .queue button[aria-current="true"] { border: 2px solid #222; background: #eee }
         #playerBar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #f0f0f0; border: 1px solid #666; padding: 8px 12px; margin-top: 20px }
         #playerBar p { margin: 0; flex: 1 1 160px; min-width: 0 }
+        #weather button { padding: 3px 8px; font-size: 11px }
+        #weather p { margin: 2px 0 }
+        .breaking { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; border: 1px solid #999; padding: 8px 12px; background: #f4f4f4 }
+        .breaking ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0 }
+        .table-wrap { overflow-x: auto }
+        table { border-collapse: collapse; width: 100% }
+        caption { text-align: left; font-weight: bold; padding: 6px 0 }
+        th, td { border: 1px solid #999; padding: 6px 10px; text-align: left }
         @media(max-width:650px) { .row-cards, .split { grid-template-columns: 1fr } }
     </style>
 </head>
@@ -357,7 +365,12 @@
                     ☰ MENU
                 </button>
 
-                <span class="meta">DATE / DIGITAL EDITION</span>
+                <div id="weather" class="meta">
+                    <span>DATE | <span id="weatherPlace">Melbourne</span> 21°C, partly cloudy (sample)</span>
+                    <button id="useLocation">Use my location</button>
+                    <p id="weatherStatus" role="status"></p>
+                    <span>Weather data: Open-Meteo</span>
+                </div>
 
                 <form class="search" id="searchForm" role="search">
                     <input type="search" aria-label="Search news" placeholder="Search news" required>
@@ -579,12 +592,78 @@
             `;
         }
 
+        const story = (cls, src) => `
+            <article>
+                ${image()}
+                <a class="headline ${cls}" href="index.html#article">Story headline</a>
+                ${cls ? '' : lines()}
+                <span class="meta">${src} | 00:00</span>
+            </article>`;
+
+        const catBlock = (k, name) => `
+            <section aria-labelledby="blk-${k}">
+                <h3 id="blk-${k}">${name}</h3>
+                <ul>${[1, 2, 3].map(n => `<li><a href="index.html#article">Headline ${n}</a> <span class="meta">Source name ${n}</span></li>`).join('')}</ul>
+                <a href="${catHref(k)}">More ${name}</a>
+            </section>`;
+
+        const marketRows = [['Stock index A'], ['Stock index B'], ['Gold (USD/oz)'], ['ETF A'], ['ETF B']]
+            .map(([n]) => `<tr><th scope="row">${n}</th><td>000.00</td><td>+0.00%</td></tr>`).join('');
+
+        const marketTable = () => `
+            <div class="table-wrap">
+                <table>
+                    <caption>Market panel</caption>
+                    <thead><tr><th scope="col">Name</th><th scope="col">Price</th><th scope="col">Change</th></tr></thead>
+                    <tbody>${marketRows}</tbody>
+                </table>
+            </div>
+            <p class="meta">Source: market data provider | Prices delayed 15 min (sample)</p>`;
+
+        const home = () => `
+            ${section('HOME')}
+            <div class="breaking" aria-label="Developing news">
+                <strong>BREAKING</strong>
+                <ul>${[1, 2, 3, 4].map(n => `<li><a href="index.html#article">Developing headline ${n}</a> <span class="meta">00:0${n}</span></li>`).join('')}</ul>
+            </div>
+            <div class="split">
+                <div>
+                    ${story('', 'Source name')}
+                    <div class="row-cards">${[1, 2, 3].map(() => `<div class="card">${story('small', 'Source name')}</div>`).join('')}</div>
+                </div>
+                <aside>
+                    <div class="panel">
+                        <h3>Market summary</h3>
+                        <p class="meta">Stock index A 000.00 | Gold (USD/oz) 000.00</p>
+                        <a href="#business">Open markets</a>
+                    </div>
+                    <div class="panel">
+                        <h3>Live radio</h3>
+                        <p class="meta">Station name 1</p>
+                        <a class="btn" href="#radio">Listen live</a>
+                    </div>
+                    <div class="panel">
+                        <h3>Music player</h3>
+                        <p class="meta">Track title 1</p>
+                        <a class="btn" href="#music">Open player</a>
+                    </div>
+                </aside>
+            </div>
+            <h2 class="section">Latest by category</h2>
+            <div class="category-grid">${Object.entries(cats).map(([k, n]) => catBlock(k, n)).join('')}</div>`;
+
+        const business = () => `
+            ${section('BUSINESS')}
+            ${marketTable()}
+            <div class="category-grid">${[1, 2, 3, 4, 5, 6].map(() => `<article>${image()}<a class="headline small" href="index.html#article">Story headline</a><span class="meta">Source name | 00:00</span></article>`).join('')}</div>`;
+
         // Add a route here: key is "page" or "page/sub"; the full key wins over the page key.
         const routes = {
             radio,
             'radio/station': radioStation,
             music,
-            home: () => `${section('HOME')}<p>Home page: see Week 2 wireframes</p>`
+            home,
+            business
         };
 
         function render() {
@@ -631,6 +710,12 @@
         });
 
         screen.addEventListener('submit', e => e.preventDefault());
+
+        // The weather block sits in the header, outside #screen, so it is wired once here.
+        document.getElementById('useLocation').onclick = () => {
+            document.getElementById('weatherStatus').textContent =
+                'Prototype only. The browser would ask permission; no location is read.';
+        };
 
         document.getElementById('playerToggle').onclick = e =>
             e.target.setAttribute('aria-pressed', String(e.target.getAttribute('aria-pressed') !== 'true'));
