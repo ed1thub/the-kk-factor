@@ -6,6 +6,59 @@ const { toCategoryResponse } = require('./Category')
 // (status, scheduledFor, isBreaking) come from Q1, Q8 and Q9 and are used by the CMS (T2.10),
 // the scheduler (T3.07) and breaking news (T3.05). The public API only returns published articles.
 const STATUSES = ['draft', 'scheduled', 'published', 'unpublished']
+const HISTORY_LIMIT = 50
+
+const HISTORY_ACTIONS = [
+  'created',
+  'edited',
+  'published',
+  'scheduled',
+  'unpublished',
+]
+
+const HISTORY_FIELDS = [
+  'title',
+  'summary',
+  'content',
+  'category',
+  'image',
+  'isBreaking',
+  'status',
+  'publishedAt',
+  'scheduledFor',
+]
+
+const editHistorySchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+
+    action: {
+      type: String,
+      enum: HISTORY_ACTIONS,
+      required: true,
+    },
+
+    at: {
+      type: Date,
+      required: true,
+    },
+
+    fields: {
+      type: [{
+        type: String,
+        enum: HISTORY_FIELDS,
+      }],
+      default: [],
+    },
+  },
+  {
+    _id: false,
+  },
+)
 
 const articleSchema = new mongoose.Schema(
   {
@@ -41,6 +94,23 @@ const articleSchema = new mongoose.Schema(
       required: true,
     },
 
+        // The user who most recently edited the article (T2.10).
+    lastEditedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+
+    // Server-controlled editorial history. Retain the latest 50 entries.
+    // Previous article content is deliberately not stored.
+    editHistory: {
+      type: [editHistorySchema],
+      default: [],
+      validate: {
+        validator: entries => entries.length <= HISTORY_LIMIT,
+        message: 'Article edit history cannot exceed 50 entries',
+      },
+    },
     // The Editor or Admin who wrote the article. The API returns only their name.
     author: {
       type: mongoose.Schema.Types.ObjectId,
@@ -112,4 +182,5 @@ function toArticleResponse(article) {
 
 module.exports = mongoose.model('Article', articleSchema)
 module.exports.STATUSES = STATUSES
+module.exports.HISTORY_LIMIT = HISTORY_LIMIT
 module.exports.toArticleResponse = toArticleResponse
