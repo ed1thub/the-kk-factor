@@ -52,7 +52,7 @@ describe('Article category validation (T2.10)', () => {
 
     expect(Category.exists)
       .toHaveBeenCalledWith({
-        _id: categoryId,
+        _id: { $eq: categoryId },
       })
   })
 
@@ -83,10 +83,14 @@ describe('Article category validation (T2.10)', () => {
 })
 
 describe('Draft article preparation (T2.10)', () => {
-  test('builds a new draft article', () => {
+
+  test('builds a new draft article with creation history', () => {
+    const now = new Date('2026-12-13T00:00:00.000Z')
+
     const article = buildDraftArticle(
       validBody(),
       authorId,
+      now,
     )
 
     expect(article).toEqual({
@@ -100,7 +104,44 @@ describe('Draft article preparation (T2.10)', () => {
       publishedAt: null,
       scheduledFor: null,
       isBreaking: false,
+      lastEditedBy: authorId,
+      editHistory: [
+        {
+          user: authorId,
+          action: 'created',
+          at: now,
+          fields: [
+            'title',
+            'summary',
+            'content',
+            'category',
+            'image',
+            'isBreaking',
+            'status',
+          ],
+        },
+      ],
     })
+  })
+
+  test('ignores client-supplied editorial history', () => {
+    const article = buildDraftArticle(
+      validBody({
+        lastEditedBy: 'unauthorised-user',
+        editHistory: [
+          {
+            user: 'unauthorised-user',
+            action: 'published',
+          },
+        ],
+      }),
+      authorId,
+    )
+
+    expect(article.lastEditedBy).toBe(authorId)
+    expect(article.editHistory).toHaveLength(1)
+    expect(article.editHistory[0].user).toBe(authorId)
+    expect(article.editHistory[0].action).toBe('created')
   })
 
   test('preserves an optional image reference', () => {

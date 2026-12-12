@@ -1,4 +1,5 @@
 const Category = require('../models/Category')
+const { buildHistoryEntry } = require('./articleHistory')
 
 function articleError(status, message) {
   const error = new Error(message)
@@ -8,7 +9,7 @@ function articleError(status, message) {
 
 async function ensureCategoryExists(categoryId) {
   const category = await Category.exists({
-    _id: categoryId,
+    _id: { $eq: categoryId },
   })
 
   if (!category) {
@@ -19,7 +20,9 @@ async function ensureCategoryExists(categoryId) {
   }
 }
 
-function buildDraftArticle(body, authorId) {
+// The body must already be validated and its HTML sanitised
+// before the resulting draft is persisted.
+function buildDraftArticle(body, authorId, now = new Date()) {
   return {
     title: body.title,
     summary: body.summary,
@@ -31,6 +34,23 @@ function buildDraftArticle(body, authorId) {
     publishedAt: null,
     scheduledFor: null,
     isBreaking: body.isBreaking ?? false,
+    lastEditedBy: authorId,
+    editHistory: [
+      buildHistoryEntry(
+        authorId,
+        'created',
+        [
+          'title',
+          'summary',
+          'content',
+          'category',
+          'image',
+          'isBreaking',
+          'status',
+        ],
+        now,
+      ),
+    ],
   }
 }
 

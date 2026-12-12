@@ -13,7 +13,14 @@ const User = require('../src/models/User')
 const RefreshSession = require('../src/models/RefreshSession')
 const Article = require('../src/models/Article')
 const Category = require('../src/models/Category')
+const {
+  buildDraftArticle,
+} = require('../src/services/articleService')
 
+const {
+  buildHistoryEntry,
+  withArticleHistory,
+} = require('../src/services/articleHistory')
 const {
   generateAccessToken,
 } = require('../src/utils/tokens')
@@ -334,4 +341,117 @@ test('Revoked sessions cannot access private CMS content', async () => {
 
   assert.equal(response.status, 401)
   assert.equal(response.body.error, 'Session has ended')
+})
+
+test('New drafts persist their creation history', async () => {
+  const now = new Date()
+
+  const article = await Article.create(
+    buildDraftArticle({
+      title: 'History integration article',
+      summary: 'Synthetic integration test',
+      content: '<p>Test article content.</p>',
+      category: category._id,
+    }, users.editor, now),
+  )
+
+  try {
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.status, 'draft')
+
+    assert.equal(
+      String(stored.lastEditedBy),
+      String(users.editor),
+    )
+
+    assert.equal(stored.editHistory.length, 1)
+    assert.equal(stored.editHistory[0].action, 'created')
+
+    assert.equal(
+      String(stored.editHistory[0].user),
+      String(users.editor),
+    )
+
+    assert.equal(
+      stored.editHistory[0].at.toISOString(),
+      now.toISOString(),
+    )
+
+    const response = await request(app).get(
+      `${publicPath}/${article._id}`,
+    )
+
+    assert.equal(response.status, 404)
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Atomic updates retain only the latest 50 history entries', async () => {
+  const article = await Article.create(
+    buildDraftArticle({
+      title: 'History retention test',
+      summary: 'Synthetic integration test',
+      content: '<p>Test content.</p>',
+      category: category._id,
+    }, users.editor),
+  )
+
+  const start = Date.now()
+
+  try {
+    for (let index = 0; index < 55; index++) {
+      const entry = buildHistoryEntry(
+        users.admin,
+        'edited',
+        ['title'],
+        new Date(start + index),
+      )
+
+      const result = await Article.updateOne(
+        { _id: article._id },
+        withArticleHistory({
+          $set: {
+            title: `Updated title ${index}`,
+          },
+        }, entry),
+        { runValidators: true },
+      )
+
+      assert.equal(result.matchedCount, 1)
+    }
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.editHistory.length, 50)
+    assert.equal(stored.title, 'Updated title 54')
+
+    assert.equal(
+      String(stored.lastEditedBy),
+      String(users.admin),
+    )
+
+    assert.equal(
+      stored.editHistory[0].at.getTime(),
+      start + 5,
+    )
+
+    assert.equal(
+      stored.editHistory[49].at.getTime(),
+      start + 54,
+    )
+
+    assert.ok(
+      stored.editHistory.every(
+        entry => entry.action === 'edited',
+      ),
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
 })
