@@ -1,0 +1,117 @@
+const request = require('supertest')
+const crypto = require('node:crypto')
+const app = require('../src/app')
+const env = require('../src/config/env')
+const User = require('../src/models/User')
+const RefreshSession = require('../src/models/RefreshSession')
+const Track = require('../src/models/Track')
+const Playlist = require('../src/models/Playlist')
+const { generateAccessToken } = require('../src/utils/tokens')
+
+env.jwtAccessSecret = crypto.randomBytes(64).toString('hex')
+env.jwtRefreshSecret = crypto.randomBytes(64).toString('hex')
+const userId = '507f1f77bcf86cd799439011'
+const sessionId = '507f1f77bcf86cd799439012'
+const itemId = '507f1f77bcf86cd799439013'
+const origin = 'https://music.example.com'
+env.clientOrigins.push(origin)
+
+function login(role) {
+  jest.spyOn(User, 'findById').mockResolvedValue({ _id: userId, role })
+  return 'accessToken=' + generateAccessToken(userId, sessionId)
+}
+beforeEach(() => {
+  jest.spyOn(RefreshSession, 'exists').mockResolvedValue({ _id: sessionId })
+})
+afterEach(() => jest.restoreAllMocks())
+
+test('public track catalogue is accessible', async () => {
+  jest.spyOn(Track, 'find').mockReturnValue({
+    sort: () => ({ limit: () => ({ lean: async () => [] }) }),
+  })
+  expect((await request(app).get('/api/tracks')).status).toBe(200)
+})
+test('anonymous playlist access is denied', async () => {
+  expect((await request(app).get('/api/playlists')).status).toBe(401)
+})
+test.each(['reader', 'editor'])('track writes deny %s', async role => {
+  const cookie = login(role)
+  expect((await request(app).post('/api/tracks').set('Cookie', cookie).set('Origin', origin).send({})).status).toBe(403)
+})
+test('playlist owner cannot be supplied by client', async () => {
+  const cookie = login('reader')
+  expect((await request(app).post('/api/playlists').set('Cookie', cookie).set('Origin', origin).send({ name: 'Test', owner: itemId })).status).toBe(400)
+})
+test('playlist write rejects untrusted origin', async () => {
+  const cookie = login('reader')
+  expect((await request(app).post('/api/playlists').set('Cookie', cookie).set('Origin', 'https://untrusted.example.com').send({ name: 'Test' })).status).toBe(403)
+})
+test('playlist read filters by authenticated owner', async () => {
+  const cookie = login('reader')
+  const lookup = jest.spyOn(Playlist, 'findOne').mockReturnValue({ lean: async () => null })
+  expect((await request(app).get('/api/playlists/' + itemId).set('Cookie', cookie)).status).toBe(404)
+  expect(lookup).toHaveBeenCalledWith({ _id: itemId, owner: userId })
+})
+test('playlist update filters by authenticated owner', async () => {
+  const cookie = login('reader')
+  const lookup = jest.spyOn(Playlist, 'findOneAndUpdate').mockResolvedValue(null)
+  expect((await request(app).patch('/api/playlists/' + itemId).set('Cookie', cookie).set('Origin', origin).send({ name: 'Test' })).status).toBe(404)
+  expect(lookup).toHaveBeenCalledWith({ _id: itemId, owner: userId }, { $set: { name: 'Test' } }, { new: true, runValidators: true })
+})
+test('playlist deletion filters by authenticated owner', async () => {
+  const cookie = login('reader')
+  const lookup = jest.spyOn(Playlist, 'findOneAndDelete').mockResolvedValue(null)
+  expect((await request(app).delete('/api/playlists/' + itemId).set('Cookie', cookie).set('Origin', origin)).status).toBe(404)
+  expect(lookup).toHaveBeenCalledWith({ _id: itemId, owner: userId })
+})
+test('playlist rejects missing track references', async () => {
+  const cookie = login('reader')
+  jest.spyOn(require('mongoose').connection, 'transaction').mockImplementation(fn => fn({}))
+  jest.spyOn(Track, 'updateMany').mockResolvedValue({ matchedCount: 0 })
+  expect((await request(app).post('/api/playlists').set('Cookie', cookie).set('Origin', origin).send({ name: 'Test', tracks: [itemId] })).status).toBe(400)
+})
+test('track creation rejects missing licence', async () => {
+  const cookie = login('admin')
+  expect((await request(app).post('/api/tracks').set('Cookie', cookie).set('Origin', origin).send({ title: 'Test', artist: 'Test', audio: itemId })).status).toBe(400)
+})
+test('playlist creation assigns owner on server', async () => {
+  const cookie = login('reader')
+  const create = jest.spyOn(Playlist, 'create').mockResolvedValue({ _id: itemId, name: 'Test', tracks: [] })
+  const res = await request(app).post('/api/playlists').set('Cookie', cookie).set('Origin', origin).send({ name: 'Test' })
+  expect(res.status).toBe(201)
+  expect(create).toHaveBeenCalledWith({ name: 'Test', owner: userId })
+  expect(res.body).toEqual({ id: itemId, name: 'Test', tracks: [] })
+})
+
+test('playlist reference lock and insert share a transaction session', async () => {
+  const cookie = login('reader')
+  const session = {}
+  jest.spyOn(require('mongoose').connection, 'transaction').mockImplementation(fn => fn(session))
+  const lock = jest.spyOn(Track, 'updateMany').mockResolvedValue({ matchedCount: 1 })
+  const create = jest.spyOn(Playlist, 'create').mockResolvedValue([{ _id: itemId, name: 'Test', tracks: [itemId, itemId] }])
+  const res = await request(app).post('/api/playlists').set('Cookie', cookie).set('Origin', origin).send({ name: 'Test', tracks: [itemId, itemId] })
+  expect(res.status).toBe(201)
+  expect(lock).toHaveBeenCalledWith({ _id: { $in: [itemId] } }, { $inc: { referenceVersion: 1 } }, { session, timestamps: false })
+  expect(create).toHaveBeenCalledWith([{ name: 'Test', tracks: [itemId, itemId], owner: userId }], { session })
+  expect(res.body.tracks).toEqual([itemId, itemId])
+})
+test('track deletion and playlist cleanup share a transaction session', async () => {
+  const cookie = login('admin')
+  const session = {}
+  jest.spyOn(require('mongoose').connection, 'transaction').mockImplementation(fn => fn(session))
+  const remove = jest.spyOn(Track, 'findByIdAndDelete').mockResolvedValue({ _id: itemId })
+  const cleanup = jest.spyOn(Playlist, 'updateMany').mockResolvedValue({ matchedCount: 1 })
+  const res = await request(app).delete('/api/tracks/' + itemId).set('Cookie', cookie).set('Origin', origin)
+  expect(res.status).toBe(204)
+  expect(remove).toHaveBeenCalledWith(itemId, { session })
+  expect(cleanup).toHaveBeenCalledWith({ tracks: itemId }, { $pull: { tracks: itemId } }, { session })
+})
+test('missing track deletion does not modify playlists', async () => {
+  const cookie = login('admin')
+  jest.spyOn(require('mongoose').connection, 'transaction').mockImplementation(fn => fn({}))
+  jest.spyOn(Track, 'findByIdAndDelete').mockResolvedValue(null)
+  const cleanup = jest.spyOn(Playlist, 'updateMany').mockResolvedValue({ matchedCount: 0 })
+  const res = await request(app).delete('/api/tracks/' + itemId).set('Cookie', cookie).set('Origin', origin)
+  expect(res.status).toBe(404)
+  expect(cleanup).not.toHaveBeenCalled()
+})
