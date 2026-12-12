@@ -66,7 +66,21 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 **Storage**
 
 - HTTPS only, minimum TLS 1.2
-- Public blob access disabled at account level; container `media` is private (files will be shared through time-limited SAS URLs in Sprint 2)
+- Public blob access disabled at account level; container `media` is private. T2.12 adds time-limited read-only SAS URLs; runtime configuration and verification are pending.
+
+**Media runtime configuration (T2.12; pending deployment owner action)**
+
+Keep `AZURE_STORAGE_MODE=disabled` until the team leader has configured the account and identity following PR approval and merge. The existing deployment identity is not the API's runtime identity. Enable the App Service system-assigned managed identity for the current `ManagedIdentityCredential()` code path, confirm the private container exists and assign the runtime identity the required blob data permissions and user-delegation-key permission at storage-account scope. For a dedicated account, Storage Blob Data Contributor at account scope is a straightforward starting point; review narrower assignments with the deployment owner. No storage account key or connection string is required by the Azure code path.
+
+| App Service setting | Value for configured staging |
+| --- | --- |
+| `AZURE_STORAGE_MODE` | `azure` (keep `disabled` until configuration is ready) |
+| `AZURE_STORAGE_ACCOUNT_NAME` | `stkkfactorstg32326` (confirm against the deployed resource in Section 2) |
+| `AZURE_STORAGE_CONTAINER` | `media` |
+
+`NODE_ENV=production` remains required. SAS URLs are HTTPS-only on Azure, read-only and expire 15 minutes after generation; a process-local delegation key cache requests keys with an approximately 60-minute remaining lifetime and refreshes before the returned expiry can no longer cover the SAS lifetime plus a two-minute margin. Concurrent key requests are shared. Do not record SAS query strings, delegation keys or cookies in logs or evidence.
+
+After configuration, verify Admin/Editor upload/list/detail, Reader denial, Origin rejection, anonymous blob denial, signed image reads and audio range requests, URL expiry/renewal, public article image fallback, and the deployed upload size limits. Check browser media loading against the existing CSP and configure Blob CORS only if required for actual frontend requests. Confirm Atlas transaction support before CMS/Track reference writes are enabled. Do not expose media deletion before both reference paths and concurrency checks are verified. Record redacted staging evidence separately; this document does not assert the storage configuration has been applied. See [media setup](../server/docs/media-setup.md).
 
 **MongoDB Atlas**
 
