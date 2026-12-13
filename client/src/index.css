@@ -139,24 +139,6 @@ a {
   font-style: italic;
 }
 
-/* THREE-COLUMN NEWSROOM */
-
-.newsroom {
-  display: grid;
-  grid-template-columns:
-    minmax(0, 2.1fr)
-    minmax(0, 1fr)
-    minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.lead-column,
-.stories-column {
-  padding-right: 20px;
-  border-right: 1px solid var(--ink);
-}
-
 .eyebrow {
   margin: 0 0 10px;
   font-size: 10px;
@@ -358,29 +340,13 @@ article:hover .article-image img {
   }
 }
 
-.newsroom {
+.home-grid {
   animation: reveal 550ms ease both;
 }
 
 /* TABLET */
 
 @media (max-width: 1000px) {
-  .newsroom {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-
-  .stories-column {
-    border-right: 0;
-    padding-right: 0;
-  }
-
-  .media-column {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-  }
-
   .music-panel {
     margin-top: 0;
   }
@@ -398,22 +364,6 @@ article:hover .article-image img {
     font-size: 14px;
   }
 
-  .newsroom,
-  .media-column {
-    grid-template-columns: 1fr;
-  }
-
-  .lead-column,
-  .stories-column {
-    padding-right: 0;
-    border-right: 0;
-  }
-
-  .lead-column {
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--ink);
-  }
-
   .section-heading span {
     display: none;
   }
@@ -428,7 +378,7 @@ article:hover .article-image img {
     scroll-behavior: auto;
   }
 
-  .newsroom {
+  .home-grid {
     animation: none;
   }
 
@@ -988,4 +938,124 @@ input:focus-visible {
 
 .top-stories-dot[aria-current="true"]::after {
   background: var(--ink);
+}
+
+/* HOME FRONT PAGE: fixed boxes. DOM order is the mobile order. */
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "strip strip strip"
+    "top business panels"
+    "top sports panels"
+    "australia australia panels"
+    "world world world"
+    "cats cats cats";
+  gap: 20px;
+  align-items: start;
+}
+
+.home-strip { grid-area: strip; }
+.home-top { grid-area: top; min-width: 0; }
+.home-business { grid-area: business; }
+.home-sports { grid-area: sports; }
+.home-australia { grid-area: australia; }
+.home-world { grid-area: world; }
+.home-cats { grid-area: cats; }
+.home-panels { grid-area: panels; display: grid; gap: 20px; }
+
+.home-grid > * { min-width: 0; }
+
+.home-strip ul,
+.headline-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-strip ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.home-strip time {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.home-strip a,
+.headline-list a {
+  color: inherit;
+}
+
+.headline-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ink);
+}
+
+.headline-list .image-frame {
+  margin-bottom: 8px;
+}
+
+.box-label {
+  margin: 0 0 12px;
+  font-size: 12px;
+  letter-spacing: .16em;
+}
+
+.box-note {
+  margin: 0;
+  padding: 12px 0;
+  font-style: italic;
+}
+
+.world-grid,
+.cats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.cat-block h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+@media (max-width: 1000px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "strip strip"
+      "top top"
+      "business sports"
+      "australia australia"
+      "world world"
+      "cats cats"
+      "panels panels";
+  }
+
+  .home-panels {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .home-strip ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "strip" "top" "business" "sports" "australia" "world" "cats" "panels";
+  }
+
+  .home-panels,
+  .home-strip ul,
+  .world-grid,
+  .cats-grid {
+    grid-template-columns: 1fr;
+  }
 }
