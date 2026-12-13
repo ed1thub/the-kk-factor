@@ -66,6 +66,35 @@ jobs:
           NODE_ENV: test
           RUN_AUTH_INTEGRATION: '1'
 
+      - name: Start isolated MongoDB replica set for music tests
+        run: |
+          docker run -d --name music-test-mongo -p 127.0.0.1:27018:27017 mongo:8.0 --replSet kkfactor-rs --bind_ip_all
+          for attempt in $(seq 1 60); do
+            if docker exec music-test-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          docker exec music-test-mongo mongosh --quiet --eval 'rs.initiate({_id:"kkfactor-rs",members:[{_id:0,host:"localhost:27017"}]})'
+          for attempt in $(seq 1 60); do
+            if docker exec music-test-mongo mongosh --quiet --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Run music and media reference integration tests
+        run: npm test -w server -- --runInBand tests/music.integration.test.js tests/mediaReferences.integration.test.js
+        env:
+          NODE_ENV: test
+          RUN_MUSIC_INTEGRATION: '1'
+          RUN_MEDIA_REFERENCE_INTEGRATION: '1'
+
+      - name: Remove isolated MongoDB replica set
+        if: always()
+        run: docker rm -f music-test-mongo || true
+
       - name: Build client
         run: npm run build
 
