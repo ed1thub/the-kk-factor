@@ -618,10 +618,13 @@ paths:
         - name: category
           in: query
           required: false
-          description: Category slug. Without it, the newest items across all categories are returned.
+          description: >-
+            Category slug. Without it, the newest items across the six portal categories are returned.
+            world and australia are home-page feeds (Guardian sections world and australia-news);
+            they are not portal categories and are left out when no category is given.
           schema:
             type: string
-            enum: [sports, business, health, technology, entertainment, travel]
+            enum: [sports, business, health, technology, entertainment, travel, world, australia]
           example: technology
 
         - name: limit
@@ -1341,7 +1344,7 @@ components:
           example: technology/2026/dec/09/example-headline
         category:
           type: string
-          description: Portal category slug, or "other" for an article opened by ID from another section
+          description: Portal category slug, a home-page feed (world, australia), or "other" for an article opened by ID from another section
           example: technology
         title:
           type: string

@@ -34,9 +34,9 @@ const env = {
   guardianApiKey: process.env.GUARDIAN_API_KEY || '',
 
   // How often the server refreshes external headlines, in minutes (minimum 15).
-  // At the default 30 minutes, six categories use 288 requests a day, well within the
+  // At the default 40 minutes, eight feeds use 288 requests a day, well within the
   // developer key's daily quota.
-  externalNewsRefreshMinutes: Math.max(15, Number(process.env.EXTERNAL_NEWS_REFRESH_MINUTES) || 30),
+  externalNewsRefreshMinutes: Math.max(15, Number(process.env.EXTERNAL_NEWS_REFRESH_MINUTES) || 40),
 
   // Radio stream proxy (T2.03). Origin the browser uses for GET /api/radio/stream/:id,
   // for example https://<app>.azurewebsites.net. Empty means the same site (local development).
