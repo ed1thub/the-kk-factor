@@ -695,6 +695,64 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - CMS
+      summary: Permanently delete an article
+      description: |
+        Requires an authenticated Admin and an allowed request Origin.
+        Draft, scheduled and unpublished articles may be permanently deleted.
+        Published articles must be unpublished first.
+        The image reference is released transactionally without deleting
+        the Media record or its stored file. Editorial history is removed
+        with the article. A successful deletion is recorded in the server log.
+      operationId: deleteCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB article ObjectId
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '204':
+          description: Article permanently deleted
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient role permissions or missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Article is published or changed during deletion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Published articles must be unpublished before deletion
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /admin/articles/{id}/preview:
     get:
       tags:
@@ -735,6 +793,68 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+
+  /admin/articles/{id}/unpublish:
+    post:
+      tags:
+        - CMS
+      summary: Unpublish an article
+      description: |
+        Requires an authenticated Admin and an allowed request Origin.
+        Changes a published article to unpublished, making it unavailable
+        through the public article API. Preserves the previous publication
+        timestamp, original author, article content and image reference.
+        Records the editorial action and updates lastEditedBy.
+      operationId: unpublishCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB article ObjectId
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Article unpublished successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient role permissions or missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Article is not currently published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Invalid article status transition
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1560,8 +1680,8 @@ components:
             id:
               type: string
             name:
-              type: stringP
-              example: News EditorP
+              type: string
+              example: News Editor
         lastEditedBy:
           type: string
           nullable: true
