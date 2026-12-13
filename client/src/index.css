@@ -924,3 +924,68 @@ input:focus-visible {
 .external-credit p {
   margin: 0 0 8px;
 }
+
+/* TOP STORIES CAROUSEL */
+
+.top-story-fade {
+  animation: top-story-in 300ms ease;
+}
+
+@keyframes top-story-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.top-stories-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.top-stories-controls button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.top-stories-controls button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.top-stories-dots {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* 44 px tap target, small visible dot drawn by the pseudo-element. */
+.top-stories-controls .top-stories-dot {
+  position: relative;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.top-stories-dot::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.top-stories-dot[aria-current="true"]::after {
+  background: var(--ink);
+}
