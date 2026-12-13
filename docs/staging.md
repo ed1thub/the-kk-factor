@@ -50,6 +50,7 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 - Always On, HTTP/2
 - Startup command `node src/server.js`; `SCM_DO_BUILD_DURING_DEPLOYMENT=false` (the deployment package already contains the production dependencies)
 - App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret), and since T1.09 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (secrets, generated separately for staging, at least 64 characters and different from each other; the API refuses to start without them). From T2.22, `GUARDIAN_API_KEY` (secret; the Guardian Open Platform developer key for external news; the feature stays off without it)
+- External news refresh (T2.23): the server refreshes eight Guardian feeds (the six portal categories plus the World and Australia home-page feeds). `EXTERNAL_NEWS_REFRESH_MINUTES` defaults to 40, which uses 288 requests a day. If staging sets this value, it must be 40 or more.
 
 **Radio stream proxy route (T2.03, decided 12/12/2026)**
 
@@ -227,6 +228,15 @@ The Atlas IP access list admits only the App Service, so the seed runs from the 
 4. Check through the static web app: `/api/categories` returns the six categories, and `/api/articles` returns the published sample articles with `"total": 24`.
 
 The script reads `MONGODB_URI` from the App Service settings, so no secret is typed or shown. Running it again replaces only the seed author's sample articles (see `server/scripts/README.md`).
+
+**Removing the sample articles (T2.23).** Once the news pages show real headlines, the sample articles can be taken off staging. In the same SSH console run:
+
+```bash
+cd /home/site/wwwroot
+node scripts/seed.js --remove-samples --yes --app-service-env
+```
+
+It runs instead of the seed and prints `[seed] Removed <n> sample articles`. It deletes only articles credited to `seed.newsroom@example.com`; categories, users and articles written by people stay. Running the normal seed again brings the samples back.
 
 **First seed (30/11/2026).** Run after PR #25 was deployed (10:22:46 UTC). It reported the staging Atlas cluster and the `kkfactor` database as its target, then `Done: 6 categories, 27 sample articles (24 published).` Before seeding, `/api/categories` returned `[]` and `/api/articles` returned `total: 0`; afterwards both returned the seeded data (TC-04-01 and TC-04-02, recorded in [docs/test-evidence/sprint-1/us-04.md](test-evidence/sprint-1/us-04.md)).
 

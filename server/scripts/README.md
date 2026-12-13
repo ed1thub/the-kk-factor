@@ -21,6 +21,8 @@ npm run seed
 
 **On staging**, see [docs/staging.md](../../docs/staging.md), Section 7. With `NODE_ENV=production` the script refuses to run unless `--yes` is added, and `--app-service-env` reads the database settings from the running app (an SSH session may not inherit them). It prints the database host and name it is about to change, never the credentials.
 
+**Removing the samples.** `node scripts/seed.js --remove-samples` (add `--yes --app-service-env` on staging) runs instead of the seed and deletes only the articles credited to `seed.newsroom@example.com`. Categories, users and articles written by people are not touched. It prints `[seed] Removed <n> sample articles`. A normal seed run brings the samples back.
+
 ## testAccounts.js (T1.24)
 
 Creates the synthetic role test accounts that security testing needs, because public registration only creates Readers:

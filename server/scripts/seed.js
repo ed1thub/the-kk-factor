@@ -6,6 +6,9 @@
 //   npm run seed                 local database (server/.env)
 //   node scripts/seed.js --yes --app-service-env
 //                                on Azure App Service, from the SSH console in /home/site/wwwroot
+//   node scripts/seed.js --remove-samples --yes --app-service-env
+//                                deletes only the seed author's sample articles (runs instead of
+//                                the seed; a normal seed run brings them back)
 //
 // Safe to run more than once:
 // - categories are created or updated by slug (other categories are left alone);
@@ -88,6 +91,19 @@ async function seed({ now = new Date() } = {}) {
   }
 }
 
+// Deletes the seed author's sample articles and nothing else. Returns how many were deleted.
+async function removeSamples() {
+  const author = await User.findOne({ email: SEED_AUTHOR.email }).select('_id').lean()
+
+  if (!author) {
+    return 0
+  }
+
+  const { deletedCount } = await Article.deleteMany({ author: author._id })
+
+  return deletedCount
+}
+
 // Settings the seed may copy from the running app's environment, and nothing else.
 const APP_SERVICE_KEYS = ['MONGODB_URI', 'NODE_ENV']
 
@@ -144,16 +160,24 @@ async function main() {
     throw new Error('MONGODB_URI is not set. Copy server/.env.example to server/.env.')
   }
 
+  const remove = process.argv.includes('--remove-samples')
+
   if (env.isProduction && !process.argv.includes('--yes')) {
+    const action = remove ? 'remove sample articles from' : 'seed'
     throw new Error(
-      `NODE_ENV is production. To seed ${describeTarget(env.mongodbUri)}, run again with --yes.`,
+      `NODE_ENV is production. To ${action} ${describeTarget(env.mongodbUri)}, run again with --yes.`,
     )
   }
 
-  console.log(`[seed] Seeding ${describeTarget(env.mongodbUri)}`)
+  console.log(`[seed] ${remove ? 'Removing sample articles from' : 'Seeding'} ${describeTarget(env.mongodbUri)}`)
   await mongoose.connect(env.mongodbUri, { serverSelectionTimeoutMS: 10000 })
 
   try {
+    if (remove) {
+      console.log(`[seed] Removed ${await removeSamples()} sample articles`)
+      return
+    }
+
     const result = await seed()
     console.log(
       `[seed] Done: ${result.categories} categories, ${result.articles} sample articles ` +
@@ -173,6 +197,7 @@ if (require.main === module) {
 
 module.exports = {
   seed,
+  removeSamples,
   seedCategories,
   seedAuthor,
   seedArticles,

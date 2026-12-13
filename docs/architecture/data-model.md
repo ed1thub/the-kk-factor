@@ -232,7 +232,7 @@ Article publish times are not copied here. They stay in `Article.scheduledFor`, 
 | --- | --- | --- |
 | `source` | String | Required; `guardian` |
 | `externalId` | String | Required; the provider's content ID |
-| `category` | String | Required; one of the six category slugs, or `other` for an article opened by ID from another section |
+| `category` | String | Required; one of the six category slugs, a home-page feed (`world`, `australia`), or `other` for an article opened by ID from another section |
 | `title` | String | Required; the headline exactly as published |
 | `summary` | String | The provider's trail text as plain text, or null |
 | `byline` | String | Or null |

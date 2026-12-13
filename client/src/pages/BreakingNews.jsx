@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getBreakingArticles } from "../lib/news";
+import { fromPortalArticle } from "../lib/feed";
 import ArticleCard from "../components/ArticleCard";
 import LoadingState from "../components/LoadingState";
 
@@ -13,7 +14,7 @@ export default function BreakingNews() {
 
     getBreakingArticles()
       .then((data) => {
-        if (active) setArticles(data);
+        if (active) setArticles(data.map(fromPortalArticle));
       })
       .catch(() => {
         if (active) setError("Unable to load breaking news.");
@@ -53,8 +54,8 @@ export default function BreakingNews() {
           <div className="article-grid">
             {articles.map((article) => (
               <ArticleCard
-                key={article.id}
-                article={article}
+                key={article.key}
+                item={article}
               />
             ))}
           </div>
