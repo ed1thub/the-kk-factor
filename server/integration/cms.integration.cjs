@@ -2091,3 +2091,148 @@ test('CMS write endpoints return appropriate validation and conflict errors', as
 
   assert.equal(published.status, 'published')
 })
+
+test('Concurrent article deletions produce only one successful deletion and audit log', async t => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  const logger = t.mock.method(
+    console,
+    'info',
+    () => {},
+  )
+
+  try {
+    const results = await Promise.allSettled([
+      deleteArticle(article._id, users.admin),
+      deleteArticle(article._id, users.admin),
+    ])
+
+    const successful = results.filter(
+      result => result.status === 'fulfilled',
+    )
+
+    const rejected = results.filter(
+      result => result.status === 'rejected',
+    )
+
+    assert.equal(successful.length, 1)
+    assert.equal(rejected.length, 1)
+    assert.equal(rejected[0].reason.status, 404)
+
+    assert.equal(
+      await Article.exists({ _id: article._id }),
+      null,
+    )
+
+    assert.equal(logger.mock.callCount(), 1)
+  } finally {
+    logger.mock.restore()
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Deleting one article preserves an image referenced by another article', async () => {
+  const media = await createTestMedia()
+
+  try {
+    const firstArticle = await persistSanitisedDraft(
+      validDraftBody({ image: media._id }),
+      users.editor,
+    )
+
+    const secondArticle = await persistSanitisedDraft(
+      validDraftBody({ image: media._id }),
+      users.editor,
+    )
+
+    await deleteArticle(
+      firstArticle._id,
+      users.admin,
+    )
+
+    assert.equal(
+      await Article.exists({ _id: firstArticle._id }),
+      null,
+    )
+
+    const remaining = await Article.findById(
+      secondArticle._id,
+    ).lean()
+
+    assert.equal(
+      String(remaining.image),
+      String(media._id),
+    )
+
+    assert.ok(await Media.exists({
+      _id: media._id,
+    }))
+
+    await assert.rejects(
+      prepareMediaDeletion(media._id),
+      {
+        status: 409,
+        message: 'Media is referenced by an article',
+      },
+    )
+
+    await deleteArticle(
+      secondArticle._id,
+      users.admin,
+    )
+
+    await prepareMediaDeletion(media._id)
+
+    const storedMedia = await Media.findById(
+      media._id,
+    ).select('+deletionState').lean()
+
+    assert.equal(storedMedia.deletionState, 'deleting')
+  } finally {
+    await Article.deleteMany({ image: media._id })
+    await Media.deleteOne({ _id: media._id })
+  }
+})
+
+test('Article deletion safely rejects an unavailable legacy image reference', async t => {
+  const article = await Article.create(
+    buildDraftArticle(
+      validDraftBody({
+        image: new mongoose.Types.ObjectId(),
+      }),
+      users.editor,
+    ),
+  )
+
+  const logger = t.mock.method(
+    console,
+    'info',
+    () => {},
+  )
+
+  try {
+    await assert.rejects(
+      deleteArticle(article._id, users.admin),
+      {
+        status: 400,
+        message: 'Invalid or unavailable media reference',
+      },
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.ok(stored)
+    assert.equal(stored.status, 'draft')
+    assert.equal(stored.editHistory.length, 1)
+
+    assert.equal(logger.mock.callCount(), 0)
+  } finally {
+    logger.mock.restore()
+    await Article.deleteOne({ _id: article._id })
+  }
+})
