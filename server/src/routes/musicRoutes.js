@@ -162,13 +162,18 @@ playlistRouter.post('/', validateOrigin, playlistBody, async (req, res) => {
 })
 playlistRouter.patch('/:id', validateOrigin, checkId, playlistBody, async (req, res) => {
   const options = { new: true, runValidators: true }
+  const fields = {}
+  if (typeof req.body.name === 'string') fields.name = String(req.body.name)
+  if (Array.isArray(req.body.tracks)) {
+    fields.tracks = req.body.tracks.map(id => new mongoose.Types.ObjectId(id))
+  }
   const doc = Object.hasOwn(req.body, 'tracks') && req.body.tracks.length
     ? await playlistTransaction(res, async session => {
       if (!await Playlist.exists(owned(req)).session(session)) return null
       if (!await lockTracks(req.body, session)) throw new InvalidTrackReference()
-      return Playlist.findOneAndUpdate(owned(req), { $set: req.body }, { ...options, session })
+      return Playlist.findOneAndUpdate(owned(req), { $set: fields }, { ...options, session })
     })
-    : await Playlist.findOneAndUpdate(owned(req), { $set: req.body }, options)
+    : await Playlist.findOneAndUpdate(owned(req), { $set: fields }, options)
   if (res.headersSent) return
   return doc ? res.json(playlistResponse(doc)) : missing(res)
 })

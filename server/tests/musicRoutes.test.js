@@ -170,3 +170,16 @@ test('track response does not expose storage metadata when signing fails', async
   expect(res.body).not.toHaveProperty('blobName')
   expect(res.headers['cache-control']).toBe('no-store')
 })
+
+test.each([
+  { name: { $ne: null } },
+  { tracks: [{ $ne: null }] },
+  { $set: { owner: itemId } },
+  { owner: itemId },
+])('playlist patch rejects injected fields or operators: %j', async body => {
+  const cookie = login('reader')
+  const update = jest.spyOn(Playlist, 'findOneAndUpdate').mockResolvedValue(null)
+  const res = await request(app).patch('/api/playlists/' + itemId).set('Cookie', cookie).set('Origin', origin).send(body)
+  expect(res.status).toBe(400)
+  expect(update).not.toHaveBeenCalled()
+})
