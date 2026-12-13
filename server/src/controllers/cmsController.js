@@ -39,6 +39,15 @@ function toCmsArticleResponse(article) {
         }
       : null,
     status: article.status,
+        lastEditedBy: article.lastEditedBy
+      ? String(article.lastEditedBy)
+      : null,
+    editHistory: (article.editHistory ?? []).map(entry => ({
+      user: String(entry.user),
+      action: entry.action,
+      at: entry.at.toISOString(),
+      fields: entry.fields ?? [],
+    })),
     publishedAt:
       article.publishedAt?.toISOString() ?? null,
     scheduledFor:

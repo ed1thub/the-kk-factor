@@ -1506,6 +1506,8 @@ components:
         - image
         - category
         - author
+        - lastEditedBy
+        - editHistory
         - status
         - publishedAt
         - scheduledFor
@@ -1558,8 +1560,54 @@ components:
             id:
               type: string
             name:
-              type: string
-              example: News Editor
+              type: stringP
+              example: News EditorP
+        lastEditedBy:
+          type: string
+          nullable: true
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: User ObjectId of the most recent editorial action. Null for articles without recorded history.
+        editHistory:
+          type: array
+          maxItems: 50
+          description: Server-controlled editorial history, ordered from oldest to newest. Only the latest 50 entries are retained.
+          items:
+            type: object
+            required:
+              - user
+              - action
+              - at
+              - fields
+            properties:
+              user:
+                type: string
+                pattern: '^[a-fA-F0-9]{24}$'
+              action:
+                type: string
+                enum:
+                  - created
+                  - edited
+                  - published
+                  - scheduled
+                  - unpublished
+              at:
+                type: string
+                format: date-time
+              fields:
+                type: array
+                items:
+                  type: string
+                  enum:
+                    - title
+                    - summary
+                    - content
+                    - category
+                    - image
+                    - isBreaking
+                    - status
+                    - publishedAt
+                    - scheduledFor
+
         status:
           type: string
           enum:

@@ -231,12 +231,24 @@ test('Published articles are publicly accessible', async () => {
   )
 
   assert.equal(response.status, 200)
+
   assert.equal(
     response.body.id,
     String(articles.published._id),
   )
 
   assert.equal(response.body.isBreaking, true)
+
+  // Editorial history must not appear in the public API.
+  assert.equal(
+    Object.hasOwn(response.body, 'editHistory'),
+    false,
+  )
+
+  assert.equal(
+    Object.hasOwn(response.body, 'lastEditedBy'),
+    false,
+  )
 })
 
 test('Public article listings contain only published articles', async () => {
@@ -380,6 +392,37 @@ test('New drafts persist their creation history', async () => {
       now.toISOString(),
     )
 
+    // Verify editorial history through the protected CMS API.
+    const cmsResponse = await authenticatedGet(
+      `${basePath}/${article._id}`,
+      'editor',
+    )
+
+    assert.equal(cmsResponse.status, 200)
+
+    assert.equal(
+      cmsResponse.body.lastEditedBy,
+      String(users.editor),
+    )
+
+    assert.equal(cmsResponse.body.editHistory.length, 1)
+
+    assert.equal(
+      cmsResponse.body.editHistory[0].action,
+      'created',
+    )
+
+    assert.equal(
+      cmsResponse.body.editHistory[0].user,
+      String(users.editor),
+    )
+
+    assert.equal(
+      cmsResponse.body.editHistory[0].at,
+      now.toISOString(),
+    )
+
+    // Verify the draft remains hidden from the public API.
     const response = await request(app).get(
       `${publicPath}/${article._id}`,
     )
