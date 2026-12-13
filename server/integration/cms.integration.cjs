@@ -13,8 +13,10 @@ const User = require('../src/models/User')
 const RefreshSession = require('../src/models/RefreshSession')
 const Article = require('../src/models/Article')
 const Category = require('../src/models/Category')
+const Media = require('../src/models/Media')
 const {
   buildDraftArticle,
+  persistSanitisedDraft,
 } = require('../src/services/articleService')
 
 const {
@@ -80,6 +82,7 @@ before(async () => {
     RefreshSession.init(),
     Article.init(),
     Category.init(),
+    Media.init(),
   ])
 
   for (const role of ['admin', 'editor', 'reader']) {
@@ -496,5 +499,225 @@ test('Atomic updates retain only the latest 50 history entries', async () => {
     )
   } finally {
     await Article.deleteOne({ _id: article._id })
+  }
+})
+function validDraftBody(overrides = {}) {
+  return {
+    title: 'Transactional creation test',
+    summary: 'Synthetic CMS integration test',
+    content: '<p>Safe test article content.</p>',
+    category: category._id,
+    ...overrides,
+  }
+}
+
+async function createTestMedia(overrides = {}) {
+  return Media.create({
+    blobName: crypto.randomUUID(),
+    originalName: 'test-image.png',
+    kind: 'image',
+    contentType: 'image/png',
+    sizeBytes: 1024,
+    uploadedBy: users.editor,
+    ...overrides,
+  })
+}
+
+async function readReferenceVersion(mediaId) {
+  const media = await Media.findById(mediaId)
+    .select('+referenceVersion')
+    .lean()
+
+  return media.referenceVersion
+}
+
+test('Persists a draft without an image', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const stored = await Article.findById(article._id).lean()
+
+    assert.equal(stored.status, 'draft')
+    assert.equal(stored.image, null)
+
+    assert.equal(
+      String(stored.author),
+      String(users.editor),
+    )
+
+    assert.equal(
+      String(stored.lastEditedBy),
+      String(users.editor),
+    )
+
+    assert.equal(stored.editHistory.length, 1)
+    assert.equal(stored.editHistory[0].action, 'created')
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Persists a draft with an active image transactionally', async () => {
+  const media = await createTestMedia()
+  const versionBefore = await readReferenceVersion(media._id)
+
+  try {
+    const article = await persistSanitisedDraft(
+      validDraftBody({
+        image: media._id,
+      }),
+      users.editor,
+    )
+
+    const stored = await Article.findById(article._id).lean()
+
+    assert.equal(
+      String(stored.image),
+      String(media._id),
+    )
+
+    assert.equal(stored.status, 'draft')
+    assert.equal(stored.editHistory.length, 1)
+
+    assert.equal(
+      await readReferenceVersion(media._id),
+      versionBefore + 1,
+    )
+  } finally {
+    await Article.deleteMany({ image: media._id })
+    await Media.deleteOne({ _id: media._id })
+  }
+})
+
+test('Rejects missing, audio and deleting image references', async () => {
+  const audio = await createTestMedia({
+    originalName: 'test-audio.mp3',
+    kind: 'audio',
+    contentType: 'audio/mpeg',
+  })
+
+  const deletingImage = await createTestMedia({
+    deletionState: 'deleting',
+  })
+
+  const invalidImages = [
+    new mongoose.Types.ObjectId(),
+    audio._id,
+    deletingImage._id,
+  ]
+
+  try {
+    const countBefore = await Article.countDocuments()
+
+    for (const image of invalidImages) {
+      await assert.rejects(
+        persistSanitisedDraft(
+          validDraftBody({ image }),
+          users.editor,
+        ),
+        {
+          status: 400,
+          message: 'Invalid or unavailable media reference',
+        },
+      )
+    }
+
+    assert.equal(
+      await Article.countDocuments(),
+      countBefore,
+    )
+
+    assert.equal(
+      await readReferenceVersion(audio._id),
+      0,
+    )
+
+    assert.equal(
+      await readReferenceVersion(deletingImage._id),
+      0,
+    )
+  } finally {
+    await Media.deleteMany({
+      _id: {
+        $in: [audio._id, deletingImage._id],
+      },
+    })
+  }
+})
+
+test('Invalid categories prevent draft creation and roll back image guards', async () => {
+  const media = await createTestMedia()
+  const invalidCategory = new mongoose.Types.ObjectId()
+
+  try {
+    const countBefore = await Article.countDocuments()
+    const versionBefore = await readReferenceVersion(media._id)
+
+    for (const image of [null, media._id]) {
+      await assert.rejects(
+        persistSanitisedDraft(
+          validDraftBody({
+            category: invalidCategory,
+            image,
+          }),
+          users.editor,
+        ),
+        {
+          status: 400,
+          message: 'Invalid article category',
+        },
+      )
+    }
+
+    assert.equal(
+      await Article.countDocuments(),
+      countBefore,
+    )
+
+    assert.equal(
+      await readReferenceVersion(media._id),
+      versionBefore,
+    )
+  } finally {
+    await Article.deleteMany({ image: media._id })
+    await Media.deleteOne({ _id: media._id })
+  }
+})
+
+test('Failed article validation rolls back the media reference guard', async () => {
+  const media = await createTestMedia()
+
+  try {
+    const versionBefore = await readReferenceVersion(media._id)
+    const countBefore = await Article.countDocuments()
+
+    await assert.rejects(
+      persistSanitisedDraft(
+        validDraftBody({
+          title: '',
+          image: media._id,
+        }),
+        users.editor,
+      ),
+      {
+        name: 'ValidationError',
+      },
+    )
+
+    assert.equal(
+      await Article.countDocuments(),
+      countBefore,
+    )
+
+    assert.equal(
+      await readReferenceVersion(media._id),
+      versionBefore,
+    )
+  } finally {
+    await Article.deleteMany({ image: media._id })
+    await Media.deleteOne({ _id: media._id })
   }
 })
