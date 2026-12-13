@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { guardianSrcSet } from "../lib/images";
+import FeedImage from "./FeedImage";
 
 // Renders one FeedItem (see lib/feed.js): a CMS article or a Guardian headline.
 export default function ArticleCard({
@@ -15,19 +15,11 @@ export default function ArticleCard({
         to={item.href}
       >
         <div className="image-frame">
-          {item.imageUrl ? (
-            <img
-              src={item.imageUrl}
-              srcSet={guardianSrcSet(item.imageUrl) ?? undefined}
-              sizes={lead ? "(max-width: 650px) 100vw, 60vw" : "(max-width: 650px) 100vw, 33vw"}
-              alt=""
-              loading={lead ? undefined : "lazy"}
-            />
-          ) : (
-            <div className="image-placeholder">
-              {item.categoryName}
-            </div>
-          )}
+          <FeedImage
+            item={item}
+            sizes={lead ? "(max-width: 650px) 100vw, 60vw" : "(max-width: 650px) 100vw, 33vw"}
+            lazy={!lead}
+          />
         </div>
 
         <p className="eyebrow">

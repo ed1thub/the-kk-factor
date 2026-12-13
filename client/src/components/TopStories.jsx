@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { guardianSrcSet } from "../lib/images";
+import FeedImage from "./FeedImage";
 import { ROTATE_MS, shouldRotate, stepIndex } from "../lib/carousel";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -71,16 +71,7 @@ export default function TopStories({ items }) {
         >
           <Link className="article-link" to={item.href}>
             <div className="image-frame">
-              {item.imageUrl ? (
-                <img
-                  src={item.imageUrl}
-                  srcSet={guardianSrcSet(item.imageUrl) ?? undefined}
-                  sizes="(max-width: 650px) 100vw, 60vw"
-                  alt=""
-                />
-              ) : (
-                <div className="image-placeholder">{item.categoryName}</div>
-              )}
+              <FeedImage item={item} sizes="(max-width: 650px) 100vw, 60vw" lazy={false} />
             </div>
             <p className="eyebrow">{item.categoryName}</p>
             <h2>{item.title}</h2>

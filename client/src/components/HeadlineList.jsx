@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { guardianSrcSet } from "../lib/images";
+import FeedImage from "./FeedImage";
 
 // Plain list of FeedItem headlines; withPicture shows the first item's picture.
 export default function HeadlineList({ items, withPicture = false }) {
@@ -10,13 +10,7 @@ export default function HeadlineList({ items, withPicture = false }) {
           <Link to={item.href}>
             {withPicture && i === 0 && item.imageUrl && (
               <div className="image-frame">
-                <img
-                  src={item.imageUrl}
-                  srcSet={guardianSrcSet(item.imageUrl) ?? undefined}
-                  sizes="(max-width: 650px) 100vw, 40vw"
-                  alt=""
-                  loading="lazy"
-                />
+                <FeedImage item={item} sizes="(max-width: 650px) 100vw, 40vw" />
               </div>
             )}
             {item.title}
