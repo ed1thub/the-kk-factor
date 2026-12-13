@@ -39,7 +39,7 @@ function toCmsArticleResponse(article) {
         }
       : null,
     status: article.status,
-        lastEditedBy: article.lastEditedBy
+    lastEditedBy: article.lastEditedBy
       ? String(article.lastEditedBy)
       : null,
     editHistory: (article.editHistory ?? []).map(entry => ({
@@ -82,11 +82,11 @@ async function listCmsArticles(req, res) {
   const filter = {}
 
   if (status) {
-    filter.status = status
+    filter.status = { $eq: status }
   }
 
   if (category) {
-    filter.category = category
+    filter.category = { $eq: category }
   }
 
   if (search) {
@@ -130,7 +130,7 @@ async function getCmsArticle(req, res) {
 
   const article = await populateForCms(
     Article.findOne({
-      _id: req.params.id,
+      _id: { $eq: req.params.id },
     }),
   )
 

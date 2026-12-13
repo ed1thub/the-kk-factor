@@ -153,8 +153,8 @@ describe('GET /api/admin/articles (T2.10)', () => {
     })
 
     const expectedFilter = {
-      status: 'draft',
-      category: categoryId,
+      status: { $eq: 'draft' },
+      category: { $eq: categoryId },
       $or: [
         {
           title: {
@@ -243,7 +243,7 @@ describe('GET /api/admin/articles/:id (T2.10)', () => {
     expect(response.body.id).toBe(articleId)
 
     expect(Article.findOne).toHaveBeenCalledWith({
-      _id: articleId,
+      _id: { $eq: articleId },
     })
 
     expect(response.headers['cache-control'])
@@ -327,7 +327,7 @@ describe('GET /api/admin/articles/:id/preview (T2.10)', () => {
 
     expect(Article.findOne)
       .toHaveBeenCalledWith({
-        _id: articleId,
+        _id: { $eq: articleId }
       })
   })
 
