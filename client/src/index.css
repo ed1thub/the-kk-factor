@@ -343,19 +343,6 @@ article:hover .article-image img {
   .utility-bar {
     font-size: 9px;
   }
-
-  /* Menu and search share the first row; the brand title gets its own row. */
-  .top-toolbar {
-    grid-template-columns: auto 1fr;
-    grid-template-areas:
-      "menu search"
-      "brand brand";
-  }
-
-  .header-search {
-    justify-self: end;
-    width: min(160px, 45vw);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -683,6 +670,19 @@ input:focus-visible {
 
   .breaking-ticker strong {
     font-size: 9px;
+  }
+
+  /* Menu and search share the first row; the brand title gets its own row. */
+  .top-toolbar {
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "menu search"
+      "brand brand";
+  }
+
+  .header-search {
+    justify-self: end;
+    width: min(160px, 45vw);
   }
 }
 
