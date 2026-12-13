@@ -70,7 +70,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 
 ### Prerequisites
 
-- Node.js 22 LTS, version 22.12 or later (`.nvmrc` is provided; run `nvm use` if you use nvm)
+- Node.js 24 LTS, version 24.15 or later (`.nvmrc` is provided; run `nvm use` if you use nvm). The server tests run Jest with `--experimental-vm-modules`, which lets Jest load packages published only as ES modules (needed for current jsdom, T2.11); `npm test` passes the flag for you
 - Docker Desktop (for the local MongoDB)
 - Git
 
