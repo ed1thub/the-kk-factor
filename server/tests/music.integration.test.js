@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+const os = require('node:os')
 const { randomUUID } = require('node:crypto')
 const request = require('supertest')
 const app = require('../src/app')
@@ -22,7 +23,7 @@ const licence = { name: 'Test licence', sourceUrl: 'https://example.com/licence'
 integration('Music reference concurrency (T2.05)', () => {
   beforeAll(async () => {
     await mongoose.connect('mongodb://127.0.0.1:27018/' + databaseName + '?replicaSet=kkfactor-rs&directConnection=true', {
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 5000, runtimeAdapters: { os },
     })
     await Promise.all([Media.init(), Article.init(), Track.init(), Playlist.init()])
     env.jwtAccessSecret = randomUUID() + randomUUID()
