@@ -387,8 +387,8 @@ describe('GET /api/external-news', () => {
   })
 
   test.each([
-    ['an unknown category', 'category=europe'],
-    ['an unknown category', 'category=weather'],
+    ['an unknown category (europe)', 'category=europe'],
+    ['an unknown category (weather)', 'category=weather'],
     ['a repeated category', 'category=sports&category=travel'],
     ['a limit of 0', 'limit=0'],
     ['a limit above 50', 'limit=51'],

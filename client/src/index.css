@@ -914,12 +914,15 @@ input:focus-visible {
   display: flex;
   gap: 4px;
   margin-left: auto;
+  flex-wrap: wrap; /* 8 dots do not fit one row at 360 px; keep each 44 px */
 }
 
 /* 44 px tap target, small visible dot drawn by the pseudo-element. */
 .top-stories-controls .top-stories-dot {
   position: relative;
   width: 44px;
+  min-height: 44px;
+  flex: none;
   padding: 0;
   border: 0;
   background: none;

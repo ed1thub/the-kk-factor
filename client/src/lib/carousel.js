@@ -8,6 +8,7 @@ export function stepIndex(index, step, length) {
 }
 
 // Auto-rotate only with 2 or more stories and nothing asking it to hold still.
-export function shouldRotate({ length, paused, hovering, focused, reducedMotion }) {
-  return length >= 2 && !paused && !hovering && !focused && !reducedMotion;
+// Reduced motion is handled by starting the carousel paused, so Play still works.
+export function shouldRotate({ length, paused, hovering, focused }) {
+  return length >= 2 && !paused && !hovering && !focused;
 }

@@ -10,7 +10,8 @@ export default function TopStories({ items }) {
   const length = items.length;
   const sectionRef = useRef(null);
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  // Reduced motion: start paused so nothing moves until the reader presses Play.
+  const [paused, setPaused] = useState(() => window.matchMedia(REDUCED_MOTION).matches);
   const [hovering, setHovering] = useState(false);
   const [focused, setFocused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(
@@ -20,8 +21,10 @@ export default function TopStories({ items }) {
   // Follow the user's motion setting, including changes while the page is open.
   useEffect(() => {
     const query = window.matchMedia(REDUCED_MOTION);
-    const onChange = () => setReducedMotion(query.matches);
-    onChange();
+    const onChange = () => {
+      setReducedMotion(query.matches);
+      if (query.matches) setPaused(true);
+    };
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
   }, []);
@@ -30,12 +33,13 @@ export default function TopStories({ items }) {
   const current = index < length ? index : 0;
 
   useEffect(() => {
-    if (!shouldRotate({ length, paused, hovering, focused, reducedMotion })) return undefined;
+    if (!shouldRotate({ length, paused, hovering, focused })) return undefined;
     const timer = setInterval(() => {
       setIndex((i) => stepIndex(i < length ? i : 0, 1, length));
     }, ROTATE_MS);
     return () => clearInterval(timer);
-  }, [length, paused, hovering, focused, reducedMotion]);
+  // index is a dependency so a manual step restarts the 4 s wait.
+  }, [length, index, paused, hovering, focused]);
 
   if (length === 0) return null;
 
@@ -47,9 +51,11 @@ export default function TopStories({ items }) {
       className="top-stories"
       aria-roledescription="carousel"
       aria-label="Top stories"
-      onMouseEnter={() => setHovering(true)}
-      onMouseLeave={() => setHovering(false)}
-      onFocus={() => setFocused(true)}
+      // Only a real mouse counts as hovering; a tap must not hold the carousel.
+      onPointerEnter={(event) => event.pointerType === "mouse" && setHovering(true)}
+      onPointerLeave={() => setHovering(false)}
+      // Only keyboard focus holds it; a click focuses a button but is not :focus-visible.
+      onFocus={(event) => event.target.matches(":focus-visible") && setFocused(true)}
       onBlur={(event) => {
         if (!sectionRef.current.contains(event.relatedTarget)) setFocused(false);
       }}

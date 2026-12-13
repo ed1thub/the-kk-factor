@@ -78,7 +78,7 @@ export default function Home() {
           {top.length ? (
             <TopStories items={top} />
           ) : (
-            <p className="box-note">Top stories news is unavailable right now.</p>
+            <p className="box-note">Top stories are unavailable right now.</p>
           )}
         </div>
 
