@@ -1,13 +1,13 @@
 // Checks the Guardian Open Platform set-up for external news (T2.22) without touching the database.
 // Run from server/ with the key in server/.env or the environment:
 //   npm run news:check
-// For each portal category it prints how many items the provider returned and the newest
+// For each feed (six portal categories, world, australia) it prints how many items the provider returned and the newest
 // headline, so the category mapping can be confirmed. The key is never printed.
 const guardian = require('../src/services/guardianClient')
 
 async function main() {
   let failed = 0
-  for (const category of guardian.CATEGORIES) {
+  for (const category of guardian.FEEDS) {
     try {
       const items = await guardian.fetchCategory(category)
       const newest = items[0]

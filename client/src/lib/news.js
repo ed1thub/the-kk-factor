@@ -1,4 +1,4 @@
-import { apiGet } from "./api";
+import { apiGet } from "./api.js";
 
 // News data from the live API (T1.21). Shapes follow server/docs/openapi.yaml.
 // apiGet throws an Error with the message "HTTP <status>" when a request fails,

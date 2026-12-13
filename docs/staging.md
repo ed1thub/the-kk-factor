@@ -11,7 +11,7 @@ Browser
 Azure Static Web Apps (Standard)            serves the React client
   |  /api/* is proxied to the linked backend (same site for the browser)
   v
-Azure App Service (Linux, B1, Node 22 LTS)  runs the Express API
+Azure App Service (Linux, B1, Node 24 LTS)  runs the Express API
   |  TLS, IP access list + database user
   v
 MongoDB Atlas (M0, AWS Sydney)              database "kkfactor"
@@ -27,7 +27,7 @@ Azure Blob Storage (private container "media")  used by the media upload task (T
 | --- | --- | --- | --- |
 | Resource group | `rg-kkfactor-staging` | Australia East (metadata only) | |
 | App Service plan | `asp-kkfactor-stg` | Australia Southeast | B1, Linux |
-| App Service (API) | `kkfactor-api-stg-32326` | Australia Southeast | Node 22 LTS |
+| App Service (API) | `kkfactor-api-stg-32326` | Australia Southeast | Node 24 LTS (Node 22 LTS until 13/12/2026) |
 | Static Web App (client) | `swa-kkfactor-stg` | East Asia (content served globally) | Standard |
 | Storage account | `stkkfactorstg32326` | Australia Southeast | Standard LRS, StorageV2, Hot |
 | Database | Atlas cluster `kkfactor-staging` | AWS Sydney (ap-southeast-2) | M0 (free) |
@@ -36,6 +36,8 @@ Azure Blob Storage (private container "media")  used by the media upload task (T
 Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 
 **Region note.** The plan named Australia East. The Azure for Students subscription has no App Service B1 quota in Australia East (limit 0), so the API and storage are in Australia Southeast (Melbourne). The B1 Linux list price is the same in both regions (AUD 0.027 per hour). Static Web Apps offers only five regions for its managed functions and staging environments (Central US, East US 2, East Asia, West Europe and West US 2), none of them in Australia; East Asia is the nearest. The static content itself is distributed globally, not served from that region.
+
+**Runtime note (13/12/2026).** The API runtime was changed from `NODE|22-lts` to `NODE|24-lts` with `az webapp config set --linux-fx-version` at 12:17 UTC on 13/12/2026, before the matching repository change (`.nvmrc` 24, `engines` `>=24.15`). Reasons: T2.11 needs current jsdom, whose dependencies are published only as ES modules, and Jest loads those only on Node 24.9 or later; Azure lists Node 22 LTS as nearing its end of support (30/04/2027), and Node 24 LTS is supported until 30/04/2028. The container log shows image `appsvc/node:24-lts` pulled at 12:18 UTC. After the restart, through the static web app: `/api/health` 200 with the database connected (commit `9ee09f4`), articles, radio stations and Guardian news 200, Admin sign-in, the media list and a signed image URL all working. The package then deployed was built on Node 22; the only native module, `bcrypt`, uses Node-API prebuilt binaries, which work on both versions. The network topology diagram (`docs/architecture/network-topology.png`) still shows Node 22 LTS and is updated at its next revision.
 
 ## 3. Security configuration
 
@@ -48,6 +50,7 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 - Always On, HTTP/2
 - Startup command `node src/server.js`; `SCM_DO_BUILD_DURING_DEPLOYMENT=false` (the deployment package already contains the production dependencies)
 - App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret), and since T1.09 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (secrets, generated separately for staging, at least 64 characters and different from each other; the API refuses to start without them). From T2.22, `GUARDIAN_API_KEY` (secret; the Guardian Open Platform developer key for external news; the feature stays off without it)
+- External news refresh (T2.23): the server refreshes eight Guardian feeds (the six portal categories plus the World and Australia home-page feeds). `EXTERNAL_NEWS_REFRESH_MINUTES` defaults to 40, which uses 288 requests a day. If staging sets this value, it must be 40 or more.
 
 **Radio stream proxy route (T2.03, decided 12/12/2026)**
 
@@ -225,6 +228,15 @@ The Atlas IP access list admits only the App Service, so the seed runs from the 
 4. Check through the static web app: `/api/categories` returns the six categories, and `/api/articles` returns the published sample articles with `"total": 24`.
 
 The script reads `MONGODB_URI` from the App Service settings, so no secret is typed or shown. Running it again replaces only the seed author's sample articles (see `server/scripts/README.md`).
+
+**Removing the sample articles (T2.23).** Once the news pages show real headlines, the sample articles can be taken off staging. In the same SSH console run:
+
+```bash
+cd /home/site/wwwroot
+node scripts/seed.js --remove-samples --yes --app-service-env
+```
+
+It runs instead of the seed and prints `[seed] Removed <n> sample articles`. It deletes only articles credited to `seed.newsroom@example.com`; categories, users and articles written by people stay. Running the normal seed again brings the samples back.
 
 **First seed (30/11/2026).** Run after PR #25 was deployed (10:22:46 UTC). It reported the staging Atlas cluster and the `kkfactor` database as its target, then `Done: 6 categories, 27 sample articles (24 published).` Before seeding, `/api/categories` returned `[]` and `/api/articles` returned `total: 0`; afterwards both returned the seeded data (TC-04-01 and TC-04-02, recorded in [docs/test-evidence/sprint-1/us-04.md](test-evidence/sprint-1/us-04.md)).
 
