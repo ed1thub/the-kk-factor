@@ -33,7 +33,7 @@ export default function TopStories({ items }) {
       setIndex((i) => stepIndex(i < length ? i : 0, 1, length));
     }, ROTATE_MS);
     return () => clearInterval(timer);
-  // index is a dependency so a manual step restarts the 4 s wait.
+  // index is a dependency so a manual step restarts the 7 s wait.
   }, [length, index, hovering, focused]);
 
   if (length === 0) return null;
@@ -83,20 +83,28 @@ export default function TopStories({ items }) {
           </div>
         )}
 
-        <article
-          key={item.key}
-          className={fade}
-          role="group"
-          aria-roledescription="slide"
-          aria-label={`Story ${current + 1} of ${length}`}
-        >
-          <Link className="article-link" to={item.href}>
-            <p className="eyebrow">{item.categoryName}</p>
-            <h2>{item.title}</h2>
-          </Link>
-          <p className="story-summary">{item.summary}</p>
-          {item.byline && <p className="byline">By {item.byline}</p>}
-        </article>
+        {/* Every story's text sits in one stacked cell, so the box keeps the height of the
+            longest story and the page below does not jump when the story changes.
+            Stories not on show are inert: hidden from screen readers and the keyboard. */}
+        <div className="top-stories-text">
+          {items.map((story, i) => (
+            <article
+              key={story.key}
+              className={i === current ? fade : "top-story top-story-hidden"}
+              inert={i !== current}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`Story ${i + 1} of ${length}`}
+            >
+              <Link className="article-link" to={story.href}>
+                <p className="eyebrow">{story.categoryName}</p>
+                <h2>{story.title}</h2>
+              </Link>
+              <p className="story-summary">{story.summary}</p>
+              {story.byline && <p className="byline">By {story.byline}</p>}
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );

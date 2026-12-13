@@ -4,8 +4,8 @@ import { ROTATE_MS, stepIndex, shouldRotate } from "./carousel.js";
 
 const idle = { length: 8, hovering: false, focused: false };
 
-test("ROTATE_MS is four seconds", () => {
-  assert.equal(ROTATE_MS, 4000);
+test("ROTATE_MS is seven seconds", () => {
+  assert.equal(ROTATE_MS, 7000);
 });
 
 test("stepIndex wraps both ways and handles empty", () => {

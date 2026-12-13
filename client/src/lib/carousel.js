@@ -1,5 +1,5 @@
 // Pure helpers for the Top stories carousel (components/TopStories.jsx).
-export const ROTATE_MS = 4000;
+export const ROTATE_MS = 7000;
 
 // Next index after moving `step` places, wrapping both ways. 0 for an empty list.
 export function stepIndex(index, step, length) {
