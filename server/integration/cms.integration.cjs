@@ -27,6 +27,9 @@ const {
   generateAccessToken,
 } = require('../src/utils/tokens')
 
+const {
+  updateSanitisedArticle,
+} = require('../src/services/articleEditing')
 env.jwtAccessSecret = crypto.randomBytes(64).toString('hex')
 env.jwtRefreshSecret = crypto.randomBytes(64).toString('hex')
 
@@ -719,5 +722,465 @@ test('Failed article validation rolls back the media reference guard', async () 
   } finally {
     await Article.deleteMany({ image: media._id })
     await Media.deleteOne({ _id: media._id })
+  }
+})
+
+test('Another authorised user can edit an article without changing its author', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const updated = await updateSanitisedArticle(
+      article._id,
+      {
+        title: 'Updated article title',
+        summary: 'Updated article summary',
+      },
+      users.admin,
+    )
+
+    assert.equal(updated.title, 'Updated article title')
+    assert.equal(updated.summary, 'Updated article summary')
+    assert.equal(updated.status, 'draft')
+
+    assert.equal(
+      String(updated.author),
+      String(users.editor),
+    )
+
+    assert.equal(
+      String(updated.lastEditedBy),
+      String(users.admin),
+    )
+
+    assert.equal(updated.editHistory.length, 2)
+    assert.equal(updated.editHistory[1].action, 'edited')
+
+    assert.deepEqual(
+      updated.editHistory[1].fields,
+      ['title', 'summary'],
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Unchanged article updates do not create history entries', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const updated = await updateSanitisedArticle(
+      article._id,
+      {
+        title: article.title,
+        category: String(category._id),
+        image: null,
+      },
+      users.admin,
+    )
+
+    assert.equal(updated.editHistory.length, 1)
+
+    assert.equal(
+      String(updated.lastEditedBy),
+      String(users.editor),
+    )
+
+    assert.equal(
+      updated.updatedAt.getTime(),
+      article.updatedAt.getTime(),
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Rejects invalid category changes and missing articles', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    await assert.rejects(
+      updateSanitisedArticle(
+        article._id,
+        {
+          category: new mongoose.Types.ObjectId(),
+        },
+        users.admin,
+      ),
+      {
+        status: 400,
+        message: 'Invalid article category',
+      },
+    )
+
+    await assert.rejects(
+      updateSanitisedArticle(
+        new mongoose.Types.ObjectId(),
+        {
+          title: 'Updated title',
+        },
+        users.admin,
+      ),
+      {
+        status: 404,
+        message: 'Not found',
+      },
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.editHistory.length, 1)
+
+    assert.equal(
+      String(stored.category),
+      String(category._id),
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Assigns, replaces and removes article images transactionally', async () => {
+  const firstImage = await createTestMedia()
+  const secondImage = await createTestMedia()
+
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    // Assign the first image.
+    const assigned = await updateSanitisedArticle(
+      article._id,
+      { image: firstImage._id },
+      users.editor,
+    )
+
+    assert.equal(
+      String(assigned.image),
+      String(firstImage._id),
+    )
+
+    assert.equal(
+      await readReferenceVersion(firstImage._id),
+      1,
+    )
+
+    // Replace the first image with the second image.
+    const replaced = await updateSanitisedArticle(
+      article._id,
+      { image: secondImage._id },
+      users.admin,
+    )
+
+    assert.equal(
+      String(replaced.image),
+      String(secondImage._id),
+    )
+
+    assert.equal(
+      await readReferenceVersion(firstImage._id),
+      2,
+    )
+
+    assert.equal(
+      await readReferenceVersion(secondImage._id),
+      1,
+    )
+
+    // Remove the second image reference.
+    const removed = await updateSanitisedArticle(
+      article._id,
+      { image: null },
+      users.admin,
+    )
+
+    assert.equal(removed.image, null)
+    assert.equal(removed.editHistory.length, 4)
+
+    assert.equal(
+      await readReferenceVersion(secondImage._id),
+      2,
+    )
+
+    // Removing references must not delete media.
+    assert.ok(await Media.exists({ _id: firstImage._id }))
+    assert.ok(await Media.exists({ _id: secondImage._id }))
+
+    for (const entry of removed.editHistory.slice(1)) {
+      assert.equal(entry.action, 'edited')
+      assert.deepEqual(entry.fields, ['image'])
+    }
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+
+    await Media.deleteMany({
+      _id: {
+        $in: [firstImage._id, secondImage._id],
+      },
+    })
+  }
+})
+
+test('Invalid replacement images leave the article unchanged', async () => {
+  const originalImage = await createTestMedia()
+
+  const audio = await createTestMedia({
+    originalName: 'test-audio.mp3',
+    kind: 'audio',
+    contentType: 'audio/mpeg',
+  })
+
+  const deletingImage = await createTestMedia({
+    deletionState: 'deleting',
+  })
+
+  const article = await persistSanitisedDraft(
+    validDraftBody({
+      image: originalImage._id,
+    }),
+    users.editor,
+  )
+
+  try {
+    const versionBefore = await readReferenceVersion(
+      originalImage._id,
+    )
+
+    for (const image of [
+      new mongoose.Types.ObjectId(),
+      audio._id,
+      deletingImage._id,
+    ]) {
+      await assert.rejects(
+        updateSanitisedArticle(
+          article._id,
+          {
+            title: 'This change must not persist',
+            image,
+          },
+          users.admin,
+        ),
+        {
+          status: 400,
+          message: 'Invalid or unavailable media reference',
+        },
+      )
+    }
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.title, article.title)
+
+    assert.equal(
+      String(stored.image),
+      String(originalImage._id),
+    )
+
+    assert.equal(stored.editHistory.length, 1)
+
+    assert.equal(
+      await readReferenceVersion(originalImage._id),
+      versionBefore,
+    )
+
+    assert.equal(await readReferenceVersion(audio._id), 0)
+
+    assert.equal(
+      await readReferenceVersion(deletingImage._id),
+      0,
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+
+    await Media.deleteMany({
+      _id: {
+        $in: [
+          originalImage._id,
+          audio._id,
+          deletingImage._id,
+        ],
+      },
+    })
+  }
+})
+
+test('Failed article edits roll back both image guards', async () => {
+  const originalImage = await createTestMedia()
+  const replacementImage = await createTestMedia()
+
+  const article = await persistSanitisedDraft(
+    validDraftBody({
+      image: originalImage._id,
+    }),
+    users.editor,
+  )
+
+  try {
+    const originalVersion = await readReferenceVersion(
+      originalImage._id,
+    )
+
+    const replacementVersion = await readReferenceVersion(
+      replacementImage._id,
+    )
+
+    await assert.rejects(
+      updateSanitisedArticle(
+        article._id,
+        {
+          title: '',
+          image: replacementImage._id,
+        },
+        users.admin,
+      ),
+      {
+        name: 'ValidationError',
+      },
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.title, article.title)
+    assert.equal(stored.editHistory.length, 1)
+
+    assert.equal(
+      String(stored.image),
+      String(originalImage._id),
+    )
+
+    assert.equal(
+      await readReferenceVersion(originalImage._id),
+      originalVersion,
+    )
+
+    assert.equal(
+      await readReferenceVersion(replacementImage._id),
+      replacementVersion,
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+
+    await Media.deleteMany({
+      _id: {
+        $in: [
+          originalImage._id,
+          replacementImage._id,
+        ],
+      },
+    })
+  }
+})
+
+test('Concurrent edits preserve both changes and history entries', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    await Promise.all([
+      updateSanitisedArticle(
+        article._id,
+        { title: 'Concurrent title update' },
+        users.editor,
+      ),
+
+      updateSanitisedArticle(
+        article._id,
+        { summary: 'Concurrent summary update' },
+        users.admin,
+      ),
+    ])
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.title, 'Concurrent title update')
+    assert.equal(stored.summary, 'Concurrent summary update')
+    assert.equal(stored.editHistory.length, 3)
+
+    const editedEntries = stored.editHistory.slice(1)
+
+    assert.deepEqual(
+      editedEntries.flatMap(entry => entry.fields).sort(),
+      ['summary', 'title'],
+    )
+
+    assert.ok(
+      editedEntries.every(
+        entry => entry.action === 'edited',
+      ),
+    )
+
+    assert.equal(
+      String(stored.lastEditedBy),
+      String(stored.editHistory[2].user),
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Concurrent identical edits create only one history entry', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    await Promise.all([
+      updateSanitisedArticle(
+        article._id,
+        { title: 'Identical concurrent update' },
+        users.editor,
+      ),
+
+      updateSanitisedArticle(
+        article._id,
+        { title: 'Identical concurrent update' },
+        users.admin,
+      ),
+    ])
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(
+      stored.title,
+      'Identical concurrent update',
+    )
+
+    assert.equal(stored.editHistory.length, 2)
+    assert.equal(stored.editHistory[1].action, 'edited')
+
+    assert.deepEqual(
+      stored.editHistory[1].fields,
+      ['title'],
+    )
+
+    assert.equal(
+      String(stored.lastEditedBy),
+      String(stored.editHistory[1].user),
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
   }
 })
