@@ -129,11 +129,19 @@ a {
   letter-spacing: -.035em;
 }
 
-/* Same serif as every other headline, one step larger than the Business box (34 px). */
+/* Same serif as every other headline. Sized so the longest Guardian headline (about
+   110 characters) stays within three lines at every width. */
 .top-stories h2 {
-  font-size: clamp(30px, 3vw, 44px);
+  font-size: clamp(21px, 2.3vw, 34px);
   line-height: 1.08;
   letter-spacing: -.02em;
+}
+
+/* Tablet: the top stories take the full width, so the headline can be larger. */
+@media (min-width: 651px) and (max-width: 1000px) {
+  .top-stories h2 {
+    font-size: 30px;
+  }
 }
 
 .story-summary {
@@ -650,6 +658,11 @@ input:focus-visible {
 
 .article-link .eyebrow {
   margin-top: 15px;
+}
+
+/* The dots already space the label from the picture. */
+.top-stories .article-link .eyebrow {
+  margin-top: 4px;
 }
 
 .article-grid {
