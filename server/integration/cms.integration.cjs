@@ -15,6 +15,12 @@ const Article = require('../src/models/Article')
 const Category = require('../src/models/Category')
 const Media = require('../src/models/Media')
 const {
+  prepareMediaDeletion,
+} = require('../src/services/mediaDeletion')
+const {
+  deleteArticle,
+} = require('../src/services/articleDeletion')
+const {
   publishArticle,
   unpublishArticle,
 } = require('../src/services/articleWorkflow')
@@ -1461,5 +1467,385 @@ test('Concurrent publication attempts produce only one successful transition', a
     )
   } finally {
     await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Permanently deletes draft, scheduled and unpublished articles', async () => {
+  for (const status of [
+    'draft',
+    'scheduled',
+    'unpublished',
+  ]) {
+    const article = await Article.create({
+      ...buildDraftArticle(
+        validDraftBody(),
+        users.editor,
+      ),
+      status,
+      scheduledFor: status === 'scheduled'
+        ? new Date('2030-01-01T00:00:00Z')
+        : null,
+      publishedAt: status === 'unpublished'
+        ? new Date()
+        : null,
+    })
+
+    try {
+      await deleteArticle(
+        article._id,
+        users.admin,
+      )
+
+      const stored = await Article.findById(
+        article._id,
+      ).lean()
+
+      assert.equal(stored, null)
+
+      const response = await authenticatedGet(
+        `${basePath}/${article._id}`,
+        'admin',
+      )
+
+      assert.equal(response.status, 404)
+    } finally {
+      await Article.deleteOne({ _id: article._id })
+    }
+  }
+})
+
+test('Article deletion releases the image reference without deleting media', async () => {
+  const media = await createTestMedia()
+
+  const article = await persistSanitisedDraft(
+    validDraftBody({
+      image: media._id,
+    }),
+    users.editor,
+  )
+
+  try {
+    const versionBefore = await readReferenceVersion(
+      media._id,
+    )
+
+    await deleteArticle(
+      article._id,
+      users.admin,
+    )
+
+    assert.equal(
+      await Article.exists({ _id: article._id }),
+      null,
+    )
+
+    assert.ok(
+      await Media.exists({ _id: media._id }),
+    )
+
+    assert.equal(
+      await Article.exists({ image: media._id }),
+      null,
+    )
+
+    assert.equal(
+      await readReferenceVersion(media._id),
+      versionBefore + 1,
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+    await Media.deleteOne({ _id: media._id })
+  }
+})
+
+test('Rejects deletion of published articles and missing articles', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    await publishArticle(
+      article._id,
+      users.editor,
+    )
+
+    await assert.rejects(
+      deleteArticle(
+        article._id,
+        users.admin,
+      ),
+      {
+        status: 409,
+        message: 'Published articles must be unpublished before deletion',
+      },
+    )
+
+    await assert.rejects(
+      deleteArticle(
+        new mongoose.Types.ObjectId(),
+        users.admin,
+      ),
+      {
+        status: 404,
+        message: 'Not found',
+      },
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.status, 'published')
+    assert.equal(stored.editHistory.length, 2)
+
+    await unpublishArticle(
+      article._id,
+      users.admin,
+    )
+
+    await deleteArticle(
+      article._id,
+      users.admin,
+    )
+
+    assert.equal(
+      await Article.exists({ _id: article._id }),
+      null,
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Logs successful deletion without exposing article content', async t => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  const logger = t.mock.method(
+    console,
+    'info',
+    () => {},
+  )
+
+  try {
+    await deleteArticle(
+      article._id,
+      users.admin,
+    )
+
+    assert.equal(logger.mock.callCount(), 1)
+
+    const entry = JSON.parse(
+      logger.mock.calls[0].arguments[0],
+    )
+
+    assert.equal(
+      entry.event,
+      'cms.article.deleted',
+    )
+
+    assert.equal(
+      entry.adminId,
+      String(users.admin),
+    )
+
+    assert.equal(
+      entry.articleId,
+      String(article._id),
+    )
+
+    assert.ok(
+      Number.isFinite(Date.parse(entry.at)),
+    )
+
+    assert.deepEqual(
+      Object.keys(entry).sort(),
+      ['adminId', 'articleId', 'at', 'event'],
+    )
+
+    await assert.rejects(
+      deleteArticle(
+        article._id,
+        users.admin,
+      ),
+      { status: 404 },
+    )
+
+    // Failed deletions must not create success logs.
+    assert.equal(logger.mock.callCount(), 1)
+  } finally {
+    logger.mock.restore()
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Concurrent publication and deletion cannot both succeed', async () => {
+  const media = await createTestMedia()
+
+  const article = await persistSanitisedDraft(
+    validDraftBody({
+      image: media._id,
+    }),
+    users.editor,
+  )
+
+  try {
+    const [publication, deletion] = await Promise.allSettled([
+      publishArticle(
+        article._id,
+        users.editor,
+      ),
+      deleteArticle(
+        article._id,
+        users.admin,
+      ),
+    ])
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    if (publication.status === 'fulfilled') {
+      assert.equal(deletion.status, 'rejected')
+      assert.equal(deletion.reason.status, 409)
+      assert.equal(stored.status, 'published')
+      assert.equal(stored.editHistory.length, 2)
+    } else {
+      assert.equal(publication.reason.status, 404)
+      assert.equal(deletion.status, 'fulfilled')
+      assert.equal(stored, null)
+    }
+
+    // Neither operation should delete the media itself.
+    assert.ok(await Media.exists({
+      _id: media._id,
+    }))
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+    await Media.deleteOne({ _id: media._id })
+  }
+})
+
+test('Concurrent image replacement and article deletion remain consistent', async () => {
+  const originalImage = await createTestMedia()
+  const replacementImage = await createTestMedia()
+
+  const article = await persistSanitisedDraft(
+    validDraftBody({
+      image: originalImage._id,
+    }),
+    users.editor,
+  )
+
+  try {
+    const [editing, deletion] = await Promise.allSettled([
+      updateSanitisedArticle(
+        article._id,
+        {
+          image: replacementImage._id,
+        },
+        users.editor,
+      ),
+      deleteArticle(
+        article._id,
+        users.admin,
+      ),
+    ])
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    if (deletion.status === 'fulfilled') {
+      assert.equal(stored, null)
+
+      if (editing.status === 'rejected') {
+        assert.equal(editing.reason.status, 404)
+      }
+    } else {
+      assert.equal(deletion.reason.status, 409)
+      assert.equal(editing.status, 'fulfilled')
+
+      assert.equal(
+        String(stored.image),
+        String(replacementImage._id),
+      )
+
+      assert.equal(stored.editHistory.length, 2)
+    }
+
+    assert.ok(await Media.exists({
+      _id: originalImage._id,
+    }))
+
+    assert.ok(await Media.exists({
+      _id: replacementImage._id,
+    }))
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+
+    await Media.deleteMany({
+      _id: {
+        $in: [
+          originalImage._id,
+          replacementImage._id,
+        ],
+      },
+    })
+  }
+})
+
+test('Concurrent image assignment and media deletion cannot create a broken reference', async () => {
+  const media = await createTestMedia()
+
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const [assignment, deletion] = await Promise.allSettled([
+      updateSanitisedArticle(
+        article._id,
+        {
+          image: media._id,
+        },
+        users.editor,
+      ),
+      prepareMediaDeletion(media._id),
+    ])
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    const storedMedia = await Media.findById(
+      media._id,
+    ).select('+deletionState').lean()
+
+    if (assignment.status === 'fulfilled') {
+      assert.equal(deletion.status, 'rejected')
+      assert.equal(deletion.reason.status, 409)
+
+      assert.equal(
+        String(stored.image),
+        String(media._id),
+      )
+
+      assert.equal(storedMedia.deletionState, 'active')
+      assert.equal(stored.editHistory.length, 2)
+    } else {
+      assert.equal(assignment.reason.status, 400)
+      assert.equal(deletion.status, 'fulfilled')
+      assert.equal(stored.image, null)
+      assert.equal(storedMedia.deletionState, 'deleting')
+      assert.equal(stored.editHistory.length, 1)
+    }
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+    await Media.deleteOne({ _id: media._id })
   }
 })
