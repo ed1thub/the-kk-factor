@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { categories } from "../data/categories";
 import { getExternalArticle } from "../lib/news";
 import { externalArticleBodyHtml } from "../lib/articleHtml";
+import { guardianSrcSet } from "../lib/images";
 import LoadingState from "../components/LoadingState";
 
 // A Guardian article read on the portal (T2.22). The Open Platform terms require the
@@ -109,8 +110,13 @@ function ExternalArticleContent({ id }) {
       </div>
 
       {article.imageUrl && (
-        <div className="image-frame">
-          <img src={article.imageUrl} alt="" width="500" height="300" />
+        <div className="image-frame article-image">
+          <img
+            src={article.imageUrl}
+            srcSet={guardianSrcSet(article.imageUrl) ?? undefined}
+            sizes="(max-width: 860px) 100vw, 860px"
+            alt=""
+          />
         </div>
       )}
 

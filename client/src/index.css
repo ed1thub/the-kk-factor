@@ -208,6 +208,15 @@ article:hover .image-frame img {
   transform: scale(1.035);
 }
 
+/* Article pages show the whole picture at its own ratio, with no hover zoom. */
+.article-image img,
+article:hover .article-image img {
+  aspect-ratio: auto;
+  height: auto;
+  object-fit: initial;
+  transform: none;
+}
+
 /* SECONDARY STORIES */
 
 .secondary-story {
