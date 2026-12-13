@@ -39,6 +39,10 @@ export default function Header() {
       <div className="utility-bar">
         <span>{today}</span>
 
+        <span className="weather-slot" aria-label="Melbourne weather, coming soon">
+          Melbourne <span aria-hidden="true">--°</span>
+        </span>
+
         <div className="account-controls">
           {loading ? (
             <span role="status">Checking session...</span>
@@ -70,6 +74,10 @@ export default function Header() {
       <div className="top-toolbar">
         <Menu />
 
+        <Link className="brand-title" to="/">
+          THE KK FACTOR
+        </Link>
+
         <div className="header-search">
           <input
             type="search"
@@ -80,13 +88,6 @@ export default function Header() {
         </div>
       </div>
 
-      <div className="masthead">
-        <p className="edition">THE DIGITAL EDITION</p>
-
-        <Link className="brand-title" to="/">
-          THE KK FACTOR
-        </Link>
-      </div>
     </header>
 
       <nav

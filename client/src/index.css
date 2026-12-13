@@ -41,43 +41,15 @@ a {
 
 .utility-bar {
   display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 15px 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--ink);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .1em;
   text-transform: uppercase;
-}
-
-/* NEWSPAPER MASTHEAD */
-
-.masthead {
-  text-align: center;
-  padding: 25px 0 22px;
-}
-
-.edition {
-  margin: 0 0 8px;
-  font-size: 9px;
-  letter-spacing: .3em;
-}
-
-.masthead h1 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(46px, 9.5vw, 145px);
-  font-weight: 400;
-  line-height: .95;
-  letter-spacing: -.055em;
-}
-
-.masthead-subtitle {
-  margin: 15px 0 0;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: .4em;
 }
 
 /* NAVIGATION */
@@ -122,9 +94,9 @@ a {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 30px 0 12px;
+  padding: 14px 0 8px;
   border-bottom: 3px double var(--ink);
-  margin-bottom: 22px;
+  margin-bottom: 14px;
 }
 
 .section-heading h2 {
@@ -371,6 +343,19 @@ article:hover .article-image img {
   .utility-bar {
     font-size: 9px;
   }
+
+  /* Menu and search share the first row; the brand title gets its own row. */
+  .top-toolbar {
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "menu search"
+      "brand brand";
+  }
+
+  .header-search {
+    justify-self: end;
+    width: min(160px, 45vw);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -393,10 +378,12 @@ article:hover .article-image img {
 /* TOP TOOLBAR */
 
 .top-toolbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "menu brand search";
   align-items: center;
-  min-height: 44px;
-  border-bottom: 1px solid var(--ink);
+  gap: 15px;
+  padding: 8px 0;
 }
 
 .menu-trigger,
@@ -408,6 +395,7 @@ article:hover .article-image img {
 }
 
 .menu-trigger {
+  grid-area: menu;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -467,16 +455,16 @@ article:hover .article-image img {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  padding: 24px;
+  padding: 16px 20px;
 }
 
 .menu-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 16px;
+  padding-bottom: 10px;
   border-bottom: 3px double var(--ink);
-  font: 26px var(--serif);
+  font: 22px var(--serif);
   letter-spacing: -.04em;
 }
 
@@ -486,7 +474,7 @@ article:hover .article-image img {
 }
 
 .menu-label {
-  margin: 30px 0 8px;
+  margin: 14px 0 4px;
   color: var(--muted);
   font: 700 10px var(--sans);
   letter-spacing: .18em;
@@ -494,9 +482,9 @@ article:hover .article-image img {
 
 .menu-drawer nav a {
   display: block;
-  padding: 12px 0;
+  padding: 7px 0;
   border-bottom: 1px solid var(--rule);
-  font: 27px/1.2 var(--serif);
+  font: 20px/1.2 var(--serif);
   text-decoration: none;
   transition: padding-left 180ms ease;
 }
@@ -514,7 +502,7 @@ article:hover .article-image img {
 
 .menu-footer {
   margin: auto 0 0;
-  padding-top: 40px;
+  padding-top: 16px;
   font: 700 9px var(--sans);
   letter-spacing: .2em;
   color: var(--muted);
@@ -549,20 +537,17 @@ body:has(.menu-dialog[open]) {
 .brand-title {
   display: block;
   font-family: var(--serif);
-  font-size: clamp(40px, 9.5vw, 145px);
+  grid-area: brand;
+  text-align: center;
+  font-size: clamp(30px, 5vw, 64px);
   font-weight: 400;
   line-height: .95;
   letter-spacing: -.055em;
   text-decoration: none;
 }
 
-.top-toolbar {
-  justify-content: space-between;
-  gap: 15px;
-  padding: 8px 0;
-}
-
 .header-search {
+  grid-area: search;
   width: min(220px, 60%);
 }
 
@@ -602,6 +587,10 @@ input:focus-visible {
   text-decoration: none;
 }
 
+.weather-slot {
+  color: var(--muted);
+}
+
 
 
 /* T1.15 BREAKING NEWS */
@@ -610,7 +599,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 15px;
-  padding: 12px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--rule);
   text-decoration: none;
   font-size: 13px;
@@ -620,7 +609,7 @@ input:focus-visible {
   flex-shrink: 0;
   background: #a51d24;
   color: white;
-  padding: 8px 10px;
+  padding: 5px 8px;
   font-size: 10px;
   letter-spacing: .08em;
 }
@@ -694,7 +683,6 @@ input:focus-visible {
 
   .breaking-ticker strong {
     font-size: 9px;
-    padding: 7px;
   }
 }
 
