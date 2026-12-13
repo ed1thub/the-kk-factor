@@ -1849,3 +1849,245 @@ test('Concurrent image assignment and media deletion cannot create a broken refe
     await Media.deleteOne({ _id: media._id })
   }
 })
+
+function authenticatedWrite(method, path, role) {
+  return request(app)[method](path)
+    .set('Origin', env.clientOrigins[0])
+    .set('Cookie', `accessToken=${tokens[role]}`)
+}
+
+test('Admin can unpublish and permanently delete an article through HTTP', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  const path = `${basePath}/${article._id}`
+
+  try {
+    await publishArticle(
+      article._id,
+      users.editor,
+    )
+
+    const unpublished = await authenticatedWrite(
+      'post',
+      `${path}/unpublish`,
+      'admin',
+    )
+
+    assert.equal(unpublished.status, 200)
+    assert.equal(unpublished.body.status, 'unpublished')
+
+    assert.equal(
+      unpublished.body.id,
+      String(article._id),
+    )
+
+    assert.equal(
+      unpublished.body.lastEditedBy,
+      String(users.admin),
+    )
+
+    assert.equal(
+      unpublished.body.author.name,
+      'Test editor',
+    )
+
+    assert.equal(
+      unpublished.body.category.slug,
+      'technology',
+    )
+
+    assert.equal(
+      unpublished.body.editHistory.length,
+      3,
+    )
+
+    assert.equal(
+      unpublished.body.editHistory[2].action,
+      'unpublished',
+    )
+
+    assert.equal(
+      unpublished.headers['cache-control'],
+      'no-store',
+    )
+
+    const hidden = await request(app).get(
+      `${publicPath}/${article._id}`,
+    )
+
+    assert.equal(hidden.status, 404)
+
+    const deleted = await authenticatedWrite(
+      'delete',
+      path,
+      'admin',
+    )
+
+    assert.equal(deleted.status, 204)
+    assert.equal(deleted.text, '')
+
+    assert.equal(
+      await Article.exists({
+        _id: article._id,
+      }),
+      null,
+    )
+  } finally {
+    await Article.deleteOne({
+      _id: article._id,
+    })
+  }
+})
+
+test('Editors and Readers cannot unpublish or delete articles through HTTP', async () => {
+  for (const role of ['editor', 'reader']) {
+    const unpublished = await authenticatedWrite(
+      'post',
+      `${basePath}/${articles.published._id}/unpublish`,
+      role,
+    )
+
+    assert.equal(unpublished.status, 403)
+
+    const deleted = await authenticatedWrite(
+      'delete',
+      `${basePath}/${articles.draft._id}`,
+      role,
+    )
+
+    assert.equal(deleted.status, 403)
+  }
+
+  const published = await Article.findById(
+    articles.published._id,
+  ).lean()
+
+  assert.equal(published.status, 'published')
+
+  const draft = await Article.findById(
+    articles.draft._id,
+  ).lean()
+
+  assert.equal(draft.status, 'draft')
+})
+
+test('Unauthenticated and revoked sessions cannot perform CMS deletion operations', async () => {
+  const path = `${basePath}/${articles.draft._id}`
+
+  for (const [method, endpoint] of [
+    ['post', `${path}/unpublish`],
+    ['delete', path],
+  ]) {
+    const unauthenticated = await request(app)[method](
+      endpoint,
+    ).set('Origin', env.clientOrigins[0])
+
+    assert.equal(unauthenticated.status, 401)
+
+    const revoked = await authenticatedWrite(
+      method,
+      endpoint,
+      'revoked',
+    )
+
+    assert.equal(revoked.status, 401)
+  }
+
+  assert.ok(await Article.exists({
+    _id: articles.draft._id,
+  }))
+})
+
+test('CMS write endpoints reject missing and forbidden Origins', async () => {
+  for (const [method, path] of [
+    [
+      'post',
+      `${basePath}/${articles.published._id}/unpublish`,
+    ],
+    [
+      'delete',
+      `${basePath}/${articles.draft._id}`,
+    ],
+  ]) {
+    const missingOrigin = await request(app)[method](
+      path,
+    ).set(
+      'Cookie',
+      `accessToken=${tokens.admin}`,
+    )
+
+    assert.equal(missingOrigin.status, 403)
+
+    const forbiddenOrigin = await request(app)[method](
+      path,
+    ).set(
+      'Cookie',
+      `accessToken=${tokens.admin}`,
+    ).set(
+      'Origin',
+      'https://untrusted.example.invalid',
+    )
+
+    assert.equal(forbiddenOrigin.status, 403)
+  }
+
+  const published = await Article.findById(
+    articles.published._id,
+  ).lean()
+
+  assert.equal(published.status, 'published')
+
+  assert.ok(await Article.exists({
+    _id: articles.draft._id,
+  }))
+})
+
+test('CMS write endpoints return appropriate validation and conflict errors', async () => {
+  const missingId = new mongoose.Types.ObjectId()
+
+  for (const [method, suffix] of [
+    ['post', '/unpublish'],
+    ['delete', ''],
+  ]) {
+    const invalid = await authenticatedWrite(
+      method,
+      `${basePath}/invalid-id${suffix}`,
+      'admin',
+    )
+
+    assert.equal(invalid.status, 400)
+
+    const missing = await authenticatedWrite(
+      method,
+      `${basePath}/${missingId}${suffix}`,
+      'admin',
+    )
+
+    assert.equal(missing.status, 404)
+  }
+
+  const unpublishDraft = await authenticatedWrite(
+    'post',
+    `${basePath}/${articles.draft._id}/unpublish`,
+    'admin',
+  )
+
+  assert.equal(unpublishDraft.status, 409)
+
+  const deletePublished = await authenticatedWrite(
+    'delete',
+    `${basePath}/${articles.published._id}`,
+    'admin',
+  )
+
+  assert.equal(deletePublished.status, 409)
+
+  const published = await Article.findById(
+    articles.published._id,
+  ).lean()
+
+  assert.equal(published.status, 'published')
+})
