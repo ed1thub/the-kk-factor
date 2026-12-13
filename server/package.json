@@ -27,10 +27,9 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^8.3.0",
-    "jsdom": "^29.1.1",
+    "jsdom": "26.1.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.1",
-    "xss": "^1.0.17"
+    "mongoose": "^9.13.1"
   },
   "devDependencies": {
     "jest": "^30.5.2",

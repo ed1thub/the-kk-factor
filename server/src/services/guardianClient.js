@@ -1,4 +1,4 @@
-const { FilterXSS } = require('xss')
+const { sanitizeExternalHtml } = require('../utils/sanitizeHtml')
 const env = require('../config/env')
 
 // Server-side client for the Guardian Open Platform Content API (T2.22).
@@ -63,46 +63,10 @@ class GuardianNotFoundError extends GuardianError {}
 // articles; older ones answer HTTP 403 "not permitted ... via your current user tier".
 class GuardianTierError extends GuardianError {}
 
-// The article body is shown on the portal's own article page. It is sanitised before it is
-// stored: only text formatting, links, figures and HTTPS images are kept. Scripts, styles,
-// iframes, embeds, forms, event handlers and style attributes are removed, so a bad or
-// compromised feed can never run code on the portal. The browser cleans it again on display.
-// js-xss is an allow-list sanitiser: every tag and attribute not listed is removed.
-const TEXT_TAGS = ['p', 'br', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'blockquote', 'ul', 'ol', 'li', 'figure', 'figcaption']
-const bodyFilter = new FilterXSS({
-  whiteList: {
-    ...Object.fromEntries(TEXT_TAGS.map((tag) => [tag, []])),
-    a: ['href'],
-    img: ['src', 'alt', 'width', 'height'],
-  },
-  // Tags not on the list are removed (their text is kept), and these are removed with their content.
-  stripIgnoreTag: true,
-  stripIgnoreTagBody: ['script', 'style', 'iframe', 'noscript', 'object', 'embed', 'svg', 'math', 'template'],
-  css: false,
-  // Links and images must be absolute https URLs; anything else loses the attribute.
-  onTagAttr(tag, name, value) {
-    if (name === 'href' || name === 'src') {
-      try {
-        if (new URL(value).protocol !== 'https:') return ''
-      } catch {
-        return ''
-      }
-    }
-    return undefined
-  },
-})
-
-// shortcut: this js-xss allow-list is the server's only HTML sanitiser for now. T2.11 adds
-// server-side DOMPurify for Editor articles; then move this onto the same sanitiser and drop
-// the xss dependency, so there is one allow-list to keep safe.
+// Shared DOMPurify sanitiser (T2.11).
+// Preserves permitted formatting and HTTPS images.
 function sanitizeBody(html) {
-  if (typeof html !== 'string' || !html.trim()) return null
-  // An image whose src was removed would only show as a broken image, so it is dropped.
-  const clean = bodyFilter
-    .process(html)
-    .replace(/<img(?![^>]*\ssrc=)[^>]*>/g, '')
-    .trim()
-  return clean || null
+  return sanitizeExternalHtml(html)
 }
 
 // Trail text can contain inline HTML (for example <strong>). The portal shows it as plain
