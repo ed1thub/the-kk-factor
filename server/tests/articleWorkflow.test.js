@@ -1,14 +1,17 @@
 const {
   buildPublishTransition,
   buildUnpublishTransition,
+  getChangedWorkflowFields,
 } = require('../src/services/articleWorkflow')
 
 describe('Article publishing workflow (T2.10)', () => {
-  test('allows publishing from draft status', () => {
+  test('allows publishing drafts and republishing unpublished articles', () => {
     const transition = buildPublishTransition()
 
     expect(transition.filter).toEqual({
-      status: 'draft',
+      status: {
+        $in: ['draft', 'unpublished'],
+      },
     })
   })
 
@@ -94,5 +97,72 @@ describe('Article unpublishing workflow (T2.10)', () => {
         'status',
         'scheduledFor',
       ])
+  })
+})
+
+describe('Article workflow history fields (T2.10)', () => {
+  test('records publication status and timestamp changes', () => {
+    const now = new Date()
+
+    const fields = getChangedWorkflowFields(
+      {
+        status: 'draft',
+        publishedAt: null,
+        scheduledFor: null,
+      },
+      {
+        status: 'published',
+        publishedAt: now,
+        scheduledFor: null,
+      },
+    )
+
+    expect(fields).toEqual([
+      'status',
+      'publishedAt',
+    ])
+  })
+
+  test('records only the changed status when unpublishing', () => {
+    const fields = getChangedWorkflowFields(
+      {
+        status: 'published',
+        scheduledFor: null,
+      },
+      {
+        status: 'unpublished',
+        scheduledFor: null,
+      },
+    )
+
+    expect(fields).toEqual(['status'])
+  })
+
+  test('compares equivalent dates correctly', () => {
+    const now = new Date()
+
+    const fields = getChangedWorkflowFields(
+      {
+        publishedAt: now,
+      },
+      {
+        publishedAt: new Date(now.getTime()),
+      },
+    )
+
+    expect(fields).toEqual([])
+  })
+
+  test('records removal of a scheduled publication date', () => {
+    const fields = getChangedWorkflowFields(
+      {
+        scheduledFor: new Date(),
+      },
+      {
+        scheduledFor: null,
+      },
+    )
+
+    expect(fields).toEqual(['scheduledFor'])
   })
 })

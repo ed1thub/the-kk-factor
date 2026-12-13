@@ -15,6 +15,10 @@ const Article = require('../src/models/Article')
 const Category = require('../src/models/Category')
 const Media = require('../src/models/Media')
 const {
+  publishArticle,
+  unpublishArticle,
+} = require('../src/services/articleWorkflow')
+const {
   buildDraftArticle,
   persistSanitisedDraft,
 } = require('../src/services/articleService')
@@ -1174,6 +1178,281 @@ test('Concurrent identical edits create only one history entry', async () => {
     assert.deepEqual(
       stored.editHistory[1].fields,
       ['title'],
+    )
+
+    assert.equal(
+      String(stored.lastEditedBy),
+      String(stored.editHistory[1].user),
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Publishing a draft makes it publicly accessible and records history', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  const now = new Date()
+
+  try {
+    const published = await publishArticle(
+      article._id,
+      users.editor,
+      now,
+    )
+
+    assert.equal(published.status, 'published')
+
+    assert.equal(
+      published.publishedAt.getTime(),
+      now.getTime(),
+    )
+
+    assert.equal(published.scheduledFor, null)
+    assert.equal(published.editHistory.length, 2)
+
+    const entry = published.editHistory[1]
+
+    assert.equal(entry.action, 'published')
+
+    assert.deepEqual(
+      entry.fields,
+      ['status', 'publishedAt'],
+    )
+
+    assert.equal(
+      String(published.lastEditedBy),
+      String(users.editor),
+    )
+
+    const response = await request(app).get(
+      `${publicPath}/${article._id}`,
+    )
+
+    assert.equal(response.status, 200)
+
+    assert.equal(
+      Object.hasOwn(response.body, 'editHistory'),
+      false,
+    )
+
+    assert.equal(
+      Object.hasOwn(response.body, 'lastEditedBy'),
+      false,
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Unpublishes and republishes an article while preserving editorial history', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  const firstPublication = new Date(
+    '2026-12-13T00:00:00.000Z',
+  )
+
+  const unpublication = new Date(
+    '2026-12-13T00:01:00.000Z',
+  )
+
+  const republication = new Date(
+    '2026-12-13T00:02:00.000Z',
+  )
+
+  try {
+    await publishArticle(
+      article._id,
+      users.editor,
+      firstPublication,
+    )
+
+    const unpublished = await unpublishArticle(
+      article._id,
+      users.admin,
+      unpublication,
+    )
+
+    assert.equal(unpublished.status, 'unpublished')
+
+    assert.equal(
+      unpublished.publishedAt.getTime(),
+      firstPublication.getTime(),
+    )
+
+    assert.equal(unpublished.editHistory.length, 3)
+
+    assert.equal(
+      unpublished.editHistory[2].action,
+      'unpublished',
+    )
+
+    assert.deepEqual(
+      unpublished.editHistory[2].fields,
+      ['status'],
+    )
+
+    assert.equal(
+      String(unpublished.lastEditedBy),
+      String(users.admin),
+    )
+
+    const hidden = await request(app).get(
+      `${publicPath}/${article._id}`,
+    )
+
+    assert.equal(hidden.status, 404)
+
+    const republished = await publishArticle(
+      article._id,
+      users.editor,
+      republication,
+    )
+
+    assert.equal(republished.status, 'published')
+
+    assert.equal(
+      republished.publishedAt.getTime(),
+      republication.getTime(),
+    )
+
+    assert.equal(republished.editHistory.length, 4)
+
+    assert.deepEqual(
+      republished.editHistory.map(entry => entry.action),
+      ['created', 'published', 'unpublished', 'published'],
+    )
+
+    assert.equal(
+      String(republished.author),
+      String(users.editor),
+    )
+
+    const visible = await request(app).get(
+      `${publicPath}/${article._id}`,
+    )
+
+    assert.equal(visible.status, 200)
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Rejects invalid publication transitions and missing articles', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    // Draft articles cannot be unpublished.
+    await assert.rejects(
+      unpublishArticle(article._id, users.admin),
+      {
+        status: 409,
+        message: 'Invalid article status transition',
+      },
+    )
+
+    // Scheduled publication belongs to T3.07.
+    await assert.rejects(
+      publishArticle(
+        articles.scheduled._id,
+        users.editor,
+      ),
+      {
+        status: 409,
+        message: 'Invalid article status transition',
+      },
+    )
+
+    await publishArticle(article._id, users.editor)
+
+    // Published articles cannot be published again.
+    await assert.rejects(
+      publishArticle(article._id, users.editor),
+      {
+        status: 409,
+        message: 'Invalid article status transition',
+      },
+    )
+
+    const missingId = new mongoose.Types.ObjectId()
+
+    await assert.rejects(
+      publishArticle(missingId, users.editor),
+      {
+        status: 404,
+        message: 'Not found',
+      },
+    )
+
+    await assert.rejects(
+      unpublishArticle(missingId, users.admin),
+      {
+        status: 404,
+        message: 'Not found',
+      },
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    // Rejected operations must not create history.
+    assert.equal(stored.editHistory.length, 2)
+    assert.equal(stored.status, 'published')
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Concurrent publication attempts produce only one successful transition', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const results = await Promise.allSettled([
+      publishArticle(
+        article._id,
+        users.editor,
+      ),
+      publishArticle(
+        article._id,
+        users.admin,
+      ),
+    ])
+
+    const successful = results.filter(
+      result => result.status === 'fulfilled',
+    )
+
+    const rejected = results.filter(
+      result => result.status === 'rejected',
+    )
+
+    assert.equal(successful.length, 1)
+    assert.equal(rejected.length, 1)
+    assert.equal(rejected[0].reason.status, 409)
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.status, 'published')
+    assert.equal(stored.editHistory.length, 2)
+
+    assert.equal(
+      stored.editHistory[1].action,
+      'published',
     )
 
     assert.equal(

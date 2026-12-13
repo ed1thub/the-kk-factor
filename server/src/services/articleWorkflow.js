@@ -1,7 +1,24 @@
+const Article = require('../models/Article')
+
+const {
+  articleError,
+} = require('./articleService')
+
+const {
+  buildHistoryEntry,
+  withArticleHistory,
+} = require('./articleHistory')
+
+const {
+  TRANSACTION_OPTIONS,
+} = require('./mediaReferences')
+
 function buildPublishTransition(now = new Date()) {
   return {
     filter: {
-      status: 'draft',
+      status: {
+        $in: ['draft', 'unpublished'],
+      },
     },
     update: {
       $set: {
@@ -27,7 +44,128 @@ function buildUnpublishTransition() {
   }
 }
 
+// Identify the workflow fields that actually change.
+function getChangedWorkflowFields(article, changes) {
+  return Object.keys(changes).filter(field => {
+    const current = article[field] ?? null
+    const incoming = changes[field] ?? null
+
+    if (
+      current instanceof Date &&
+      incoming instanceof Date
+    ) {
+      return current.getTime() !== incoming.getTime()
+    }
+
+    return current !== incoming
+  })
+}
+
+// Internal workflow operation.
+// Authentication and role checks belong to the CMS routes.
+async function applyArticleTransition(
+  articleId,
+  userId,
+  action,
+  transition,
+  now,
+) {
+  return Article.db.transaction(
+    async session => {
+      const filter = {
+        _id: { $eq: articleId },
+        ...transition.filter,
+      }
+
+      const article = await Article.findOne(filter)
+        .session(session)
+        .lean()
+
+      if (!article) {
+        const exists = await Article.exists({
+          _id: { $eq: articleId },
+        }).session(session)
+
+        if (!exists) {
+          throw articleError(404, 'Not found')
+        }
+
+        throw articleError(
+          409,
+          'Invalid article status transition',
+        )
+      }
+
+      const fields = getChangedWorkflowFields(
+        article,
+        transition.update.$set,
+      )
+
+      const entry = buildHistoryEntry(
+        userId,
+        action,
+        fields,
+        now,
+      )
+
+      const updated = await Article.findOneAndUpdate(
+        filter,
+        withArticleHistory(
+          transition.update,
+          entry,
+        ),
+        {
+          session,
+          returnDocument: 'after',
+          runValidators: true,
+        },
+      ).lean()
+
+      if (!updated) {
+        throw articleError(
+          409,
+          'Invalid article status transition',
+        )
+      }
+
+      return updated
+    },
+    TRANSACTION_OPTIONS,
+  )
+}
+
+async function publishArticle(
+  articleId,
+  userId,
+  now = new Date(),
+) {
+  return applyArticleTransition(
+    articleId,
+    userId,
+    'published',
+    buildPublishTransition(now),
+    now,
+  )
+}
+
+async function unpublishArticle(
+  articleId,
+  userId,
+  now = new Date(),
+) {
+  return applyArticleTransition(
+    articleId,
+    userId,
+    'unpublished',
+    buildUnpublishTransition(),
+    now,
+  )
+}
+
 module.exports = {
   buildPublishTransition,
   buildUnpublishTransition,
+  getChangedWorkflowFields,
+  publishArticle,
+  unpublishArticle,
 }
