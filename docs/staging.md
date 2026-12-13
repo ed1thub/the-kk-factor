@@ -66,21 +66,23 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 **Storage**
 
 - HTTPS only, minimum TLS 1.2
-- Public blob access disabled at account level; container `media` is private. T2.12 adds time-limited read-only SAS URLs; runtime configuration and verification are pending.
+- Public blob access disabled at account level; container `media` is private (anonymous list and read both refused with 409 on 13/12/2026). T2.12 serves files through user delegation SAS URLs that are read-only, HTTPS-only and valid for 15 minutes; configured and checked on 13/12/2026.
 
-**Media runtime configuration (T2.12; pending deployment owner action)**
+**Media runtime configuration (T2.12; applied 13/12/2026)**
+
+Applied by the team lead on 13/12/2026 after PR #93 merged, with Azure CLI in Cloud Shell: the App Service system-assigned managed identity was turned on, given **Storage Blob Data Contributor** on `stkkfactorstg32326` only, and the three settings below were set (which restarted the API). The staging check is in [T2.12 staging evidence](test-evidence/sprint-2/t2.12-media-staging.md). The rest of this section is the original guidance.
 
 Keep `AZURE_STORAGE_MODE=disabled` until the team leader has configured the account and identity following PR approval and merge. The existing deployment identity is not the API's runtime identity. Enable the App Service system-assigned managed identity for the current `ManagedIdentityCredential()` code path, confirm the private container exists and assign the runtime identity the required blob data permissions and user-delegation-key permission at storage-account scope. For a dedicated account, Storage Blob Data Contributor at account scope is a straightforward starting point; review narrower assignments with the deployment owner. No storage account key or connection string is required by the Azure code path.
 
 | App Service setting | Value for configured staging |
 | --- | --- |
-| `AZURE_STORAGE_MODE` | `azure` (keep `disabled` until configuration is ready) |
-| `AZURE_STORAGE_ACCOUNT_NAME` | `stkkfactorstg32326` (confirm against the deployed resource in Section 2) |
-| `AZURE_STORAGE_CONTAINER` | `media` |
+| `AZURE_STORAGE_MODE` | `azure` (set 13/12/2026) |
+| `AZURE_STORAGE_ACCOUNT_NAME` | `stkkfactorstg32326` (set 13/12/2026; matches Section 2) |
+| `AZURE_STORAGE_CONTAINER` | `media` (set 13/12/2026) |
 
 `NODE_ENV=production` remains required. SAS URLs are HTTPS-only on Azure, read-only and expire 15 minutes after generation; a process-local delegation key cache requests keys with an approximately 60-minute remaining lifetime and refreshes before the returned expiry can no longer cover the SAS lifetime plus a two-minute margin. Concurrent key requests are shared. Do not record SAS query strings, delegation keys or cookies in logs or evidence.
 
-After configuration, verify Admin/Editor upload/list/detail, Reader denial, Origin rejection, anonymous blob denial, signed image reads and audio range requests, URL expiry/renewal, public article image fallback, and the deployed upload size limits. Check browser media loading against the existing CSP and configure Blob CORS only if required for actual frontend requests. Confirm Atlas transaction support before CMS/Track reference writes are enabled. Do not expose media deletion before both reference paths and concurrency checks are verified. Record redacted staging evidence separately; this document does not assert the storage configuration has been applied. See [media setup](../server/docs/media-setup.md).
+After configuration, verify Admin/Editor upload/list/detail, Reader denial, Origin rejection, anonymous blob denial, signed image reads and audio range requests, URL expiry/renewal, public article image fallback, and the deployed upload size limits. Check browser media loading against the existing CSP and configure Blob CORS only if required for actual frontend requests. Confirm Atlas transaction support before CMS/Track reference writes are enabled. Do not expose media deletion before both reference paths and concurrency checks are verified. Redacted staging evidence is in the [T2.12 staging evidence](test-evidence/sprint-2/t2.12-media-staging.md) file (13/12/2026). See [media setup](../server/docs/media-setup.md).
 
 **MongoDB Atlas**
 
@@ -247,4 +249,6 @@ Public registration only creates Readers, so the Admin, Editor and Reader accoun
 
 The script can only change these three accounts. It never changes or deletes any other user.
 
-The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. They were created again for the 07/12/2026 staging checks (US-04 smoke checks and ST10) and the 09/12/2026 ST10 Editor and Admin retest, and removed after each run. Create them again only for a later retest that needs them, and remove them afterwards.
+The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. They were created again for the 07/12/2026 staging checks (US-04 smoke checks and ST10) and the 09/12/2026 ST10 Editor and Admin retest, and removed after each run. They were created again on 10/12/2026 at 12:48 UTC (used for the T2.01 and T2.15 staging checks) and were not removed after that run; the team lead found them on 13/12/2026 and removed all three accounts and their one remaining session at about 00:04 UTC. Create them again only for a later retest that needs them, and remove them afterwards.
+
+**Staging Admin account (13/12/2026).** For repeated CMS and media checks in Sprint 2, the team lead registered `staging.admin@example.com` ("KK Staging Admin") through the public registration page on 13/12/2026, choosing its password himself, and the account was then changed from `reader` to `admin` in the `kkfactor` database. No password was generated, printed or shared. This account stays until the end of Sprint 3 and is removed before any production release. The change was made through the App Service Kudu command console with a single update on that one account (matched by ID, email and the `reader` role); the scripts used were deleted afterwards. Users on staging after the change: 1 Admin (this account), 1 Editor (the seed author) and 1 Reader.
