@@ -34,6 +34,7 @@ export default function Header() {
   }
 
   return (
+    <>
     <header className="site-header">
       <div className="utility-bar">
         <span>{today}</span>
@@ -86,6 +87,7 @@ export default function Header() {
           THE KK FACTOR
         </Link>
       </div>
+    </header>
 
       <nav
         className="category-nav"
@@ -102,6 +104,6 @@ export default function Header() {
           </NavLink>
         ))}
       </nav>
-    </header>
+    </>
   );
 }

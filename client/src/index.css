@@ -4,6 +4,7 @@
   --muted: #686762;
   --rule: #b9b7b0;
   --accent: #f4c542;
+  --category-nav-height: 48px;
 
   --serif: "Libre Caslon Display", Georgia, serif;
   --sans: "DM Sans", Arial, sans-serif;
@@ -15,6 +16,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* keep anchors and focused links clear of the sticky category bar */
+  scroll-padding-top: var(--category-nav-height);
 }
 
 body {
@@ -85,7 +88,13 @@ a {
   overflow-x: auto;
   border-top: 1px solid var(--ink);
   border-bottom: 1px solid var(--ink);
-  padding: 12px 0;
+  align-items: center;
+  min-height: var(--category-nav-height);
+  padding: 0;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--paper);
 }
 
 .category-nav a {
