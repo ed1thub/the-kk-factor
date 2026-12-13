@@ -1,7 +1,7 @@
 // Run with `npm test -w client`.
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { fromGuardianItem, fromPortalArticle, loadFeed, mergeFeed } from './feed.js'
+import { HOME_FEEDS, fromGuardianItem, fromPortalArticle, loadFeed, loadHome, mergeFeed, pickHome } from './feed.js'
 
 const realFetch = globalThis.fetch
 afterEach(() => {
@@ -91,4 +91,104 @@ test('loadFeed still returns portal stories when the Guardian request fails', as
 test('loadFeed rejects when both requests fail', async () => {
   fakeFetch({ articles: { status: 503, body: {} }, external: { status: 503, body: {} } })
   await assert.rejects(loadFeed({ limit: 10 }))
+})
+
+// ---- Home page picks (T2.23) ----
+function item(categorySlug, href, publishedAt, source = 'guardian') {
+  return { key: href, href, title: href, summary: '', byline: '', imageUrl: null, categoryName: categorySlug, categorySlug, publishedAt, source }
+}
+// n items per feed, each a minute older than the last; `offset` shifts a feed's clock.
+function fullFeeds(n, offset = 0) {
+  return Object.fromEntries(
+    HOME_FEEDS.map((f, fi) => [
+      f,
+      Array.from({ length: n }, (_, i) =>
+        item(f, `/guardian/${f}${i}`, new Date(Date.UTC(2026, 11, 13, 10, 0) - (i + fi * offset) * 60000).toISOString()),
+      ),
+    ]),
+  )
+}
+
+test('the newest business story is in the Business box only', () => {
+  const b1 = item('business', '/guardian/b1', '2026-12-13T10:00:00Z')
+  const b2 = item('business', '/guardian/b2', '2026-12-13T09:00:00Z')
+  const home = pickHome({ feeds: { business: [b1, b2] }, portal: [] })
+  assert.equal(home.business.href, '/guardian/b1')
+  assert.deepEqual(home.top.map((i) => i.href), ['/guardian/b2'])
+})
+
+test('no story appears twice across the page', () => {
+  const portal = [item('sports', '/article/1', '2026-12-13T11:00:00Z', 'portal'), item('health', '/article/2', '2026-12-13T08:00:00Z', 'portal')]
+  const home = pickHome({ feeds: fullFeeds(3), portal })
+  const all = [
+    home.business, home.sports, ...home.top, ...home.australia, ...home.world, ...home.developing,
+    ...home.byCategory.flatMap((c) => c.items),
+  ].filter(Boolean)
+  const hrefs = all.map((i) => i.href)
+  assert.equal(new Set(hrefs).size, hrefs.length)
+  assert.equal(home.australia.length, 2) // 3 minus the one taken by top
+  assert.equal(home.world.length, 2)
+})
+
+test('top has one story per feed, newest first', () => {
+  const home = pickHome({ feeds: fullFeeds(2, 1), portal: [] })
+  assert.equal(home.top.length, 8)
+  assert.equal(new Set(home.top.map((i) => i.categorySlug)).size, 8)
+  const times = home.top.map((i) => Date.parse(i.publishedAt))
+  assert.deepEqual(times, [...times].sort((a, b) => b - a))
+})
+
+test('a failed feed leaves only its own box empty', () => {
+  const feeds = { ...fullFeeds(3), australia: null }
+  const home = pickHome({ feeds, portal: [] })
+  assert.deepEqual(home.australia, [])
+  assert.ok(home.world.length > 0)
+  assert.ok(home.business)
+})
+
+test('portal stories join their category pool', () => {
+  const guardianSports = item('sports', '/guardian/s1', '2026-12-13T09:00:00Z')
+  const portalSports = item('sports', '/article/9', '2026-12-13T10:00:00Z', 'portal')
+  const home = pickHome({ feeds: { sports: [guardianSports] }, portal: [portalSports] })
+  assert.equal(home.sports.href, '/article/9')
+})
+
+test('byCategory lists the six portal categories in order, up to 3 each', () => {
+  const home = pickHome({ feeds: fullFeeds(10), portal: null })
+  assert.deepEqual(home.byCategory.map((c) => c.slug), ['sports', 'business', 'health', 'technology', 'entertainment', 'travel'])
+  assert.equal(home.byCategory[0].name, 'Sports')
+  assert.ok(home.byCategory.every((c) => c.items.length <= 3))
+})
+
+test('a Guardian world or australia item gets its own category name', () => {
+  assert.equal(fromGuardianItem({ ...guardianItem, category: 'world' }).categoryName, 'World')
+  assert.equal(fromGuardianItem({ ...guardianItem, category: 'australia' }).categoryName, 'Australia')
+  assert.equal(fromGuardianItem(guardianItem).categorySlug, 'technology')
+  assert.equal(fromPortalArticle(portalArticle).categorySlug, 'health')
+})
+
+test('loadHome rejects when every request fails', async () => {
+  fakeFetch({ articles: { status: 503, body: {} }, external: { status: 503, body: {} } })
+  await assert.rejects(loadHome())
+})
+
+test('loadHome fills the page when only the CMS answers', async () => {
+  const mk = (id, slug) => ({ ...portalArticle, id, category: { name: slug, slug } })
+  fakeFetch({
+    articles: { status: 200, body: { articles: [mk('1', 'business'), mk('2', 'sports')] } },
+    external: { status: 503, body: {} },
+  })
+  const home = await loadHome()
+  assert.equal(home.business.href, '/article/1')
+  assert.equal(home.sports.href, '/article/2')
+  assert.equal(home.attribution, null)
+})
+
+test('loadHome returns the Guardian attribution when a Guardian story is picked', async () => {
+  fakeFetch({
+    articles: { status: 503, body: {} },
+    external: { status: 200, body: { source, items: [guardianItem], updatedAt: null } },
+  })
+  const home = await loadHome()
+  assert.equal(home.attribution.attribution, 'Powered by The Guardian')
 })
