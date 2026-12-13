@@ -18,7 +18,7 @@
     "lint": "npm run lint -w client && npm run lint -w server"
   },
   "engines": {
-    "node": ">=22.12"
+    "node": ">=24.15"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"
