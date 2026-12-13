@@ -947,19 +947,19 @@ input:focus-visible {
   grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
     "strip strip strip"
-    "top business panels"
-    "top sports panels"
-    "australia australia panels"
+    "top mid panels"
+    "australia mid panels"
     "world world world"
     "cats cats cats";
+  /* Spare height from the taller middle or right column goes below Australia, not above it. */
+  grid-template-rows: auto auto 1fr auto auto;
   gap: 20px;
   align-items: start;
 }
 
 .home-strip { grid-area: strip; }
 .home-top { grid-area: top; min-width: 0; }
-.home-business { grid-area: business; }
-.home-sports { grid-area: sports; }
+.home-mid { grid-area: mid; display: grid; gap: 20px; align-content: start; }
 .home-australia { grid-area: australia; }
 .home-world { grid-area: world; }
 .home-cats { grid-area: cats; }
@@ -1026,17 +1026,19 @@ input:focus-visible {
 @media (max-width: 1000px) {
   .home-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: none;
     grid-template-areas:
       "strip strip"
       "top top"
-      "business sports"
+      "mid mid"
       "australia australia"
       "world world"
       "cats cats"
       "panels panels";
   }
 
-  .home-panels {
+  .home-panels,
+  .home-mid {
     grid-template-columns: 1fr 1fr;
   }
 
@@ -1049,10 +1051,11 @@ input:focus-visible {
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      "strip" "top" "business" "sports" "australia" "world" "cats" "panels";
+      "strip" "top" "mid" "australia" "world" "cats" "panels";
   }
 
   .home-panels,
+  .home-mid,
   .home-strip ul,
   .world-grid,
   .cats-grid {

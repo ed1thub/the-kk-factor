@@ -82,15 +82,18 @@ export default function Home() {
           )}
         </div>
 
-        <Box area="business" name="Business" empty={!business}>
-          <h2 className="box-label">Latest in Business</h2>
-          <ArticleCard item={business} />
-        </Box>
+        {/* One column for Business and Sports, so Australia can sit straight under the top stories. */}
+        <div className="home-mid">
+          <Box area="business" name="Business" empty={!business}>
+            <h2 className="box-label">Latest in Business</h2>
+            <ArticleCard item={business} />
+          </Box>
 
-        <Box area="sports" name="Sports" empty={!sports}>
-          <h2 className="box-label">Latest in Sports</h2>
-          <ArticleCard item={sports} />
-        </Box>
+          <Box area="sports" name="Sports" empty={!sports}>
+            <h2 className="box-label">Latest in Sports</h2>
+            <ArticleCard item={sports} />
+          </Box>
+        </div>
 
         <Box area="australia" name="Australia" empty={!australia.length}>
           <h2 className="box-label">Australia</h2>
