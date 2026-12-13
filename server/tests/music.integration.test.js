@@ -27,6 +27,7 @@ integration('Music reference concurrency (T2.05)', () => {
     })
     await Promise.all([Media.init(), Article.init(), Track.init(), Playlist.init()])
     env.jwtAccessSecret = randomUUID() + randomUUID()
+    env.jwtRefreshSecret = randomUUID() + randomUUID()
     env.clientOrigins.push(origin)
     env.azureStorageMode = 'disabled'
   }, 15000)
