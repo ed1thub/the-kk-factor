@@ -1,5 +1,4 @@
 const mongoose = require('mongoose')
-const os = require('node:os')
 const { randomUUID } = require('node:crypto')
 const request = require('supertest')
 const app = require('../src/app')
@@ -23,7 +22,7 @@ const licence = { name: 'Test licence', sourceUrl: 'https://example.com/licence'
 integration('Music reference concurrency (T2.05)', () => {
   beforeAll(async () => {
     await mongoose.connect('mongodb://127.0.0.1:27018/' + databaseName + '?replicaSet=kkfactor-rs&directConnection=true', {
-      serverSelectionTimeoutMS: 5000, runtimeAdapters: { os },
+      serverSelectionTimeoutMS: 5000,
     })
     await Promise.all([Media.init(), Article.init(), Track.init(), Playlist.init()])
     env.jwtAccessSecret = randomUUID() + randomUUID()
@@ -68,17 +67,8 @@ integration('Music reference concurrency (T2.05)', () => {
       expect(created.status).toBe('fulfilled')
       const stored = await Media.findById(audio._id).select('+deletionState').lean()
       const count = await Track.countDocuments({ audio: audio._id })
-      if (created.value.status === 201) {
-        expect(deletion.status).toBe('rejected')
-        expect(deletion.reason.status).toBe(409)
-        expect(stored.deletionState).toBe('active')
-        expect(count).toBe(1)
-      } else {
-        expect(created.value.status).toBe(400)
-        expect(deletion.status).toBe('fulfilled')
-        expect(stored.deletionState).toBe('deleting')
-        expect(count).toBe(0)
-      }
+      const outcome = [created.value.status, deletion.status, deletion.reason?.status ?? null, stored.deletionState, count]
+      expect([[201, 'rejected', 409, 'active', 1], [400, 'fulfilled', null, 'deleting', 0]]).toContainEqual(outcome)
     }
   }, 60000)
 

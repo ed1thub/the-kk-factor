@@ -13,13 +13,15 @@ test('OpenAPI contract parses and contains all music operations', () => {
       expect(spec.paths['/' + resource + '/{id}'][method]).toBeDefined()
     }
   }
+  const unresolved = []
   function checkRefs(value) {
     if (!value || typeof value !== 'object') return
     if (typeof value.$ref === 'string' && value.$ref.startsWith('#/')) {
       const target = value.$ref.slice(2).split('/').reduce((node, key) => node?.[key], spec)
-      expect(target).toBeDefined()
+      if (target === undefined) unresolved.push(value.$ref)
     }
     Object.values(value).forEach(checkRefs)
   }
   checkRefs(spec)
+  expect(unresolved).toEqual([])
 })
