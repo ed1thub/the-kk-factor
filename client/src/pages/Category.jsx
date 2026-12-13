@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { categories } from "../data/categories";
-import { getArticles } from "../lib/news";
+import { loadFeed } from "../lib/feed";
 import ArticleCard from "../components/ArticleCard";
 import LoadingState from "../components/LoadingState";
-import ExternalNews from "../components/ExternalNews";
 
 export default function Category() {
   const { slug } = useParams();
@@ -18,6 +17,7 @@ function CategoryContent({ slug }) {
   );
 
   const [articles, setArticles] = useState([]);
+  const [attribution, setAttribution] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -25,9 +25,11 @@ function CategoryContent({ slug }) {
     let active = true;
 
 
-    getArticles({ category: slug })
+    loadFeed({ category: slug, limit: 30 })
       .then((data) => {
-        if (active) setArticles(data.articles);
+        if (!active) return;
+        setArticles(data.items);
+        setAttribution(data.attribution);
       })
       .catch(() => {
         if (active) setError("Unable to load articles.");
@@ -69,19 +71,24 @@ function CategoryContent({ slug }) {
           {/* Hidden heading keeps the h1 > h2 > h3 order for screen readers (axe "heading-order"). */}
           <h2 id="article-list-heading" className="visually-hidden">Articles</h2>
 
+          {attribution && (
+            <p className="feed-attribution">
+              <a href={attribution.url} rel="noopener noreferrer">
+                {attribution.attribution}
+              </a>
+            </p>
+          )}
+
           <div className="article-grid">
             {articles.map((article) => (
               <ArticleCard
-                key={article.id}
-                article={article}
+                key={article.key}
+                item={article}
               />
             ))}
           </div>
         </section>
       )}
-
-      {/* Current headlines from the news API (T2.22), beside the portal's own articles. */}
-      <ExternalNews category={slug} />
     </section>
   );
 }

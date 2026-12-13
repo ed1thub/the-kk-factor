@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
 import ArticleCard from "../components/ArticleCard";
-import { getArticles } from "../lib/news";
+import { loadFeed } from "../lib/feed";
 import LoadingState from "../components/LoadingState";
 
 export default function Home() {
   const [articles, setArticles] = useState([]);
+  const [attribution, setAttribution] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
 
-    getArticles({ limit: 10 })
+    loadFeed({ limit: 24 })
       .then((data) => {
-        if (active) setArticles(data.articles);
+        if (!active) return;
+        setArticles(data.items);
+        setAttribution(data.attribution);
       })
       .catch(() => {
         if (active) setError("Unable to load news.");
@@ -50,12 +53,20 @@ export default function Home() {
         <span>News, perspectives &amp; sound</span>
       </div>
 
+      {attribution && (
+        <p className="feed-attribution">
+          <a href={attribution.url} rel="noopener noreferrer">
+            {attribution.attribution}
+          </a>
+        </p>
+      )}
+
       <div className="newsroom">
         <section
           className="lead-column"
           aria-label="Lead story"
         >
-          <ArticleCard article={leadStory} lead />
+          <ArticleCard item={leadStory} lead />
         </section>
 
         <section
@@ -64,8 +75,8 @@ export default function Home() {
         >
           {secondaryStories.map((article) => (
             <ArticleCard
-              key={article.id}
-              article={article}
+              key={article.key}
+              item={article}
             />
           ))}
         </section>
@@ -117,8 +128,8 @@ export default function Home() {
         <div className="article-grid">
           {remainingStories.map((article) => (
             <ArticleCard
-              key={article.id}
-              article={article}
+              key={article.key}
+              item={article}
             />
           ))}
         </div>
