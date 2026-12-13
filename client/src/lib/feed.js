@@ -93,9 +93,8 @@ export function pickHome({ feeds, portal }) {
   const top = HOME_FEEDS.flatMap((f) => take(pools[f], 1)).sort(newestFirst)
   const australia = take(pools.australia, 4)
   const world = take(pools.world, 6)
-  const developing = take(mergeFeed(Object.values(pools).filter(Boolean), Infinity), 4)
   const byCategory = categories.map((c) => ({ slug: c.slug, name: c.name, items: take(pools[c.slug], 3) }))
-  return { business, sports, top, australia, world, developing, byCategory }
+  return { business, sports, top, australia, world, byCategory }
 }
 
 // Rejects only when all nine requests fail; a failed request just empties its own boxes.
@@ -115,7 +114,7 @@ export async function loadHome() {
     portal: portal.status === 'fulfilled' ? portal.value.articles.map(fromPortalArticle) : null,
   })
   const fulfilled = results.find((r) => r.status === 'fulfilled')
-  const picked = [home.business, home.sports, ...home.top, ...home.australia, ...home.world, ...home.developing, ...home.byCategory.flatMap((c) => c.items)]
+  const picked = [home.business, home.sports, ...home.top, ...home.australia, ...home.world, ...home.byCategory.flatMap((c) => c.items)]
   const attribution = fulfilled && picked.some((i) => i?.source === 'guardian') ? fulfilled.value.source : null
   return { ...home, attribution }
 }

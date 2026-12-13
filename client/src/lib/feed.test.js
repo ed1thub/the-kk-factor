@@ -121,7 +121,7 @@ test('no story appears twice across the page', () => {
   const portal = [item('sports', '/article/1', '2026-12-13T11:00:00Z', 'portal'), item('health', '/article/2', '2026-12-13T08:00:00Z', 'portal')]
   const home = pickHome({ feeds: fullFeeds(3), portal })
   const all = [
-    home.business, home.sports, ...home.top, ...home.australia, ...home.world, ...home.developing,
+    home.business, home.sports, ...home.top, ...home.australia, ...home.world,
     ...home.byCategory.flatMap((c) => c.items),
   ].filter(Boolean)
   const hrefs = all.map((i) => i.href)
@@ -191,4 +191,11 @@ test('loadHome returns the Guardian attribution when a Guardian story is picked'
   })
   const home = await loadHome()
   assert.equal(home.attribution.attribution, 'Powered by The Guardian')
+})
+
+test('pickHome has no developing box, so its stories stay available to byCategory', () => {
+  const home = pickHome({ feeds: fullFeeds(4), portal: null })
+  assert.equal('developing' in home, false)
+  // each category has 4 stories; 1 goes to top, so 3 are left
+  assert.equal(home.byCategory.find((c) => c.slug === 'health').items.length, 3)
 })

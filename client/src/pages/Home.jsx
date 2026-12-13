@@ -15,9 +15,6 @@ function Box({ area, name, label, empty, children }) {
   );
 }
 
-const timeOf = (publishedAt) =>
-  new Date(publishedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
 export default function Home() {
   const [home, setHome] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -37,9 +34,9 @@ export default function Home() {
   if (loading) return <LoadingState>Loading news...</LoadingState>;
   if (error) return <p role="alert">{error}</p>;
 
-  const { business, sports, top, australia, world, developing, byCategory, attribution } = home;
+  const { business, sports, top, australia, world, byCategory, attribution } = home;
   const nothing =
-    !business && !sports && ![top, australia, world, developing].some((a) => a.length) &&
+    !business && !sports && ![top, australia, world].some((a) => a.length) &&
     !byCategory.some((c) => c.items.length);
   if (nothing) return <p>No articles available.</p>;
 
@@ -50,30 +47,7 @@ export default function Home() {
         <span>News, perspectives &amp; sound</span>
       </div>
 
-      {attribution && (
-        <p className="feed-attribution">
-          <a href={attribution.url} rel="noopener noreferrer">
-            {attribution.attribution}
-          </a>
-        </p>
-      )}
-
       <div className="home-grid">
-        <section className="home-strip" aria-label="Developing news">
-          {developing.length ? (
-            <ul>
-              {developing.map((item) => (
-                <li key={item.key}>
-                  <time dateTime={item.publishedAt}>{timeOf(item.publishedAt)}</time>{" "}
-                  <Link to={item.href}>{item.title}</Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="box-note">Developing news is unavailable right now.</p>
-          )}
-        </section>
-
         <div className="home-top">
           {top.length ? (
             <TopStories items={top} />
@@ -97,7 +71,7 @@ export default function Home() {
 
         <Box area="australia" name="Australia" empty={!australia.length}>
           <h2 className="box-label">Australia</h2>
-          <HeadlineList items={australia.slice(0, 4)} withPicture />
+          <HeadlineList items={australia.slice(0, 4)} pictures="first" />
         </Box>
 
         <Box area="world" name="World" empty={!world.length}>
@@ -118,7 +92,7 @@ export default function Home() {
                   <Link to={`/category/${cat.slug}`}>{cat.name}</Link>
                 </h3>
                 {cat.items.length ? (
-                  <HeadlineList items={cat.items.slice(0, 3)} />
+                  <HeadlineList items={cat.items.slice(0, 3)} pictures="all" />
                 ) : (
                   <p className="box-note">{cat.name} news is unavailable right now.</p>
                 )}
@@ -146,17 +120,20 @@ export default function Home() {
             <span className="byline">COMING SOON</span>
           </section>
 
-          <section className="music-panel" id="weather">
-            <h2>Weather</h2>
-            <span className="byline">COMING SOON</span>
-          </section>
-
           <section className="music-panel" id="markets">
             <h2>Markets</h2>
             <span className="byline">COMING SOON</span>
           </section>
         </aside>
       </div>
+
+      {attribution && (
+        <p className="feed-attribution home-credit">
+          <a href={attribution.url} rel="noopener noreferrer">
+            {attribution.attribution}
+          </a>
+        </p>
+      )}
     </>
   );
 }
