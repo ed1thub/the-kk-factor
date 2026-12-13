@@ -169,6 +169,18 @@
   white-space: nowrap;
 }
 
+/* Below 650 px the date, weather and account text do not fit on one line, so the
+   account controls always take their own second line: same height in every state. */
+@media (max-width: 649px) {
+  .utility-bar {
+    flex-wrap: wrap;
+  }
+
+  .account-controls {
+    flex-basis: 100%;
+  }
+}
+
 .account-name {
   min-width: 0;
   overflow: hidden;

@@ -41,7 +41,7 @@ a {
 
 .utility-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: baseline;
   gap: 4px 20px;
   padding: 10px 0;

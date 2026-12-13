@@ -39,8 +39,9 @@ export default function Header() {
       <div className="utility-bar">
         <span>{today}</span>
 
-        <span className="weather-slot" aria-label="Melbourne weather, coming soon">
+        <span className="weather-slot">
           Melbourne <span aria-hidden="true">--°</span>
+          <span className="visually-hidden">weather, coming soon</span>
         </span>
 
         <div className="account-controls">
