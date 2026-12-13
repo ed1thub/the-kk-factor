@@ -56,7 +56,7 @@ export default function Home() {
           )}
         </div>
 
-        {/* One column for Business and Sports, so Australia can sit straight under the top stories. */}
+        {/* Business and Sports: one column on tablet; on desktop Sports shares a row with Australia. */}
         <div className="home-mid">
           <Box area="business" name="Business" empty={!business}>
             <h2 className="box-label">Latest in Business</h2>
@@ -71,7 +71,7 @@ export default function Home() {
 
         <Box area="australia" name="Australia" empty={!australia.length}>
           <h2 className="box-label">Australia</h2>
-          <HeadlineList items={australia.slice(0, 4)} pictures="first" />
+          <HeadlineList items={australia.slice(0, 3)} pictures="first" />
         </Box>
 
         <Box area="world" name="World" empty={!world.length}>
