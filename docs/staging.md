@@ -11,7 +11,7 @@ Browser
 Azure Static Web Apps (Standard)            serves the React client
   |  /api/* is proxied to the linked backend (same site for the browser)
   v
-Azure App Service (Linux, B1, Node 22 LTS)  runs the Express API
+Azure App Service (Linux, B1, Node 24 LTS)  runs the Express API
   |  TLS, IP access list + database user
   v
 MongoDB Atlas (M0, AWS Sydney)              database "kkfactor"
@@ -27,7 +27,7 @@ Azure Blob Storage (private container "media")  used by the media upload task (T
 | --- | --- | --- | --- |
 | Resource group | `rg-kkfactor-staging` | Australia East (metadata only) | |
 | App Service plan | `asp-kkfactor-stg` | Australia Southeast | B1, Linux |
-| App Service (API) | `kkfactor-api-stg-32326` | Australia Southeast | Node 22 LTS |
+| App Service (API) | `kkfactor-api-stg-32326` | Australia Southeast | Node 24 LTS (Node 22 LTS until 13/12/2026) |
 | Static Web App (client) | `swa-kkfactor-stg` | East Asia (content served globally) | Standard |
 | Storage account | `stkkfactorstg32326` | Australia Southeast | Standard LRS, StorageV2, Hot |
 | Database | Atlas cluster `kkfactor-staging` | AWS Sydney (ap-southeast-2) | M0 (free) |
@@ -36,6 +36,8 @@ Azure Blob Storage (private container "media")  used by the media upload task (T
 Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 
 **Region note.** The plan named Australia East. The Azure for Students subscription has no App Service B1 quota in Australia East (limit 0), so the API and storage are in Australia Southeast (Melbourne). The B1 Linux list price is the same in both regions (AUD 0.027 per hour). Static Web Apps offers only five regions for its managed functions and staging environments (Central US, East US 2, East Asia, West Europe and West US 2), none of them in Australia; East Asia is the nearest. The static content itself is distributed globally, not served from that region.
+
+**Runtime note (13/12/2026).** The API runtime was changed from `NODE|22-lts` to `NODE|24-lts` with `az webapp config set --linux-fx-version` at 12:17 UTC on 13/12/2026, before the matching repository change (`.nvmrc` 24, `engines` `>=24.15`). Reasons: T2.11 needs current jsdom, whose dependencies are published only as ES modules, and Jest loads those only on Node 24.9 or later; Azure lists Node 22 LTS as nearing its end of support (30/04/2027), and Node 24 LTS is supported until 30/04/2028. The container log shows image `appsvc/node:24-lts` pulled at 12:18 UTC. After the restart, through the static web app: `/api/health` 200 with the database connected (commit `9ee09f4`), articles, radio stations and Guardian news 200, Admin sign-in, the media list and a signed image URL all working. The package then deployed was built on Node 22; the only native module, `bcrypt`, uses Node-API prebuilt binaries, which work on both versions. The network topology diagram (`docs/architecture/network-topology.png`) still shows Node 22 LTS and is updated at its next revision.
 
 ## 3. Security configuration
 
