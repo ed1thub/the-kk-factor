@@ -19,7 +19,7 @@ export default function ArticleCard({
             <img
               src={item.imageUrl}
               srcSet={guardianSrcSet(item.imageUrl) ?? undefined}
-              sizes="(max-width: 650px) 100vw, 33vw"
+              sizes={lead ? "(max-width: 650px) 100vw, 60vw" : "(max-width: 650px) 100vw, 33vw"}
               alt=""
               loading={lead ? undefined : "lazy"}
             />
