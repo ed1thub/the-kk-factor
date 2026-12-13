@@ -8,6 +8,8 @@ dist/
 
 # Build output
 build/
+# Written by the deploy workflow only (commit for /api/health)
+server/build.json
 
 # Logs
 logs/

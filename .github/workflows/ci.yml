@@ -52,6 +52,11 @@ jobs:
       - name: Install dependencies (exact versions from package-lock.json)
         run: npm ci
 
+      # Dependency scanning (T2.16). Fails the job when any installed package, including
+      # development tools, has a known high or critical vulnerability in the npm advisory database.
+      - name: Check dependencies for high or critical vulnerabilities
+        run: npm audit --audit-level=high
+
       - name: Lint client and server
         run: npm run lint
 

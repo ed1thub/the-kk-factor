@@ -2,6 +2,9 @@ const { Router } = require('express')
 const mongoose = require('mongoose')
 const Track = require('../models/Track')
 const Playlist = require('../models/Playlist')
+const Media = require('../models/Media')
+const storage = require('../services/blobStorage')
+const references = require('../services/mediaReferences')
 const authenticate = require('../middleware/authenticate')
 const authorize = require('../middleware/authorize')
 const validateOrigin = require('../middleware/validateOrigin')
@@ -54,25 +57,25 @@ function checkId(req, res, next) {
 function missing(res) {
   return res.status(404).json({ error: 'Not found' })
 }
-function trackResponse(doc) {
+async function trackResponse(doc) {
+  const media = await Media.findOne({ _id: doc.audio, kind: 'audio', ...references.activeMediaFilter() }).lean()
+  let audioUrl = null
+  if (media) {
+    try {
+      audioUrl = await storage.generateReadUrl(media.blobName)
+    } catch (error) {
+      if (error.status !== 503) throw error
+    }
+  }
   return {
     id: String(doc._id), title: doc.title, artist: doc.artist,
     durationSeconds: doc.durationSeconds, audio: String(doc.audio),
     licence: { name: doc.licence.name, sourceUrl: doc.licence.sourceUrl, attribution: doc.licence.attribution },
-    audioUrl: null,
+    audioUrl,
   }
 }
 function playlistResponse(doc) {
   return { id: String(doc._id), name: doc.name, tracks: doc.tracks.map(String) }
-}
-async function checkAudio(req, res, next) {
-  if (!Object.hasOwn(req.body, 'audio')) return next()
-  // Fail closed until T2.12 registers the Media model.
-  if (!mongoose.models.Media) return res.status(503).json({ error: 'Media service unavailable' })
-  if (!await mongoose.models.Media.exists({ _id: req.body.audio, kind: 'audio' })) {
-    return res.status(400).json({ error: 'Invalid audio reference' })
-  }
-  return next()
 }
 async function lockTracks(body, session) {
   if (!Object.hasOwn(body, 'tracks')) return true
@@ -100,19 +103,32 @@ const playlistRouter = Router()
 const adminWrite = [authenticate, authorize('admin'), validateOrigin]
 trackRouter.get('/', async (req, res) => {
   const docs = await Track.find().sort({ _id: 1 }).limit(100).lean()
-  return res.json(docs.map(trackResponse))
+  const items = []
+  for (let i = 0; i < docs.length; i += 5) {
+    items.push(...await Promise.all(docs.slice(i, i + 5).map(trackResponse)))
+  }
+  res.set('Cache-Control', 'no-store')
+  return res.json(items)
 })
 trackRouter.get('/:id', checkId, async (req, res) => {
   const doc = await Track.findById(req.params.id).lean()
-  return doc ? res.json(trackResponse(doc)) : missing(res)
+  res.set('Cache-Control', 'no-store')
+  return doc ? res.json(await trackResponse(doc)) : missing(res)
 })
-trackRouter.post('/', ...adminWrite, trackBody, checkAudio, async (req, res) => {
-  const doc = await Track.create({ ...req.body, addedBy: req.user._id })
-  return res.status(201).json(trackResponse(doc))
+trackRouter.post('/', ...adminWrite, trackBody, async (req, res) => {
+  const doc = await references.withMediaReference(req.body.audio, 'audio', async session =>
+    (await Track.create([{ ...req.body, addedBy: req.user._id }], { session }))[0])
+  res.set('Cache-Control', 'no-store')
+  return res.status(201).json(await trackResponse(doc))
 })
-trackRouter.patch('/:id', ...adminWrite, checkId, trackBody, checkAudio, async (req, res) => {
-  const doc = await Track.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true, runValidators: true })
-  return doc ? res.json(trackResponse(doc)) : missing(res)
+trackRouter.patch('/:id', ...adminWrite, checkId, trackBody, async (req, res) => {
+  const options = { new: true, runValidators: true }
+  const doc = Object.hasOwn(req.body, 'audio')
+    ? await references.withMediaReference(req.body.audio, 'audio', session =>
+      Track.findByIdAndUpdate(req.params.id, { $set: req.body }, { ...options, session }))
+    : await Track.findByIdAndUpdate(req.params.id, { $set: req.body }, options)
+  res.set('Cache-Control', 'no-store')
+  return doc ? res.json(await trackResponse(doc)) : missing(res)
 })
 trackRouter.delete('/:id', ...adminWrite, checkId, async (req, res) => {
   const doc = await mongoose.connection.transaction(async session => {

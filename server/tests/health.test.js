@@ -8,7 +8,9 @@ describe('GET /api/health', () => {
     expect(res.status).toBe(200)
     expect(res.body.status).toBe('ok')
     expect(['connected', 'disconnected']).toContain(res.body.database)
-    expect(Object.keys(res.body).sort()).toEqual(['database', 'status'])
+    expect(Object.keys(res.body).sort()).toEqual(['commit', 'database', 'status'])
+    // Only deployed builds have build.json (written by the deploy workflow).
+    expect(res.body.commit).toBeNull()
   })
 
   it('sets security headers and hides X-Powered-By', async () => {

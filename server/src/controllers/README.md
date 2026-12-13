@@ -30,3 +30,7 @@ authentication cookies and protect user sessions.
 - `externalNewsController.js` (T2.22):
   - Serves current Guardian headlines from the database, newest first, by category, without the body.
   - Serves one article with its body: the stored copy, or an older article fetched once from the provider within a daily limit.
+- `radioController.js` (T2.01):
+  - Searches the Radio Browser directory (HTTPS-playable stations only) and lists the Admin featured stations.
+  - Sends a click to Radio Browser for a known station, at most once per station per day.
+  - Lets an Admin add a featured station by its Radio Browser UUID, or remove one.

@@ -2,7 +2,7 @@
 
 The KK Factor: Online News Portal (BN304, Group G1_Mel). Task T1.04 (US-02): requirements validation with the client and backlog refinement.
 
-**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8) and 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8).
+**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8) 11/12/2026 (Section 7 wireframe note; Section 8 implementation note) and 12/12/2026 (NFR-04 status).
 
 This document is the requirements baseline for the project. It traces every requirement to the project proposal and the approved backlog, and records the decisions the client made on the points the proposal left open (Section 6). Design and build tasks start from it, in particular T1.06 (data model), T1.07 (wireframes), T1.13 (news API) and the Sprint 2 and 3 stories.
 
@@ -60,7 +60,7 @@ The design work itself is US-02 (Sprint 1): client sign-off on key wireframes, r
 | NFR-01 | Delivery | Pull requests merge only when CI passes; staging deploys automatically over HTTPS within 10 minutes | US-01 | Met: merge to live in 2 min 0 s ([TC-01-05](test-evidence/sprint-1/us-01.md)) |
 | NFR-02 | Responsive UI (O5) | Layouts work at 360, 768 and 1280 px widths | US-04 | Met: TC-04-03 passes at all three widths and on a real phone ([US-04 evidence](test-evidence/sprint-1/us-04.md)) |
 | NFR-03 | Front-end performance | Lighthouse performance score of 80 or more | US-04 | Met: median 100 on staging after the #60 fix (TC-04-04, [US-04 evidence](test-evidence/sprint-1/us-04.md)) |
-| NFR-04 | Security baseline (O6) | Security headers rated grade A; login endpoints rate-limited; CI fails on high-severity vulnerabilities; designed against the OWASP Top 10 | US-10 | Sprint 2 |
+| NFR-04 | Security baseline (O6) | Security headers rated grade A; login endpoints rate-limited; CI fails on high-severity vulnerabilities; designed against the OWASP Top 10 | US-10 | Met on staging, awaiting Product Owner acceptance: securityheaders.com grade A+ on 11/12/2026 and login throttling plus per-IP rate limits ([T2.15 evidence](test-evidence/sprint-2/t2.15-security-hardening.md)); CI fails on high or critical `npm audit` findings and CodeQL alerts since 12/12/2026, and the 25 CodeQL alerts raised on the existing code are fixed or recorded with a reason ([T2.16 evidence](test-evidence/sprint-2/t2.16-dependency-and-code-scanning.md), Section 2.1); STRIDE and OWASP mapping in the [threat model](security/threat-model.md) |
 | NFR-05 | Load and scalability (O6) | 200 concurrent users with 95th-percentile response under 500 ms; no high-risk ZAP alerts | US-13 | Sprint 3 |
 | NFR-06 | Accessibility (O5) | WCAG 2.2 AA checks pass; no critical axe issues | US-13 | Sprint 3 |
 | NFR-07 | Operations | HTTPS in production on App Service and Static Web Apps; scheduled backups with a tested restore; admin guide delivered | US-14 | Sprint 3 |
@@ -106,14 +106,15 @@ The 14 approved stories cover every requirement above except one new request fro
 | T1.06 ER / data model | Done: [docs/architecture/data-model.md](architecture/data-model.md). User from T1.08; Article and Category from the OpenAPI contract and Q2, Q3; playlists and saved articles (Q5), media (Q6), stations (Q7), live updates (Q8) and schedules (Q9) |
 | T1.07 Wireframes (five key screens) | Done: [docs/wireframes/](wireframes/) (Home, Category, Article, Login and Registration) follow FR-01, FR-02, the roles in Section 5 and Q2, Q4, Q10 |
 | T1.23 Threat model | Done: [docs/security/threat-model.md](security/threat-model.md) |
+| T2.18 Wireframes (Sprint 2 screens) | Drafted 12/12/2026, Product Owner sign-off due 14/12/2026: [docs/wireframes/sprint-2.html](wireframes/sprint-2.html) (radio, music player, home page, Business market panel and CMS screens) follows US-05 to US-08 and US-15, and Q1, Q5, Q6, Q10 |
 
 Changes to these requirements follow change control: a new request goes to the Product Backlog for the client to prioritise, and this document is updated when it is accepted.
 
-The five Sprint 1 wireframes cover the public site and login. The CMS screens (US-07, US-08) and the radio and music player screens (US-05, US-06) need approved wireframes before those stories enter Sprint 2, as the Definition of Ready requires.
+The five Sprint 1 wireframes cover the public site and login. The CMS screens (US-07, US-08) and the radio and music player screens (US-05, US-06) need approved wireframes, as the Definition of Ready requires. These were deferred to Sprint 2 (T2.18). The Sprint 2 plan starts UI work on these screens only after T2.18 is signed off; the server tasks that need no screens (T2.01, T2.05, T2.12) started first. The Sprint 2 wireframes are in [wireframes/sprint-2.html](wireframes/sprint-2.html) (T2.18, drafted 12/12/2026). They are not approved until the Product Owner signs them off at the 14/12/2026 workshop; see [the T2.18 evidence](test-evidence/sprint-2/t2.18-wireframes.md).
 
 ## 8. Change log
 
 | Date | Change | Reason | Approved by |
 | --- | --- | --- | --- |
 | 06/12/2026 | Live news transport: Socket.IO over HTTPS long-polling through the static web app's `/api` route, instead of WSS (Section 2 and FR-08). The 2 s ticker target, reconnection and replay of missed updates are unchanged. | Spike T1.17: Azure Static Web Apps carries only HTTP requests to the linked API, not WebSocket, and the API accepts only traffic through the static web app (ST14). Long-polling delivered 30 of 30 test updates with a median of 292 ms ([report](spikes/t1.17-realtime-messaging.md)). | Dr Osamah A. Mahdi (Product Owner), as reported by the team lead on 06/12/2026 |
-| 09/12/2026 | Proposed: current news per category from an external news API (The Guardian Open Platform), read in full on the portal beside the portal's own articles (US-15, T2.22). The portal's own articles and CMS are unchanged. | Product Owner's request at the Sprint 1 Review on 07/12/2026 for news fetched from APIs for each category | To be confirmed by Dr Osamah A. Mahdi (Product Owner) at the 14/12/2026 workshop |
+| 09/12/2026 | Proposed: current news per category from an external news API (The Guardian Open Platform), read in full on the portal beside the portal's own articles (US-15, T2.22). The portal's own articles and CMS are unchanged. | Product Owner's request at the Sprint 1 Review on 07/12/2026 for news fetched from APIs for each category | To be confirmed by Dr Osamah A. Mahdi (Product Owner) at the 14/12/2026 workshop (Sprint 2 plan, action A6). T2.22 was built ahead of that confirmation (PRs #76 to #78, merged 09/12/2026), because Dr Mahdi asked to see news fetched per category at the 14/12 workshop |

@@ -4,6 +4,14 @@
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 4000,
+  // Media storage configuration (T2.12).
+  // Modes: disabled, azurite, azure.
+  azureStorageMode: process.env.AZURE_STORAGE_MODE || 'disabled',
+  azureStorageAccountName: process.env.AZURE_STORAGE_ACCOUNT_NAME || '',
+  azureStorageContainer: process.env.AZURE_STORAGE_CONTAINER || 'media',
+
+  // Lifetime of temporary media access URLs in minutes.
+  mediaSasExpiryMinutes: 15,
   mongodbUri: process.env.MONGODB_URI || '',
 
   // Comma-separated list of front-end origins allowed to call the API with credentials.
@@ -29,6 +37,14 @@ const env = {
   // At the default 30 minutes, six categories use 288 requests a day, well within the
   // developer key's daily quota.
   externalNewsRefreshMinutes: Math.max(15, Number(process.env.EXTERNAL_NEWS_REFRESH_MINUTES) || 30),
+
+  // Radio stream proxy (T2.03). Origin the browser uses for GET /api/radio/stream/:id,
+  // for example https://<app>.azurewebsites.net. Empty means the same site (local development).
+  // Static Web Apps ends every /api request after 45 seconds, so staging sets this to the API's
+  // own address. Only an https origin with no path is accepted.
+  streamProxyOrigin: /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(process.env.STREAM_PROXY_ORIGIN || '')
+    ? process.env.STREAM_PROXY_ORIGIN.toLowerCase()
+    : '',
 
   // Most articles fetched one at a time per day (UTC), when a reader opens an article that is
   // no longer stored. Keeps the provider's daily quota for the scheduled refresh, and stops

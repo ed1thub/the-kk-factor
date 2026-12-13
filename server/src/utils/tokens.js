@@ -19,94 +19,58 @@ function validateJwtSecrets() {
   }
 }
 
-// The access token carries the refresh session ID (sid) so the API can reject it
-// as soon as that session is revoked at logout, instead of accepting it until it
+const OBJECT_ID = /^[a-fA-F0-9]{24}$/
+
+const TOKEN_TYPES = {
+  access: { secret: () => env.jwtAccessSecret, lifetime: () => env.accessTokenLifetime, badSession: 'Invalid session ID' },
+  refresh: { secret: () => env.jwtRefreshSecret, lifetime: () => env.refreshTokenLifetime, badSession: 'Invalid refresh session ID' },
+}
+
+// Both tokens carry the refresh session ID (sid). The access token needs it so the API can
+// reject it as soon as that session is revoked at logout, instead of accepting it until it
 // expires (issue #67).
-function generateAccessToken(userId, sessionId) {
+function signToken(type, userId, sessionId) {
   validateJwtSecrets()
+  const config = TOKEN_TYPES[type]
 
-  if (!/^[a-fA-F0-9]{24}$/.test(String(sessionId))) {
-    throw new Error('Invalid session ID')
+  if (!OBJECT_ID.test(String(sessionId))) {
+    throw new Error(config.badSession)
   }
 
-  return jwt.sign(
-    {
-      type: 'access',
-      sid: String(sessionId),
-    },
-    env.jwtAccessSecret,
-    {
-      algorithm: 'HS256',
-      subject: String(userId),
-      expiresIn: env.accessTokenLifetime,
-      jwtid: crypto.randomUUID(),
-    },
-  )
+  return jwt.sign({ type, sid: String(sessionId) }, config.secret(), {
+    algorithm: 'HS256',
+    subject: String(userId),
+    expiresIn: config.lifetime(),
+    jwtid: crypto.randomUUID(),
+  })
 }
 
-function generateRefreshToken(userId, sessionId) {
+function verifyToken(type, token) {
   validateJwtSecrets()
 
-  if (!/^[a-fA-F0-9]{24}$/.test(String(sessionId))) {
-    throw new Error('Invalid refresh session ID')
-  }
-
-  return jwt.sign(
-    {
-      type: 'refresh',
-      sid: String(sessionId),
-    },
-    env.jwtRefreshSecret,
-    {
-      algorithm: 'HS256',
-      subject: String(userId),
-      expiresIn: env.refreshTokenLifetime,
-      jwtid: crypto.randomUUID(),
-    },
-  )
-}
-
-function verifyAccessToken(token) {
-  validateJwtSecrets()
-
-  const payload = jwt.verify(token, env.jwtAccessSecret, {
+  const payload = jwt.verify(token, TOKEN_TYPES[type].secret(), {
     algorithms: ['HS256'],
   })
 
   if (
-    payload.type !== 'access' ||
+    payload.type !== type ||
     typeof payload.sub !== 'string' ||
-    !/^[a-fA-F0-9]{24}$/.test(payload.sub) ||
+    !OBJECT_ID.test(payload.sub) ||
     typeof payload.sid !== 'string' ||
-    !/^[a-fA-F0-9]{24}$/.test(payload.sid) ||
+    !OBJECT_ID.test(payload.sid) ||
     !Number.isInteger(payload.exp)
   ) {
-    throw new Error('Invalid access token')
+    throw new Error(`Invalid ${type} token`)
   }
 
   return payload
 }
 
-function verifyRefreshToken(token) {
-  validateJwtSecrets()
+const generateAccessToken = (userId, sessionId) => signToken('access', userId, sessionId)
+const generateRefreshToken = (userId, sessionId) => signToken('refresh', userId, sessionId)
+const verifyAccessToken = (token) => verifyToken('access', token)
+const verifyRefreshToken = (token) => verifyToken('refresh', token)
 
-  const payload = jwt.verify(token, env.jwtRefreshSecret, {
-    algorithms: ['HS256'],
-  })
-
-  if (
-    payload.type !== 'refresh' ||
-    typeof payload.sub !== 'string' ||
-    !/^[a-fA-F0-9]{24}$/.test(payload.sub) ||
-    typeof payload.sid !== 'string' ||
-    !/^[a-fA-F0-9]{24}$/.test(payload.sid) ||
-    !Number.isInteger(payload.exp)
-  ) {
-    throw new Error('Invalid refresh token')
-  }
-
-  return payload
-}
 function hashToken(token) {
   return crypto
     .createHash('sha256')

@@ -54,6 +54,8 @@ async function refreshExternalNews({ fetchImpl, pauseMs = PAUSE_BETWEEN_CATEGORI
 }
 
 // Starts the schedule: one refresh now, then one every EXTERNAL_NEWS_REFRESH_MINUTES.
+// shortcut: every API instance runs its own schedule, so N instances use N times the Guardian
+// quota. Run it on one instance only if the API is ever scaled out.
 // Does nothing without a key, so local development and CI never call the provider.
 function startExternalNewsSchedule() {
   if (!env.guardianApiKey) {

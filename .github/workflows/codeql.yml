@@ -1,0 +1,56 @@
+# Static analysis with CodeQL (T2.16).
+# Scans the JavaScript in client/ and server/ and the GitHub Actions workflows for security
+# problems such as injection, cross-site scripting and unsafe workflow settings. Results
+# appear under Security > Code scanning, and GitHub adds a "CodeQL" check to each pull
+# request that fails when the change adds a high or critical alert.
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Weekly run, so new CodeQL queries are applied to code that has not changed.
+  schedule:
+    - cron: '0 20 * * 0'
+
+# Least privilege: read the code, write only the scan results.
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # javascript-typescript covers the React client and the Express API; actions covers .github/workflows.
+        language: [javascript-typescript, actions]
+
+    steps:
+      # Third-party actions are pinned to a full commit SHA so a moved tag cannot change what runs.
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # JavaScript and workflow files are read as source, so nothing needs to be built.
+      - name: Set up CodeQL
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Analyse
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}

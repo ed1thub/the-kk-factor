@@ -115,3 +115,22 @@ test('missing track deletion does not modify playlists', async () => {
   expect(res.status).toBe(404)
   expect(cleanup).not.toHaveBeenCalled()
 })
+
+test('track creation uses shared media transaction and returns a signed URL', async () => {
+  const cookie = login('admin')
+  const Media = require('../src/models/Media')
+  const references = require('../src/services/mediaReferences')
+  const storage = require('../src/services/blobStorage')
+  const session = {}
+  const data = { title: 'Test', artist: 'Test', audio: itemId, licence: { name: 'CC BY', sourceUrl: 'https://example.com/licence', attribution: 'Test' } }
+  const guard = jest.spyOn(references, 'withMediaReference').mockImplementation((id, kind, fn) => fn(session))
+  const create = jest.spyOn(Track, 'create').mockResolvedValue([{ ...data, _id: itemId }])
+  jest.spyOn(Media, 'findOne').mockReturnValue({ lean: async () => ({ blobName: 'test-blob' }) })
+  jest.spyOn(storage, 'generateReadUrl').mockResolvedValue('https://example.com/audio?test=1')
+  const res = await request(app).post('/api/tracks').set('Cookie', cookie).set('Origin', origin).send(data)
+  expect(res.status).toBe(201)
+  expect(guard).toHaveBeenCalledWith(itemId, 'audio', expect.any(Function))
+  expect(create).toHaveBeenCalledWith([{ ...data, addedBy: userId }], { session })
+  expect(res.body.audioUrl).toBe('https://example.com/audio?test=1')
+  expect(res.headers['cache-control']).toBe('no-store')
+})
