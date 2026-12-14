@@ -84,12 +84,13 @@ jobs:
           done
           exit 1
 
-      - name: Run music and media reference integration tests
-        run: npm test -w server -- --runInBand tests/music.integration.test.js tests/mediaReferences.integration.test.js
+      - name: Run music, media reference and CMS integration tests
+        run: npm test -w server -- --runInBand tests/music.integration.test.js tests/mediaReferences.integration.test.js tests/cms.integration.test.js
         env:
           NODE_ENV: test
           RUN_MUSIC_INTEGRATION: '1'
           RUN_MEDIA_REFERENCE_INTEGRATION: '1'
+          RUN_CMS_INTEGRATION: '1'
 
       - name: Remove isolated MongoDB replica set
         if: always()

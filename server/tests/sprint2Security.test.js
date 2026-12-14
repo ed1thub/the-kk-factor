@@ -154,3 +154,44 @@ test.each([
   expect(untrusted.status).toBe(403)
   guards.forEach(spy => expect(spy).not.toHaveBeenCalled())
 })
+
+const Article = require('../src/models/Article')
+const cms = '/api/admin/articles'
+const cmsDetail = cms + '/' + otherPlaylist
+test.each([
+  ['post',cms],
+  ['patch',cmsDetail],
+  ['post',cmsDetail + '/publish'],
+  ['post',cmsDetail + '/unpublish'],
+  ['delete',cmsDetail],
+])('T2.19 CMS mutation denies anonymous and Reader %s %s', async (method,path) => {
+  const write = jest.spyOn(Article,'create').mockImplementation(() => {throw new Error('Unexpected write')})
+  const lookup = jest.spyOn(Article,'findOne').mockImplementation(() => {throw new Error('Unexpected lookup')})
+  const anonymous = await request(app)[method](path).set('Origin',origin)
+  const reader = await request(app)[method](path).set('Origin',origin).set('Cookie',cookie())
+  expect(anonymous.status).toBe(401)
+  expect(reader.status).toBe(403)
+  expect(write).not.toHaveBeenCalled()
+  expect(lookup).not.toHaveBeenCalled()
+})
+test.each([
+  ['post',cms],
+  ['patch',cmsDetail],
+  ['post',cmsDetail + '/publish'],
+  ['post',cmsDetail + '/unpublish'],
+  ['delete',cmsDetail],
+])('T2.19 CMS mutation rejects missing and untrusted Origin %s %s', async (method,path) => {
+  User.findById.mockResolvedValue({_id:userId,role:'admin'})
+  const missing = await request(app)[method](path).set('Cookie',cookie())
+  const untrusted = await request(app)[method](path).set('Cookie',cookie()).set('Origin','https://untrusted.invalid')
+  expect(missing.status).toBe(403)
+  expect(untrusted.status).toBe(403)
+})
+test.each([
+  ['post',cmsDetail + '/unpublish'],
+  ['delete',cmsDetail],
+])('T2.19 Editor denied Admin-only CMS mutation %s %s', async (method,path) => {
+  User.findById.mockResolvedValue({_id:userId,role:'editor'})
+  const response = await request(app)[method](path).set('Cookie',cookie()).set('Origin',origin)
+  expect(response.status).toBe(403)
+})
