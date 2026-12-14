@@ -33,3 +33,38 @@ test.each([
   expect(Media.find).not.toHaveBeenCalled()
   expect(storage.generateReadUrl).not.toHaveBeenCalled()
 })
+
+const Playlist = require('../src/models/Playlist')
+const Track = require('../src/models/Track')
+const otherPlaylist = '507f1f77bcf86cd799439099'
+const origin = 'http://localhost:5173'
+const cookie = () => 'accessToken=' + generateAccessToken(userId, sessionId)
+
+test('T2.19 playlist detail is scoped to authenticated owner', async () => {
+  const lookup = jest.spyOn(Playlist, 'findOne').mockReturnValue({lean: async () => null})
+  const response = await request(app).get('/api/playlists/' + otherPlaylist).set('Cookie', cookie())
+  expect(response.status).toBe(404)
+  expect(lookup).toHaveBeenCalledWith({_id: otherPlaylist, owner: userId})
+})
+test('T2.19 playlist update cannot target another owner', async () => {
+  const update = jest.spyOn(Playlist, 'findOneAndUpdate').mockResolvedValue(null)
+  const response = await request(app).patch('/api/playlists/' + otherPlaylist)
+    .set('Cookie', cookie()).set('Origin', origin).send({name:'Test'})
+  expect(response.status).toBe(404)
+  expect(update).toHaveBeenCalledWith({_id: otherPlaylist, owner: userId}, {$set:{name:'Test'}}, expect.any(Object))
+})
+test('T2.19 playlist deletion is owner scoped', async () => {
+  const remove = jest.spyOn(Playlist, 'findOneAndDelete').mockResolvedValue(null)
+  const response = await request(app).delete('/api/playlists/' + otherPlaylist)
+    .set('Cookie', cookie()).set('Origin', origin)
+  expect(response.status).toBe(404)
+  expect(remove).toHaveBeenCalledWith({_id: otherPlaylist, owner: userId})
+})
+test.each(['reader','editor'])('T2.19 %s cannot modify tracks', async role => {
+  User.findById.mockResolvedValue({_id:userId, role})
+  const update = jest.spyOn(Track, 'findByIdAndUpdate').mockImplementation(() => {throw new Error('Unexpected write')})
+  const response = await request(app).patch('/api/tracks/' + otherPlaylist)
+    .set('Cookie', cookie()).set('Origin', origin).send({title:'Test'})
+  expect(response.status).toBe(403)
+  expect(update).not.toHaveBeenCalled()
+})
