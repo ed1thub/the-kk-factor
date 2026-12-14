@@ -5,6 +5,14 @@ const {
 } = require('./cmsController')
 
 const {
+  persistSanitisedDraft,
+} = require('../services/articleService')
+
+const {
+  updateSanitisedArticle,
+} = require('../services/articleEditing')
+
+const {
   unpublishArticle,
 } = require('../services/articleWorkflow')
 
@@ -12,15 +20,11 @@ const {
   deleteArticle,
 } = require('../services/articleDeletion')
 
-// POST /api/admin/articles/:id/unpublish
-async function unpublishCmsArticle(req, res) {
-  res.set('Cache-Control', 'no-store')
+const {
+  sanitizeCmsContent,
+} = require('../utils/sanitizeCmsContent')
 
-  const article = await unpublishArticle(
-    req.params.id,
-    req.user._id,
-  )
-
+async function populateCmsResponse(article) {
   const populated = await Article.populate(
     article,
     [
@@ -35,8 +39,69 @@ async function unpublishCmsArticle(req, res) {
     ],
   )
 
+  return toCmsArticleResponse(populated)
+}
+
+function sanitizeArticleBody(body) {
+  const sanitized = { ...body }
+
+  if (Object.hasOwn(sanitized, 'content')) {
+    sanitized.content = sanitizeCmsContent(
+      sanitized.content,
+    )
+  }
+
+  return sanitized
+}
+
+// POST /api/admin/articles
+async function createCmsArticle(req, res) {
+  res.set('Cache-Control', 'no-store')
+
+  const body = sanitizeArticleBody(
+    res.locals.articleBody,
+  )
+
+  const article = await persistSanitisedDraft(
+    body,
+    req.user._id,
+  )
+
+  return res.status(201).json(
+    await populateCmsResponse(article),
+  )
+}
+
+// PATCH /api/admin/articles/:id
+async function updateCmsArticle(req, res) {
+  res.set('Cache-Control', 'no-store')
+
+  const body = sanitizeArticleBody(
+    res.locals.articleBody,
+  )
+
+  const article = await updateSanitisedArticle(
+    req.params.id,
+    body,
+    req.user._id,
+  )
+
   return res.status(200).json(
-    toCmsArticleResponse(populated),
+    await populateCmsResponse(article),
+  )
+}
+
+// POST /api/admin/articles/:id/unpublish
+async function unpublishCmsArticle(req, res) {
+  res.set('Cache-Control', 'no-store')
+
+  const article = await unpublishArticle(
+    req.params.id,
+    req.user._id,
+  )
+
+  return res.status(200).json(
+    await populateCmsResponse(article),
   )
 }
 
@@ -53,6 +118,8 @@ async function deleteCmsArticle(req, res) {
 }
 
 module.exports = {
+  createCmsArticle,
+  updateCmsArticle,
   unpublishCmsArticle,
   deleteCmsArticle,
 }

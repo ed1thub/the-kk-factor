@@ -13,11 +13,18 @@ const {
 } = require('../middleware/validateCmsQuery')
 
 const {
+  validateCreateArticle,
+  validateUpdateArticle,
+} = require('../middleware/validateArticle')
+
+const {
   listCmsArticles,
   getCmsArticle,
 } = require('../controllers/cmsController')
 
 const {
+  createCmsArticle,
+  updateCmsArticle,
   unpublishCmsArticle,
   deleteCmsArticle,
 } = require('../controllers/cmsWriteController')
@@ -38,6 +45,14 @@ router.get(
   listCmsArticles,
 )
 
+// Create a new draft article.
+router.post(
+  '/',
+  validateOrigin,
+  validateCreateArticle,
+  createCmsArticle,
+)
+
 // Preview an article without publishing it.
 router.get(
   '/:id/preview',
@@ -50,6 +65,15 @@ router.get(
   '/:id',
   validateArticleId,
   getCmsArticle,
+)
+
+// Update an existing article.
+router.patch(
+  '/:id',
+  validateOrigin,
+  validateArticleId,
+  validateUpdateArticle,
+  updateCmsArticle,
 )
 
 // Unpublish a published article.

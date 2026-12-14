@@ -2236,3 +2236,263 @@ test('Article deletion safely rejects an unavailable legacy image reference', as
     await Article.deleteOne({ _id: article._id })
   }
 })
+
+test('Editor can create a sanitised draft through HTTP', async () => {
+  const response = await authenticatedWrite(
+    'post',
+    basePath,
+    'editor',
+  ).send(validDraftBody({
+    content: '<p onclick="alert(1)">Safe <strong>content</strong></p><script>alert(1)</script>',
+  }))
+
+  assert.equal(response.status, 201)
+
+  try {
+    assert.equal(response.body.status, 'draft')
+    assert.equal(response.body.publishedAt, null)
+    assert.equal(response.body.content, '<p>Safe <strong>content</strong></p>')
+    assert.equal(response.body.author.name, 'Test editor')
+    assert.equal(response.body.category.slug, 'technology')
+    assert.equal(response.body.editHistory.length, 1)
+    assert.equal(response.body.editHistory[0].action, 'created')
+    assert.equal(response.headers['cache-control'], 'no-store')
+
+    const stored = await Article.findById(
+      response.body.id,
+    ).lean()
+
+    assert.equal(stored.content, response.body.content)
+
+    const hidden = await request(app).get(
+      `${publicPath}/${response.body.id}`,
+    )
+
+    assert.equal(hidden.status, 404)
+  } finally {
+    await Article.deleteOne({ _id: response.body.id })
+  }
+})
+
+test('Admin can edit an article through HTTP without changing its author', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const response = await authenticatedWrite(
+      'patch',
+      `${basePath}/${article._id}`,
+      'admin',
+    ).send({
+      title: 'Updated CMS article',
+      content: '<p>Updated <em>content</em></p><iframe src="https://example.invalid"></iframe>',
+    })
+
+    assert.equal(response.status, 200)
+    assert.equal(response.body.title, 'Updated CMS article')
+    assert.equal(response.body.content, '<p>Updated <em>content</em></p>')
+    assert.equal(response.body.status, 'draft')
+    assert.equal(response.body.author.id, String(users.editor))
+    assert.equal(response.body.lastEditedBy, String(users.admin))
+    assert.equal(response.body.editHistory.length, 2)
+    assert.equal(response.body.editHistory[1].action, 'edited')
+
+    assert.deepEqual(
+      response.body.editHistory[1].fields.sort(),
+      ['content', 'title'],
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.content, response.body.content)
+    assert.equal(String(stored.author), String(users.editor))
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('CMS creation and editing reject empty sanitised content', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const countBefore = await Article.countDocuments()
+
+    for (const content of [
+      '<script>alert(1)</script>',
+      '<p><br></p>',
+      '<p>&nbsp;</p>',
+      '<p>\u200B</p>',
+    ]) {
+      const created = await authenticatedWrite(
+        'post',
+        basePath,
+        'editor',
+      ).send(validDraftBody({ content }))
+
+      assert.equal(created.status, 400)
+
+      const updated = await authenticatedWrite(
+        'patch',
+        `${basePath}/${article._id}`,
+        'editor',
+      ).send({ content })
+
+      assert.equal(updated.status, 400)
+    }
+
+    assert.equal(
+      await Article.countDocuments(),
+      countBefore,
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.content, article.content)
+    assert.equal(stored.editHistory.length, 1)
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('CMS creation and editing enforce authentication roles and Origin protection', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const countBefore = await Article.countDocuments()
+
+    for (const [method, path, body] of [
+      ['post', basePath, validDraftBody()],
+      ['patch', `${basePath}/${article._id}`, {
+        title: 'Unauthorised update',
+      }],
+    ]) {
+      const reader = await authenticatedWrite(
+        method,
+        path,
+        'reader',
+      ).send(body)
+
+      assert.equal(reader.status, 403)
+
+      const revoked = await authenticatedWrite(
+        method,
+        path,
+        'revoked',
+      ).send(body)
+
+      assert.equal(revoked.status, 401)
+
+      const unauthenticated = await request(app)[method](path)
+        .set('Origin', env.clientOrigins[0])
+        .send(body)
+
+      assert.equal(unauthenticated.status, 401)
+
+      const missingOrigin = await request(app)[method](path)
+        .set('Cookie', `accessToken=${tokens.editor}`)
+        .send(body)
+
+      assert.equal(missingOrigin.status, 403)
+
+      const forbiddenOrigin = await request(app)[method](path)
+        .set('Cookie', `accessToken=${tokens.editor}`)
+        .set('Origin', 'https://untrusted.example.invalid')
+        .send(body)
+
+      assert.equal(forbiddenOrigin.status, 403)
+    }
+
+    assert.equal(
+      await Article.countDocuments(),
+      countBefore,
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.title, article.title)
+    assert.equal(stored.editHistory.length, 1)
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('CMS write endpoints reject invalid references and protected fields', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const countBefore = await Article.countDocuments()
+    const missingId = String(new mongoose.Types.ObjectId())
+
+    for (const overrides of [
+      { status: 'published' },
+      { author: String(users.admin) },
+      { editHistory: [] },
+      { category: missingId },
+      { image: missingId },
+    ]) {
+      const created = await authenticatedWrite(
+        'post',
+        basePath,
+        'admin',
+      ).send(validDraftBody(overrides))
+
+      assert.equal(created.status, 400)
+
+      const updated = await authenticatedWrite(
+        'patch',
+        `${basePath}/${article._id}`,
+        'admin',
+      ).send(overrides)
+
+      assert.equal(updated.status, 400)
+    }
+
+    const invalid = await authenticatedWrite(
+      'patch',
+      `${basePath}/invalid-id`,
+      'editor',
+    ).send({ title: 'Updated title' })
+
+    assert.equal(invalid.status, 400)
+
+    const missing = await authenticatedWrite(
+      'patch',
+      `${basePath}/${missingId}`,
+      'editor',
+    ).send({ title: 'Updated title' })
+
+    assert.equal(missing.status, 404)
+
+    assert.equal(
+      await Article.countDocuments(),
+      countBefore,
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.status, 'draft')
+    assert.equal(stored.editHistory.length, 1)
+    assert.equal(String(stored.author), String(users.editor))
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
