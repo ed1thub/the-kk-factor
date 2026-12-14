@@ -103,7 +103,7 @@ transactional article operations and protected CMS endpoints.
 | --- | --- | --- | --- |
 | `title` | String | Required; CMS input limited to 200 characters | Q3 |
 | `summary` | String | Required; CMS input limited to 500 characters | Q3 |
-| `content` | String | Required; rich-text HTML, CMS input limited to 50,000 characters. Server-side sanitisation is required before saving through the CMS. The client also sanitises before display (PR #58). | Q3, US-07 |
+| `content` | String | Required; rich-text HTML, limited to 50,000 characters before and after CMS sanitisation. Server-side DOMPurify sanitisation is applied during creation, content updates and publication. Content without meaningful text is rejected. The client also sanitises before display (PR #58). | Q3, US-07 |
 | `image` | Ref Media | Optional; active image reference or null | Q3, T2.12 |
 | `category` | Ref Category | Required; must reference an existing category | Q3 |
 | `author` | Ref User | Required; original authenticated creator. Preserved during subsequent edits. | Q3 |
@@ -230,14 +230,52 @@ descending for stable pagination.
 
 #### Implementation status
 
-The T2.10 internal persistence and workflow services are
-implemented and integration tested. The protected read, preview,
-unpublish and permanent deletion endpoints are implemented.
+All eight protected CMS HTTP operations are implemented in T2.10
+and verified through real MongoDB integration tests.
 
-The creation, editing and publishing HTTP endpoints remain
-pending integration with the shared server-side HTML sanitiser
-from T2.11. End-to-end sanitisation and final security
-verification are required before those endpoints are enabled.
+| Method | Endpoint | Allowed roles |
+| --- | --- | --- |
+| GET | `/api/admin/articles` | Admin, Editor |
+| GET | `/api/admin/articles/:id` | Admin, Editor |
+| GET | `/api/admin/articles/:id/preview` | Admin, Editor |
+| POST | `/api/admin/articles` | Admin, Editor |
+| PATCH | `/api/admin/articles/:id` | Admin, Editor |
+| POST | `/api/admin/articles/:id/publish` | Admin, Editor |
+| POST | `/api/admin/articles/:id/unpublish` | Admin |
+| DELETE | `/api/admin/articles/:id` | Admin |
+
+All CMS operations require an authenticated session and appropriate
+role permissions. Write operations additionally enforce Origin
+validation.
+
+#### Server-side HTML sanitisation
+
+T2.10 integrates the shared HTML sanitisation utility from T2.11.
+The backend uses DOMPurify with jsdom to remove unsafe HTML while
+preserving permitted rich-text formatting.
+
+The CMS-specific sanitisation helper additionally rejects content
+without meaningful text and enforces the 50,000-character limit
+after sanitisation.
+
+Creation and content updates sanitise supplied HTML before
+persistence. Publication sanitises existing article content inside
+the same database transaction as the status transition and
+editorial history update.
+
+If sanitisation changes existing content during publication,
+the content field is included in the recorded editorial history.
+If the resulting content is invalid, publication is rejected
+without changing the article.
+
+Existing legacy records are not migrated automatically by this
+operation.
+
+The server implementation has been verified locally using Node 24,
+DOMPurify 3.5.1 and jsdom 29.1.1. Dependency alignment with T2.11
+and final peer and security reviews remain required before merge.
+
+Automatic scheduled publication remains within T3.07.
 
 ### 3.6 Media (implemented in T2.12)
 

@@ -653,6 +653,53 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+
+    post:
+      tags:
+        - CMS
+      summary: Create a draft article
+      description: >
+        Creates a draft owned by the authenticated Admin or Editor.
+        Rich-text content is sanitised before persistence.
+        An optional image must reference active image media.
+        The request must include an allowed Origin.
+      operationId: createCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsArticleCreateRequest'
+      responses:
+        '201':
+          description: Draft article created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient permissions or forbidden Origin
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /admin/articles/{id}:
     get:
       tags:
@@ -753,6 +800,63 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+
+    patch:
+      tags:
+        - CMS
+      summary: Update an existing article
+      description: >
+        Updates permitted article fields while preserving the original
+        author and editorial status. Supplied HTML content is sanitised
+        before persistence. Actual changes are recorded in editorial
+        history. Unchanged requests do not create history entries.
+        The request must include an allowed Origin.
+      operationId: updateCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsArticleUpdateRequest'
+      responses:
+        '200':
+          description: Updated article
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient permissions or forbidden Origin
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /admin/articles/{id}/preview:
     get:
       tags:
@@ -796,6 +900,67 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /admin/articles/{id}/publish:
+    post:
+      tags:
+        - CMS
+      summary: Publish an article
+      description: >
+        Publishes a draft or unpublished article. Existing HTML content
+        is sanitised within the publication transaction.
+        Content that becomes empty after sanitisation is rejected.
+        Publication updates publishedAt, clears scheduledFor and records
+        the editorial action. Scheduled and already published articles
+        cannot be published through this operation.
+        The request must include an allowed Origin.
+      operationId: publishCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Article published successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient permissions or forbidden Origin
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Invalid article status transition
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /admin/articles/{id}/unpublish:
     post:
@@ -1883,6 +2048,55 @@ components:
             totalPages:
               type: integer
               minimum: 0
+
+    CmsArticleCreateRequest:
+      allOf:
+        - $ref: '#/components/schemas/CmsArticleUpdateRequest'
+        - type: object
+          required:
+            - title
+            - summary
+            - content
+            - category
+
+    CmsArticleUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 500
+        content:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          description: >
+            Rich-text HTML. Content is sanitised on the server.
+            Empty content after sanitisation is rejected.
+            The maximum length also applies after sanitisation.
+            Inline images are not permitted.
+        category:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: ObjectId of an existing category.
+        image:
+          type: string
+          nullable: true
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: >
+            ObjectId of active image media, or null to remove
+            an existing image reference.
+        isBreaking:
+          type: boolean
+          description: >
+            Breaking news flag. Defaults to false when creating
+            a draft if omitted.
 
     CmsArticle:
       type: object
