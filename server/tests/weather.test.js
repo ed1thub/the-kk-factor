@@ -6,3 +6,56 @@ test('weather defaults to Melbourne and rounds opt-in coordinates', () => {
 test('weather rejects invalid, duplicate and unknown parameters', () => {
   for (const query of [{lat:'91',lon:'0'},{lat:'0',lon:'181'},{lat:'0'},{lat:['1','2'],lon:'0'},{url:'https://example.com'},{lat:'NaN',lon:'0'}]) expect(coordinates(query)).toBeNull()
 })
+
+const request = require('supertest')
+const app = require('../src/app')
+const { resetWeather } = require('../src/routes/weatherRoutes')
+const { resetRateLimits } = require('../src/middleware/rateLimit')
+const reading = () => ({ok:true,json:async () => ({current:{temperature_2m:21,weather_code:0}})})
+beforeEach(() => {
+  resetWeather()
+  resetRateLimits()
+  jest.spyOn(global,'fetch').mockImplementation(async () => reading())
+})
+afterEach(() => jest.restoreAllMocks())
+test('HTTP weather cache hits avoid provider calls', async () => {
+  expect((await request(app).get('/api/weather')).status).toBe(200)
+  expect((await request(app).get('/api/weather')).body.temperatureC).toBe(21)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+test('HTTP weather provider failure is sanitized', async () => {
+  fetch.mockRejectedValue(new Error('private upstream detail'))
+  const response = await request(app).get('/api/weather')
+  expect(response.status).toBe(503)
+  expect(response.body).toEqual({error:'Weather unavailable'})
+})
+test('shared budget rejects seventh location but preserves Melbourne', async () => {
+  for(let i=0;i<6;i++) expect((await request(app).get('/api/weather').query({lat:i,lon:0})).status).toBe(200)
+  expect((await request(app).get('/api/weather?lat=7&lon=0')).status).toBe(429)
+  expect((await request(app).get('/api/weather')).status).toBe(200)
+  expect(fetch).toHaveBeenCalledTimes(7)
+})
+test('per visitor limit includes cached location requests', async () => {
+  for(let i=0;i<10;i++) expect((await request(app).get('/api/weather?lat=1&lon=0')).status).toBe(200)
+  expect((await request(app).get('/api/weather?lat=1&lon=0')).status).toBe(429)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect((await request(app).get('/api/weather')).status).toBe(200)
+})
+test('concurrent requests share one provider call', async () => {
+  fetch.mockImplementation(async () => {
+    await new Promise(resolve => setTimeout(resolve,50))
+    return reading()
+  })
+  const responses = await Promise.all(Array.from({length:5},() => request(app).get('/api/weather?lat=1&lon=0')))
+  expect(responses.every(response => response.status === 200)).toBe(true)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+test('expired cached reading is served when refresh fails', async () => {
+  expect((await request(app).get('/api/weather')).status).toBe(200)
+  const now = Date.now()
+  jest.spyOn(Date,'now').mockReturnValue(now + 601000)
+  fetch.mockRejectedValue(new Error('unavailable'))
+  const response = await request(app).get('/api/weather')
+  expect(response.status).toBe(200)
+  expect(response.body).toMatchObject({temperatureC:21,stale:true})
+})
