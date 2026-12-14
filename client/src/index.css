@@ -124,9 +124,9 @@ a {
   margin: 0 0 14px;
   font-family: var(--serif);
   font-size: clamp(36px, 4vw, 65px);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.04;
-  letter-spacing: -.035em;
+  letter-spacing: -.02em;
 }
 
 /* Same serif as every other headline. Sized so the longest Guardian headline (about
@@ -206,7 +206,7 @@ article:hover .article-image img {
   margin: 0;
   font-family: var(--serif);
   font-size: clamp(24px, 2.2vw, 34px);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.12;
 }
 
@@ -751,9 +751,9 @@ input:focus-visible {
   margin: 20px 0;
   font-family: var(--serif);
   font-size: clamp(38px, 6vw, 76px);
-  font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -.035em;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -.02em;
   overflow-wrap: anywhere;
 }
 
@@ -1045,6 +1045,14 @@ input:focus-visible {
 
 .headline-list a {
   color: inherit;
+}
+
+/* Story headlines are bold. The serif ships one weight, so the browser thickens it;
+   a real bold face is about 40 per cent wider and broke the three-line fit. */
+.headline-list a span {
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .headline-list li {
