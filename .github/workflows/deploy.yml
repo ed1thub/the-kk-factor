@@ -64,21 +64,11 @@ jobs:
           output_location: ''
           skip_app_build: true
 
-      # Production dependencies of the API only (no client or test packages).
+      # Same script CI runs on every pull request (see ci.yml).
       - name: Package API
         env:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-        run: |
-          npm ci --omit=dev --workspace server --include-workspace-root=false
-          mkdir -p api-package
-          # scripts/ ships the database seed (T1.14), run by hand from the App Service SSH console.
-          cp -r server/src server/scripts server/package.json api-package/
-          cp -r node_modules api-package/
-          # The commit /api/health reports, so the smoke test below can tell this release
-          # from the container it replaces.
-          echo "{\"commit\":\"${SHA::7}\"}" > api-package/build.json
-          rm -f api-package/node_modules/kk-factor-server api-package/node_modules/kk-factor-client
-          cd api-package && zip -qr ../api.zip .
+        run: bash scripts/package-api.sh "$SHA"
 
       - name: Sign in to Azure (OpenID Connect)
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
