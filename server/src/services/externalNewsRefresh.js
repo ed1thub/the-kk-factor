@@ -4,7 +4,7 @@ const ExternalArticle = require('../models/ExternalArticle')
 const guardian = require('./guardianClient')
 
 // Scheduled refresh of external headlines (T2.22).
-// Every refresh re-requests each category, so stored copies are replaced well within the
+// Every refresh re-requests each feed, so stored copies are replaced well within the
 // 24 hours the Open Platform terms allow; items the provider no longer returns expire
 // through the TTL index on ExternalArticle.expiresAt.
 
@@ -39,7 +39,7 @@ async function saveCategory(items, now) {
 async function refreshExternalNews({ fetchImpl, pauseMs = PAUSE_BETWEEN_CATEGORIES_MS } = {}) {
   const summary = { saved: 0, failed: [] }
 
-  for (const [index, category] of guardian.CATEGORIES.entries()) {
+  for (const [index, category] of guardian.FEEDS.entries()) {
     if (index > 0 && pauseMs > 0) await wait(pauseMs)
 
     try {
@@ -54,6 +54,8 @@ async function refreshExternalNews({ fetchImpl, pauseMs = PAUSE_BETWEEN_CATEGORI
 }
 
 // Starts the schedule: one refresh now, then one every EXTERNAL_NEWS_REFRESH_MINUTES.
+// shortcut: every API instance runs its own schedule, so N instances use N times the Guardian
+// quota. Run it on one instance only if the API is ever scaled out.
 // Does nothing without a key, so local development and CI never call the provider.
 function startExternalNewsSchedule() {
   if (!env.guardianApiKey) {

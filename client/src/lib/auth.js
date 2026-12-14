@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
+import { BASE_URL, refreshTokens } from "./api.js";
 
 async function authRequest(path, method = "POST", data) {
   const response = await fetch(`${BASE_URL}/api/auth/${path}`, {
@@ -39,8 +39,16 @@ export function getCurrentUser() {
   return authRequest("me", "GET");
 }
 
-export function refreshSession() {
-  return authRequest("refresh");
+// Shares the refresh that apiFetch uses, so a page load never sends two refreshes with the
+// same token (T2.15). Throws with the status, as authRequest does, when the refresh is refused.
+export async function refreshSession() {
+  const response = await refreshTokens();
+
+  if (!response.ok) {
+    const error = new Error("Your session has ended. Please log in again.");
+    error.status = response.status;
+    throw error;
+  }
 }
 
 export function logoutUser() {

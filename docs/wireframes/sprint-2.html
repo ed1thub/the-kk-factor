@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>THE KK FACTOR | T2.18 Wireframes</title>
+    <link rel="icon" href="data:,">
+
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: #e8e8e8;
+            color: #222;
+            font: 14px Arial, sans-serif
+        }
+
+        a {
+            color: inherit
+        }
+
+        button,
+        input {
+            font: inherit
+        }
+
+        button {
+            cursor: pointer;
+            background: white;
+            border: 1px solid #888;
+            padding: 8px 12px
+        }
+
+        button:hover,
+        a:hover {
+            background: #eee
+        }
+
+        a:focus-visible,
+        button:focus-visible,
+        input:focus-visible {
+            outline: 3px solid #555;
+            outline-offset: 3px
+        }
+
+        .prototype {
+            padding: 10px;
+            background: #f6f6f6;
+            border-bottom: 1px solid #aaa;
+            font-size: 12px
+        }
+
+        .prototype nav {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px
+        }
+
+        .paper {
+            max-width: 1100px;
+            margin: 20px auto;
+            background: white;
+            padding: 24px;
+            min-height: 650px
+        }
+
+        .utility {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid;
+            padding-bottom: 8px;
+            flex-wrap: wrap
+        }
+
+        .search {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap
+        }
+
+        .search input {
+            min-width: 0;
+            width: 180px;
+            padding: 7px;
+            border: 1px solid #999
+        }
+
+        .masthead {
+            text-align: center;
+            font: bold clamp(30px, 7vw, 72px) Georgia, serif;
+            letter-spacing: -2px;
+            margin: 22px 0
+        }
+
+        .masthead a {
+            text-decoration: none
+        }
+
+        .categories {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            border-top: 3px double;
+            border-bottom: 1px solid;
+            padding: 10px;
+            font-family: Georgia, serif
+        }
+
+        .categories a {
+            text-decoration: none
+        }
+
+        .drawer {
+            border: 1px solid;
+            padding: 15px;
+            margin: 10px 0;
+            background: #fafafa
+        }
+
+        .drawer nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 12px
+        }
+
+        .section {
+            font-size: 12px;
+            letter-spacing: 2px;
+            border-bottom: 3px double;
+            padding-bottom: 8px;
+            margin: 22px 0 14px
+        }
+
+        .ticker {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            border: 1px solid #999;
+            padding: 10px;
+            margin-top: 15px;
+            background: #f4f4f4
+        }
+
+        .ticker strong {
+            white-space: nowrap
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 20px
+        }
+
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px
+        }
+
+        .image {
+            display: grid;
+            place-items: center;
+            min-height: 130px;
+            background: #eee;
+            border: 1px solid #aaa;
+            color: #777;
+            font-size: 11px;
+            margin: 12px 0
+        }
+
+        .headline {
+            display: block;
+            font: bold 30px/1.1 Georgia, serif;
+            text-decoration: none;
+            margin: 8px 0
+        }
+
+        .small {
+            font-size: 22px
+        }
+
+        .lines {
+            height: 45px;
+            margin: 12px 0;
+            background: repeating-linear-gradient(
+                #ccc 0 2px,
+                transparent 2px 10px
+            )
+        }
+
+        .meta {
+            font-size: 11px;
+            color: #666
+        }
+
+        .media {
+            border: 1px solid #999;
+            padding: 12px;
+            margin-bottom: 15px
+        }
+
+        .media h3 {
+            font: 22px Georgia;
+            margin: 0 0 10px
+        }
+
+        .article {
+            max-width: 700px;
+            margin: auto
+        }
+
+        .article h2 {
+            font: bold 40px Georgia
+        }
+
+        .article .image {
+            min-height: 220px
+        }
+
+        .auth {
+            max-width: 380px;
+            margin: 40px auto;
+            padding: 25px;
+            border: 1px solid #aaa
+        }
+
+        .auth h2 {
+            font: 32px Georgia;
+            margin-top: 0
+        }
+
+        .auth label {
+            display: block;
+            margin: 15px 0 5px
+        }
+
+        .auth input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #999
+        }
+
+        .primary {
+            width: 100%;
+            background: #333;
+            color: white;
+            margin: 20px 0 10px
+        }
+
+        .primary:hover {
+            background: #555
+        }
+
+        .feedback {
+            font-size: 12px
+        }
+
+        footer {
+            border-top: 3px double;
+            margin-top: 35px;
+            padding-top: 12px;
+            font-size: 11px
+        }
+
+        @media(max-width:650px) {
+            .paper {
+                margin: 0;
+                padding: 15px
+            }
+
+            .grid,
+            .category-grid {
+                grid-template-columns: 1fr
+            }
+
+            .ticker {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 5px
+            }
+
+            .search input {
+                width: 140px
+            }
+
+            .article h2 {
+                font-size: 30px
+            }
+        }
+
+        /* .btn sets display, which would otherwise override the hidden attribute */
+        [hidden] { display: none !important }
+        .btn { display: inline-block; border: 1px solid #888; padding: 8px 12px; text-decoration: none; background: white }
+        button[aria-pressed="true"] { background: #333; color: white }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
+        .row-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px }
+        .card { border: 1px solid #999; padding: 10px }
+        .card .image { min-height: 70px; margin: 0 0 8px }
+        .station { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #ccc; padding: 10px 0; flex-wrap: wrap }
+        .station .logo { width: 48px; height: 48px; flex: none; display: grid; place-items: center; background: #eee; border: 1px solid #aaa; color: #777; font-size: 10px }
+        .station .info { flex: 1 1 160px; min-width: 0 }
+        .badge { display: inline-block; border: 1px solid #666; padding: 1px 6px; font-size: 11px }
+        .split { display: grid; grid-template-columns: 2fr 1fr; gap: 20px }
+        .panel { border: 1px solid #999; padding: 14px; margin-bottom: 15px }
+        .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
+        .field { display: block; margin: 10px 0 }
+        .field input[type=range] { width: 100%; max-width: 420px }
+        .queue { list-style: none; padding: 0; margin: 0 }
+        .queue button { width: 100%; text-align: left; margin-bottom: 6px }
+        .queue button[aria-current="true"] { border: 2px solid #222; background: #eee }
+        #playerBar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #f0f0f0; border: 1px solid #666; padding: 8px 12px; margin-top: 20px }
+        #playerBar p { margin: 0; flex: 1 1 160px; min-width: 0 }
+        #weather button { padding: 3px 8px; font-size: 11px }
+        #weather p { margin: 2px 0 }
+        .breaking { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; border: 1px solid #999; padding: 8px 12px; background: #f4f4f4 }
+        .breaking ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0 }
+        .table-wrap { overflow-x: auto }
+        table { border-collapse: collapse; width: 100% }
+        caption { text-align: left; font-weight: bold; padding: 6px 0 }
+        th, td { border: 1px solid #999; padding: 6px 10px; text-align: left }
+        @media(max-width:650px) { .row-cards, .split { grid-template-columns: 1fr } }
+        /* CMS routes: body.cms hides the public header tools and the player bar */
+        body.cms .utility, body.cms #categories, body.cms #playerBar, body.cms #searchFeedback { display: none }
+        .cms-shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px }
+        .cms-shell > div { min-width: 0 }
+        .cms-side { border: 1px solid #999; padding: 12px; align-self: start }
+        .cms-side nav { display: flex; flex-direction: column; gap: 6px }
+        .cms-side a { display: block; padding: 6px 8px; min-height: 28px; border: 1px solid #bbb }
+        .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px }
+        .tile { border: 1px solid #999; padding: 12px; text-align: center }
+        .tile strong { display: block; font-size: 28px }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 }
+        .toolbar button, .cms-shell button, .cms-shell .btn { min-height: 28px }
+        .cms-shell input, .cms-shell select, .cms-shell textarea { font: inherit; padding: 6px; min-height: 28px; max-width: 100%; border: 1px solid #888 }
+        .cms-shell textarea { width: 100%; min-height: 140px }
+        .cms-shell .wide { width: 100%; max-width: 520px }
+        .media-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px }
+        .media-item { border: 1px solid #999; padding: 10px; min-width: 0 }
+        .media-item .image { min-height: 70px; margin: 0 0 8px }
+        .media-item p { margin: 2px 0; overflow-wrap: anywhere }
+        .media-item .acts, .media-item .confirm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
+        .media-item .confirm p { flex: 1 1 100% }
+        @media(max-width:650px) { .cms-shell, .media-grid { grid-template-columns: minmax(0, 1fr) } .tiles { grid-template-columns: 1fr 1fr } }
+    </style>
+</head>
+
+<body>
+
+    <div class="prototype">
+        <strong>T2.18 | Sprint 2 low-fidelity clickable wireframes</strong>
+
+        <nav aria-label="Prototype screens">
+            <strong>Week 1: Radio, Music</strong>
+            <a href="#radio">Radio</a>
+            <a href="#radio/station">Station details</a>
+            <a href="#music">Music</a>
+        </nav>
+        <nav aria-label="Prototype screens, week 2">
+            <strong>Week 2: Home, Business, CMS dashboard, Articles, Editor, Media library, Reader 403</strong>
+            <a href="#home">Home</a>
+            <a href="#business">Business</a>
+            <a href="#admin">CMS dashboard</a>
+            <a href="#admin/articles">Articles</a>
+            <a href="#admin/edit">Editor</a>
+            <a href="#admin/media">Media library</a>
+            <a href="#admin/forbidden">Reader 403</a>
+        </nav>
+        <p class="meta">The bar stays while you change pages (background playback, T2.07).</p>
+    </div>
+
+    <div class="paper">
+
+        <header>
+
+            <div class="utility">
+
+                <button id="menuButton" aria-expanded="false" aria-controls="drawer">
+                    ☰ MENU
+                </button>
+
+                <div id="weather" class="meta">
+                    <span>DATE | <span id="weatherPlace">Melbourne</span> 21°C, partly cloudy (sample)</span>
+                    <button id="useLocation">Use my location</button>
+                    <p id="weatherStatus" role="status"></p>
+                    <span>Weather data: Open-Meteo</span>
+                </div>
+
+                <form class="search" id="searchForm" role="search">
+                    <input type="search" aria-label="Search news" placeholder="Search news" required>
+                    <button>Search</button>
+                </form>
+
+            </div>
+
+            <p id="searchFeedback" class="feedback" role="status"></p>
+
+            <div id="drawer" class="drawer" hidden>
+                <button id="closeMenu">Close menu</button>
+                <nav id="drawerLinks" aria-label="Menu"></nav>
+            </div>
+
+            <h1 class="masthead">
+                <a href="#home">THE KK FACTOR</a>
+            </h1>
+
+            <nav class="categories" id="categories" aria-label="News categories"></nav>
+
+        </header>
+
+        <main id="screen"></main>
+
+        <footer>
+            THE KK FACTOR | T2.18 Design Prototype
+        </footer>
+
+        <div id="playerBar">
+            <strong id="playerSource">Radio</strong>
+            <p id="playerStatus" role="status">Nothing playing</p>
+            <button id="playerToggle" aria-pressed="false">Play / Pause</button>
+            <a class="btn" id="playerOpen" href="#radio">Open player</a>
+        </div>
+
+    </div>
+
+    <script>
+        // Category links reuse the signed-off T1.07 screens except Business, which Sprint 2 adds.
+        const cats = {
+            sports: 'Sports',
+            business: 'Business',
+            health: 'Health',
+            technology: 'Technology',
+            entertainment: 'Entertainment',
+            travel: 'Travel'
+        };
+
+        const screen = document.getElementById('screen'),
+            drawer = document.getElementById('drawer'),
+            menu = document.getElementById('menuButton'),
+            catHref = k => k === 'business' ? '#business' : `index.html#category/${k}`;
+
+        const links = Object.entries(cats)
+            .map(([key, name]) => `<a href="${catHref(key)}">${name}</a>`)
+            .join('');
+
+        document.getElementById('categories').innerHTML =
+            `<a href="#home">Latest</a>${links}<a href="#radio">Radio</a><a href="#music">Music</a>`;
+
+        document.getElementById('drawerLinks').innerHTML =
+            `<a href="#home">Home</a>${links}<a href="index.html#login">Login</a><a href="index.html#register">Create account</a>`;
+
+        function toggle(open) {
+            drawer.hidden = !open;
+            menu.setAttribute('aria-expanded', String(open));
+        }
+
+        menu.onclick = () => toggle(drawer.hidden);
+        document.getElementById('closeMenu').onclick = () => toggle(false);
+
+        document.getElementById('searchForm').onsubmit = e => {
+            e.preventDefault();
+            document.getElementById('searchFeedback').textContent =
+                'Search results placeholder. Search is not connected in this wireframe.';
+        };
+
+        const image = () => '<div class="image">IMAGE PLACEHOLDER</div>',
+            lines = () => '<div class="lines" aria-hidden="true"></div>',
+            section = t => `<h2 class="section">${t}</h2>`;
+
+        // The bar lives outside #screen, so it survives route changes.
+        function setPlayer(text, source) {
+            document.getElementById('playerStatus').textContent = text;
+
+            if (source) {
+                document.getElementById('playerSource').textContent = source;
+                document.getElementById('playerOpen').href = source === 'Music' ? '#music' : '#radio/station';
+            }
+        }
+
+        const stationRow = n => `
+            <div class="station">
+                <div class="logo" aria-hidden="true">LOGO</div>
+                <div class="info">
+                    <a href="#radio/station"><strong>Station name ${n}</strong></a>
+                    <span class="meta">CC | tag, tag | Codec, 000 kbps</span>
+                    ${n === 3 ? '<span class="badge">HLS</span>' : ''}
+                </div>
+                <a class="btn" href="#radio/station">Details</a>
+            </div>`;
+
+        function radio() {
+            const chips = ['Pop', 'News', 'Jazz', 'Rock', 'Talk', 'Classical']
+                .map(g => `<button data-toggle aria-pressed="false">${g}</button>`).join('');
+
+            return `
+                ${section('LIVE RADIO')}
+
+                <form class="search" id="radioSearch" role="search">
+                    <input type="search" aria-label="Search stations" placeholder="Search stations">
+                    <button>Search stations</button>
+                </form>
+
+                <div class="chips" role="group" aria-label="Genres">${chips}</div>
+
+                ${section('FEATURED STATIONS')}
+
+                <div class="row-cards">
+                    ${[1, 2, 3, 4].map(n => `
+                        <div class="card">
+                            ${image()}
+                            <a href="#radio/station"><strong>Station name</strong></a>
+                            <p class="meta">CC | tag</p>
+                        </div>`).join('')}
+                </div>
+
+                ${section('ALL STATIONS')}
+
+                ${[1, 2, 3, 4, 5, 6].map(stationRow).join('')}
+
+                ${stationPanel()}
+            `;
+        }
+
+        function stationPanel() {
+            return `
+                ${section('STATION DETAILS')}
+
+                <div class="panel" id="station">
+                    <div class="station" style="border:0">
+                        <div class="logo" aria-hidden="true">LOGO</div>
+                        <div class="info">
+                            <h3>Station name</h3>
+                            <p class="meta">Country: CC | Tags: tag, tag | Codec, 000 kbps</p>
+                            <a href="#radio/station">Homepage link placeholder</a>
+                        </div>
+                    </div>
+
+                    <div class="controls">
+                        <button data-state="play">Play</button>
+                    </div>
+
+                    <p class="meta">Song titles are not shown.</p>
+
+                    <div class="controls" role="group" aria-label="Playback states (wireframe)">
+                        <button data-state="Connecting to Station name...">Connecting</button>
+                        <button data-state="Playing: Station name (live)">Playing</button>
+                        <button data-state="Connection lost. Reconnecting, attempt 2 of 3...">Reconnecting</button>
+                        <button data-state="Station unavailable after 3 attempts." data-failed>Failed</button>
+                    </div>
+
+                    <a class="btn" id="tryAnother" href="#radio" hidden>Try another station</a>
+                </div>
+            `;
+        }
+
+        const radioStation = () => `<a href="#radio">← Back to stations</a>${stationPanel()}`;
+
+        const tracks = ['Track title one', 'Track title two', 'Track title three', 'Track title four', 'Track title five'];
+
+        // Survives route changes, like the player bar.
+        let currentTrack = 0;
+
+        const queueLabel = (i, on) => `${i + 1}. ${tracks[i]}${on ? ' (current)' : ''}`;
+
+        function music() {
+            const queue = tracks.map((t, i) => `
+                <li><button data-track="${i}" ${i === currentTrack ? 'aria-current="true"' : ''}>${queueLabel(i, i === currentTrack)}</button></li>`).join('');
+
+            return `
+                ${section('MUSIC')}
+
+                <div class="split">
+                    <div>
+                        <div class="panel">
+                            ${image()}
+                            <h3 id="npTitle">${tracks[currentTrack]}</h3>
+                            <p class="meta">Artist name</p>
+                            <p class="meta">Licence: name | <a href="#music">Source</a> | Attribution</p>
+
+                            <label class="field">Seek
+                                <input type="range" min="0" max="100" value="20">
+                            </label>
+                            <p class="meta">0:42 / 3:30</p>
+
+                            <div class="controls">
+                                <button>Previous</button>
+                                <button aria-pressed="false" data-toggle>Play / Pause</button>
+                                <button>Next</button>
+                                <button aria-pressed="false" data-toggle>Shuffle</button>
+                                <button aria-pressed="false" data-toggle>Repeat</button>
+                            </div>
+
+                            <label class="field">Volume
+                                <input type="range" min="0" max="100" value="70">
+                            </label>
+                        </div>
+
+                        <div class="panel">
+                            <h3>Queue</h3>
+                            <ul class="queue">${queue}</ul>
+                        </div>
+                    </div>
+
+                    <aside class="panel">
+                        <h3>Playlists</h3>
+                        <button id="savePlaylist">Save to playlist</button>
+                        <p class="meta">Log in to save playlists</p>
+                        <p id="saveFeedback" class="feedback" role="status"></p>
+                    </aside>
+                </div>
+            `;
+        }
+
+        const story = (cls, src) => `
+            <article>
+                ${image()}
+                <a class="headline ${cls}" href="index.html#article">Story headline</a>
+                ${cls ? '' : lines()}
+                <span class="meta">${src} | 00:00</span>
+            </article>`;
+
+        const catBlock = (k, name) => `
+            <section aria-labelledby="blk-${k}">
+                <h3 id="blk-${k}">${name}</h3>
+                <ul>${[1, 2, 3].map(n => `<li><a href="index.html#article">Headline ${n}</a> <span class="meta">Source name ${n}</span></li>`).join('')}</ul>
+                <a href="${catHref(k)}">More ${name}</a>
+            </section>`;
+
+        const marketRows = [['Stock index A'], ['Stock index B'], ['Gold (USD/oz)'], ['ETF A'], ['ETF B']]
+            .map(([n]) => `<tr><th scope="row">${n}</th><td>000.00</td><td>+0.00%</td></tr>`).join('');
+
+        const marketTable = () => `
+            <div class="table-wrap">
+                <table>
+                    <caption>Market panel</caption>
+                    <thead><tr><th scope="col">Name</th><th scope="col">Price</th><th scope="col">Change</th></tr></thead>
+                    <tbody>${marketRows}</tbody>
+                </table>
+            </div>
+            <p class="meta">Source: market data provider | Prices delayed 15 min (sample)</p>`;
+
+        const home = () => `
+            ${section('HOME')}
+            <section class="breaking" aria-label="Developing news">
+                <strong>BREAKING</strong>
+                <ul>${[1, 2, 3, 4].map(n => `<li><a href="index.html#article">Developing headline ${n}</a> <span class="meta">00:0${n}</span></li>`).join('')}</ul>
+            </section>
+            <div class="split">
+                <div>
+                    ${story('', 'Source name')}
+                    <div class="row-cards">${[1, 2, 3].map(() => `<div class="card">${story('small', 'Source name')}</div>`).join('')}</div>
+                </div>
+                <aside>
+                    <div class="panel">
+                        <h3>Market summary</h3>
+                        <p class="meta">Stock index A 000.00 | Gold (USD/oz) 000.00</p>
+                        <a href="#business">Open markets</a>
+                    </div>
+                    <div class="panel">
+                        <h3>Live radio</h3>
+                        <p class="meta">Station name 1</p>
+                        <a class="btn" href="#radio">Listen live</a>
+                    </div>
+                    <div class="panel">
+                        <h3>Music player</h3>
+                        <p class="meta">Track title 1</p>
+                        <a class="btn" href="#music">Open player</a>
+                    </div>
+                </aside>
+            </div>
+            <h2 class="section">Latest by category</h2>
+            <div class="category-grid">${Object.entries(cats).map(([k, n]) => catBlock(k, n)).join('')}</div>`;
+
+        const business = () => `
+            ${section('BUSINESS')}
+            ${marketTable()}
+            <div class="category-grid">${[1, 2, 3, 4, 5, 6].map(() => `<article>${image()}<a class="headline small" href="index.html#article">Story headline</a><span class="meta">Source name | 00:00</span></article>`).join('')}</div>`;
+
+        // CMS routes share one shell: sidebar plus the page content.
+        const cmsShell = body => `
+            <div class="cms-shell">
+                <aside class="cms-side">
+                    <p class="meta">THE KK FACTOR CMS</p>
+                    <p><strong>Signed in as: Editor</strong></p>
+                    <nav aria-label="CMS">
+                        <a href="#admin">Dashboard</a>
+                        <a href="#admin/articles">Articles</a>
+                        <a href="#admin/edit">New article</a>
+                        <a href="#admin/media">Media library</a>
+                        <a href="#home">View site</a>
+                        <a href="index.html#login">Log out</a>
+                    </nav>
+                </aside>
+                <div>${body}<p id="cmsStatus" class="feedback" role="status" tabindex="-1"></p></div>
+            </div>`;
+
+        const statuses = ['draft', 'scheduled', 'published', 'unpublished'],
+            opts = a => a.map(v => `<option>${v}</option>`).join(''),
+            catOpts = Object.values(cats).map(n => `<option>${n}</option>`).join('');
+
+        const admin = () => cmsShell(`
+            ${section('DASHBOARD')}
+            <div class="tiles">${['Drafts', 'Scheduled', 'Published', 'Unpublished'].map(t => `<div class="tile"><strong>0</strong>${t}</div>`).join('')}</div>
+            <h3>Recent drafts</h3>
+            <ul>${[1, 2, 3].map(n => `<li>Draft title ${n} <a href="#admin/edit">Edit</a></li>`).join('')}</ul>
+            <h3>Scheduled next</h3>
+            <ul>${[1, 2].map(n => `<li>Scheduled title ${n} | 00/00/0000 00:00 <a href="#admin/edit">Edit</a></li>`).join('')}</ul>`);
+
+        const adminArticles = () => cmsShell(`
+            ${section('ARTICLES')}
+            <form class="controls">
+                <label>Status <select>${'<option>All</option>' + opts(statuses)}</select></label>
+                <label>Category <select>${'<option>All</option>' + catOpts}</select></label>
+                <label>Search <input type="search" placeholder="Search articles"></label>
+            </form>
+            <div class="table-wrap"><table>
+                <caption>Articles</caption>
+                <thead><tr>${['Title', 'Category', 'Status', 'Author', 'Updated', 'Actions'].map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+                <tbody>${statuses.map((st, i) => `<tr><th scope="row">Article title ${i + 1}</th><td>Category</td><td>${st}</td><td>Author name</td><td>00/00/0000</td><td><a class="btn" href="#admin/edit">Edit</a> <a class="btn" href="#admin/edit">Preview in editor</a></td></tr>`).join('')}</tbody>
+            </table></div>`);
+
+        const adminEdit = () => cmsShell(`
+            ${section('EDIT ARTICLE')}
+            <form id="editor">
+                <label class="field">Title <input class="wide" type="text"></label>
+                <label class="field">Summary <input class="wide" type="text"></label>
+                <label class="field">Category <select>${catOpts}</select></label>
+                <label class="field"><input type="checkbox"> Breaking</label>
+                <p>Cover image: <a class="btn" href="#admin/media">Choose from media library</a></p>
+                <div class="toolbar" role="toolbar" aria-label="Formatting">${['Bold', 'Italic', 'Heading', 'List', 'Link', 'Quote'].map(t => `<button type="button">${t}</button>`).join('')}</div>
+                <label class="field">Body <textarea></textarea></label>
+                <p><strong>Status: draft</strong></p>
+                <fieldset id="scheduleFields" hidden>
+                    <legend>Schedule</legend>
+                    <label>Date <input type="date"></label>
+                    <label>Time <input type="time"></label>
+                </fieldset>
+                <div class="controls">
+                    <button type="button" data-cms="save">Save draft</button>
+                    <button type="button" data-cms="preview">Preview</button>
+                    <button type="button" data-cms="publish">Publish now</button>
+                    <button type="button" data-cms="schedule">Schedule</button>
+                    <button type="button" data-cms="unpublish">Unpublish (Admin only)</button>
+                </div>
+            </form>
+            <div id="previewBox" hidden></div>`);
+
+        const files = [1, 2, 3, 4, 5, 6].map(n => `file-name-${n}.jpg`);
+
+        const adminMedia = () => cmsShell(`
+            ${section('MEDIA LIBRARY')}
+            <form class="panel">
+                <label class="field">File <input type="file"></label>
+                <label class="field">Alt text <input class="wide" type="text"></label>
+                <p class="meta">Allowed: JPG, PNG, WebP; max N MB</p>
+                <button type="button" data-cms="upload">Upload</button>
+            </form>
+            <label>Search <input type="search" placeholder="Search media"></label>
+            <div class="media-grid" id="mediaGrid">${files.map(f => `
+                <div class="media-item">
+                    <div class="image">IMAGE PLACEHOLDER</div>
+                    <p><strong>${f}</strong></p>
+                    <p class="meta">Alt text: description placeholder</p>
+                    <p class="meta">Type: image/jpeg | Size: 0 KB</p>
+                    <p class="meta">Uploaded by: Name | 00/00/0000</p>
+                    <div class="acts"><button type="button" data-cms="copy">Copy link</button><button type="button" data-del>Delete</button></div>
+                    <div class="confirm" hidden>
+                        <p>Delete ${f}? This cannot be undone.</p>
+                        <button type="button" data-confirm>Confirm</button><button type="button" data-cancel>Cancel</button>
+                    </div>
+                </div>`).join('')}</div>`);
+
+        const adminForbidden = () => `
+            ${section('403: You do not have access')}
+            <p>The CMS is for Editors and Admins.</p>
+            <a class="btn" href="#home">Back to home</a>`;
+
+        const cmsMessages = {
+            save: 'Prototype only. Nothing was saved.',
+            preview: 'Prototype only. This is how the article would look.',
+            publish: 'Prototype only. Nothing was published.',
+            schedule: 'Prototype only. Choose a date and time; nothing was scheduled.',
+            unpublish: 'Prototype only. Only Admins can unpublish; nothing changed.',
+            upload: 'Prototype only. Nothing was uploaded.',
+            copy: 'Prototype only. No link was copied.'
+        };
+
+        // Add a route here: key is "page" or "page/sub"; the full key wins over the page key.
+        const routes = {
+            radio,
+            'radio/station': radioStation,
+            music,
+            home,
+            business,
+            admin,
+            'admin/articles': adminArticles,
+            'admin/edit': adminEdit,
+            'admin/media': adminMedia,
+            'admin/forbidden': adminForbidden
+        };
+
+        function render() {
+            const [page = 'home', sub] = location.hash.slice(1).split('/'),
+                key = sub ? `${page}/${sub}` : page,
+                pick = k => Object.hasOwn(routes, k) ? routes[k] : null;
+
+            document.body.classList.toggle('cms', page === 'admin' && sub !== 'forbidden');
+            toggle(false);
+            document.getElementById('searchFeedback').textContent = '';
+
+            screen.innerHTML = (pick(key) || pick(page) || routes.home)();
+            window.scrollTo(0, 0);
+        }
+
+        // One delegated handler, so every route's buttons work without per-route wiring.
+        screen.addEventListener('click', e => {
+            const b = e.target.closest('button');
+
+            if (!b) return;
+
+            if (b.dataset.toggle !== undefined) {
+                b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+            } else if (b.dataset.state) {
+                const play = b.dataset.state === 'play';
+
+                setPlayer(play ? 'Playing: Station name (live)' : b.dataset.state, 'Radio');
+                document.getElementById('tryAnother').hidden = b.dataset.failed === undefined;
+            } else if (b.dataset.track) {
+                const i = Number(b.dataset.track);
+
+                screen.querySelectorAll('[data-track]').forEach(q => {
+                    const on = q === b;
+
+                    if (on) q.setAttribute('aria-current', 'true'); else q.removeAttribute('aria-current');
+                    q.textContent = queueLabel(Number(q.dataset.track), on);
+                });
+                currentTrack = i;
+                document.getElementById('npTitle').textContent = tracks[i];
+                setPlayer(`Playing: ${tracks[i]}`, 'Music');
+            } else if (b.id === 'savePlaylist') {
+                document.getElementById('saveFeedback').textContent =
+                    'Log in to save playlists. Nothing was saved in this wireframe.';
+            }
+        });
+
+        // On #radio the link's target is the current hash, so no hashchange fires; render again by hand.
+        screen.addEventListener('click', e => {
+            if (!e.target.closest('#tryAnother')) return;
+
+            setPlayer('Nothing playing');
+            if (location.hash === '#radio') { e.preventDefault(); render(); }
+        });
+
+        // CMS buttons. Delete asks inline; no browser dialog is used.
+        screen.addEventListener('click', e => {
+            const b = e.target.closest('button'),
+                say = t => { document.getElementById('cmsStatus').textContent = t; };
+
+            if (!b) return;
+
+            const item = b.closest('.media-item');
+
+            if (b.dataset.cms) {
+                say(cmsMessages[b.dataset.cms]);
+                if (b.dataset.cms === 'schedule') document.getElementById('scheduleFields').hidden = false;
+                if (b.dataset.cms === 'preview' && document.getElementById('previewBox')) {
+                    const box = document.getElementById('previewBox');
+
+                    box.hidden = false;
+                    box.innerHTML = `<article class="article">${section('SECTION LABEL')}<h2>Article headline</h2><p class="meta">AUTHOR / PUBLICATION DATE</p>${image()}${lines()}${lines()}</article>`;
+                }
+            } else if (item && (b.hasAttribute('data-del') || b.hasAttribute('data-cancel'))) {
+                const asking = b.hasAttribute('data-del');
+
+                item.querySelector('.acts').hidden = asking;
+                item.querySelector('.confirm').hidden = !asking;
+                // The focused button was just hidden, so move focus to its replacement.
+                item.querySelector(asking ? '[data-confirm]' : '[data-del]').focus();
+            } else if (item && b.hasAttribute('data-confirm')) {
+                item.remove();
+                say('Prototype only. Nothing was deleted on a server.');
+                document.getElementById('cmsStatus').focus();
+            }
+        });
+
+        screen.addEventListener('submit', e => e.preventDefault());
+
+        // The weather block sits in the header, outside #screen, so it is wired once here.
+        document.getElementById('useLocation').onclick = () => {
+            document.getElementById('weatherStatus').textContent =
+                'Prototype only. The browser would ask permission; no location is read.';
+        };
+
+        document.getElementById('playerToggle').onclick = e =>
+            e.target.setAttribute('aria-pressed', String(e.target.getAttribute('aria-pressed') !== 'true'));
+
+        window.addEventListener('hashchange', render);
+        render();
+    </script>
+
+</body>
+</html>

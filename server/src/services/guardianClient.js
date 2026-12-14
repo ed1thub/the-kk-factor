@@ -27,9 +27,14 @@ const CATEGORY_QUERIES = Object.freeze({
   technology: { section: 'technology' },
   entertainment: { section: 'culture' },
   travel: { section: 'travel' },
+  // Home-page feeds (T2.23). They are not portal categories.
+  world: { section: 'world' },
+  australia: { section: 'australia-news' },
 })
 
-const CATEGORIES = Object.freeze(Object.keys(CATEGORY_QUERIES))
+// The six portal categories (what the category-less list returns), and every feed we refresh.
+const CATEGORIES = Object.freeze(['sports', 'business', 'health', 'technology', 'entertainment', 'travel'])
+const FEEDS = Object.freeze([...CATEGORIES, 'world', 'australia'])
 
 // Guardian section -> portal category, for articles fetched one at a time by ID.
 // Articles from any other section are stored as "other" and never appear in the
@@ -47,6 +52,8 @@ const SECTION_CATEGORIES = Object.freeze({
   stage: 'entertainment',
   books: 'entertainment',
   travel: 'travel',
+  world: 'world',
+  'australia-news': 'australia',
 })
 
 // Guardian content IDs look like "technology/2026/dec/09/some-headline".
@@ -92,6 +99,9 @@ const bodyFilter = new FilterXSS({
   },
 })
 
+// shortcut: this js-xss allow-list is the server's only HTML sanitiser for now. T2.11 adds
+// server-side DOMPurify for Editor articles; then move this onto the same sanitiser and drop
+// the xss dependency, so there is one allow-list to keep safe.
 function sanitizeBody(html) {
   if (typeof html !== 'string' || !html.trim()) return null
   // An image whose src was removed would only show as a broken image, so it is dropped.
@@ -106,8 +116,16 @@ function sanitizeBody(html) {
 // text: tags are removed and the common entities decoded, and the words are not changed.
 function toPlainText(value) {
   if (typeof value !== 'string') return null
-  const text = value
-    .replace(/<[^>]*>/g, '')
+  // Tags are removed until a pass finds none, so no tag can be left behind (CodeQL
+  // js/incomplete-multi-character-sanitization).
+  let stripped = value
+  let previous
+  do {
+    previous = stripped
+    stripped = stripped.replace(/<[^>]*>/g, '')
+  } while (stripped !== previous)
+
+  const text = stripped
     .replace(/&nbsp;/g, ' ')
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;|&apos;/g, "'")
@@ -249,6 +267,7 @@ async function fetchCategory(category, fetchImpl = fetch) {
 module.exports = {
   SOURCE,
   CATEGORIES,
+  FEEDS,
   CATEGORY_QUERIES,
   SECTION_CATEGORIES,
   GuardianError,

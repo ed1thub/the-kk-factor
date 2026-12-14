@@ -34,10 +34,11 @@ function isUuid(value) {
 }
 
 // Chooses the stream address the site plays (decision 06/12, T1.16 recommendation 2).
-// Returns { streamUrl, streamUpgraded } with an https address, or null when the station has
-// no possible HTTPS address. An http address on the default port is rewritten to https,
-// because 12 of 15 such stations served HTTPS in the spike; IP address hosts, non-standard
-// ports and HLS over http had no working HTTPS and are left out until the proxy (T2.03).
+// Returns { streamUrl, streamUpgraded }, or null when the station cannot be played. An http
+// address on the default port is rewritten to https, because 12 of 15 such stations served
+// HTTPS in the spike. IP address hosts and non-standard ports had no working HTTPS, so they
+// get streamUrl null and play only through the HTTPS stream proxy (T2.03). HLS over http is
+// left out, because the proxy does not carry HLS.
 function playableStream(address, isHls) {
   if (typeof address !== 'string' || !address) return null
   let url
@@ -51,10 +52,10 @@ function playableStream(address, isHls) {
   if (url.protocol === 'https:') {
     return { streamUrl: url.toString(), streamUpgraded: false }
   }
-  if (url.protocol !== 'http:' || isHls || url.port !== '') return null
+  if (url.protocol !== 'http:' || isHls) return null
 
   const host = url.hostname.replace(/^\[|\]$/g, '')
-  if (net.isIP(host)) return null
+  if (url.port !== '' || net.isIP(host)) return { streamUrl: null, streamUpgraded: false }
 
   url.protocol = 'https:'
   return { streamUrl: url.toString(), streamUpgraded: true }

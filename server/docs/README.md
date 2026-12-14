@@ -3,8 +3,8 @@
 The OpenAPI 3.0.3 specification is available in
 [openapi.yaml](./openapi.yaml).
 
-This specification defines the Sprint 1 API contract
-for The KK Factor online news portal (T1.22).
+This specification defines the API contract for The KK Factor online news
+portal (T1.22), extended as Sprint 2 endpoints are implemented.
 
 ## API coverage
 
@@ -18,6 +18,7 @@ for The KK Factor online news portal (T1.22).
 - Request and response schemas
 - HTTP status codes and error responses
 - JWT cookie-based authentication
+- Protected media upload, listing and retrieval with temporary signed URLs (T2.12)
 
 ## Implementation status
 
@@ -36,6 +37,14 @@ for The KK Factor online news portal (T1.22).
 | GET /api/external-news, GET /api/external-news/article | T2.22 | Implemented |
 | GET /api/radio/stations, GET /api/radio/stations/featured, POST /api/radio/stations/{id}/click | T2.01 | Implemented |
 | POST /api/admin/radio/stations, DELETE /api/admin/radio/stations/{id} (Admin only) | T2.01 | Implemented |
+| GET /api/radio/stream/{id} (HTTPS stream proxy) | T2.03 | Implemented |
+| POST /api/media | T2.12 | Implemented (Admin/Editor) |
+| GET /api/media | T2.12 | Implemented (Admin/Editor) |
+| GET /api/media/{id} | T2.12 | Implemented (Admin/Editor) |
+
+## Media (T2.12)
+
+See [media-setup.md](./media-setup.md) for local Azurite, upload validation, signed URL expiry, staging configuration and integration testing. Storage defaults to disabled. Uploads require an allowlisted Origin and all three operations require an active Admin/Editor session. No media DELETE route is registered; CMS and Track transactional reference checks must be verified before it is enabled. Azure deployment verification is pending.
 
 ## Authentication and security (T1.09)
 
@@ -57,6 +66,14 @@ for The KK Factor online news portal (T1.22).
 - HTTP 429 responses include a Retry-After header.
 - Origin validation for authentication POST endpoints.
 - MongoDB TTL indexes for expired sessions and login counters.
+
+## Hardening (T2.15)
+
+- Login attempts are counted atomically before the password is checked, so parallel requests get at most five password checks per email address.
+- Refresh token reuse ends the session (30-second grace for two tabs); a session ends seven days after login.
+- Per-IP rate limits (`src/middleware/rateLimit.js`): 300 requests a minute on every route, 20 registrations an hour, 30 radio searches, 30 radio stream starts and 30 Guardian article requests a minute, each counted separately. IPv6 addresses count per /64 network; an unreadable address gets 400. 429 with `Retry-After` (`TooManyRequests` in the contract).
+- Helmet headers with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` on the JSON API. The site's own headers are in `client/public/staticwebapp.config.json` (see `docs/staging.md` Section 3).
+- `/api/health` returns the deployed short commit, so the deploy smoke test waits for the new release.
 
 ### Known limitation
 

@@ -85,6 +85,15 @@ describe('Guardian client: mapping', () => {
     expect(guardian.sanitizeBody(undefined)).toBeNull()
   })
 
+  test('leaves no tag in the trail text, even with nested angle brackets', () => {
+    const item = guardian.mapResult(
+      guardianResult({ fields: { trailText: 'Safe <<b>script>alert(1)<</b>/script> text' } }),
+      'technology',
+    )
+    expect(item.summary).not.toMatch(/<[^>]*>/)
+    expect(item.summary).toBe('Safe script>alert(1)/script> text')
+  })
+
   test('drops an http thumbnail but keeps the item', () => {
     const item = guardian.mapResult(
       guardianResult({ fields: { thumbnail: 'http://media.guim.co.uk/x.jpg' } }),
@@ -104,6 +113,12 @@ describe('Guardian client: mapping', () => {
     ['an ID that is not a content path', { id: '../../etc/passwd' }],
   ])('rejects a result with %s', (_label, overrides) => {
     expect(guardian.mapResult(guardianResult(overrides), 'technology')).toBeNull()
+  })
+
+  test('adds the world and australia home-page feeds without making them portal categories', () => {
+    expect(guardian.FEEDS).toEqual([...guardian.CATEGORIES, 'world', 'australia'])
+    expect(guardian.CATEGORY_QUERIES.world).toEqual({ section: 'world' })
+    expect(guardian.CATEGORY_QUERIES.australia).toEqual({ section: 'australia-news' })
   })
 
   test('maps every portal category to a Guardian section or tag', () => {
@@ -195,6 +210,14 @@ describe('Guardian client: one article by ID', () => {
     expect(item.body).toContain('<p>First paragraph.</p>')
   })
 
+  test('stores an article from the Guardian Australia section as "australia"', async () => {
+    const fetchImpl = jest.fn(async () => itemResponse(guardianResult({ sectionId: 'australia-news' })))
+
+    const item = await guardian.fetchArticle('australia-news/2026/dec/09/example-headline', fetchImpl)
+
+    expect(item.category).toBe('australia')
+  })
+
   test('stores an article from another section as "other"', async () => {
     const fetchImpl = jest.fn(async () => itemResponse(guardianResult({ sectionId: 'environment' })))
 
@@ -237,9 +260,12 @@ describe('Scheduled refresh', () => {
 
     const summary = await refreshExternalNews({ fetchImpl, pauseMs: 0 })
 
-    expect(summary).toEqual({ saved: 6, failed: [] })
-    expect(fetchImpl).toHaveBeenCalledTimes(6)
-    expect(bulkWrite).toHaveBeenCalledTimes(6)
+    expect(summary).toEqual({ saved: 8, failed: [] })
+    expect(fetchImpl).toHaveBeenCalledTimes(8)
+    expect(bulkWrite).toHaveBeenCalledTimes(8)
+    const sections = fetchImpl.mock.calls.map(([url]) => new URL(url).searchParams.get('section'))
+    expect(sections).toContain('australia-news')
+    expect(sections).toContain('world')
 
     const [operations] = bulkWrite.mock.calls[0]
     const { filter, update, upsert } = operations[0].updateOne
@@ -258,7 +284,7 @@ describe('Scheduled refresh', () => {
 
     const summary = await refreshExternalNews({ fetchImpl, pauseMs: 0 })
 
-    expect(summary.saved).toBe(5)
+    expect(summary.saved).toBe(7)
     expect(summary.failed).toEqual([{ category: 'business', reason: 'Request for business returned HTTP 429' }])
     expect(JSON.stringify(summary)).not.toContain(TEST_KEY)
   })
@@ -270,7 +296,7 @@ describe('Scheduled refresh', () => {
     const summary = await refreshExternalNews({ fetchImpl, pauseMs: 0 })
 
     expect(summary.saved).toBe(0)
-    expect(summary.failed).toHaveLength(6)
+    expect(summary.failed).toHaveLength(8)
     expect(summary.failed[0]).toEqual({ category: 'sports', reason: 'storage error' })
   })
 })
@@ -313,7 +339,7 @@ describe('GET /api/external-news', () => {
     const res = await request(app).get('/api/external-news?category=sports&limit=5')
 
     expect(res.status).toBe(200)
-    expect(calls.filter.category).toBe('sports')
+    expect(calls.filter.category).toEqual({ $eq: 'sports' })
     expect(calls.filter.expiresAt.$gt).toBeInstanceOf(Date)
     expect(calls.select).toBe('-body')
     expect(calls.sort).toEqual({ publishedAt: -1, _id: -1 })
@@ -343,14 +369,26 @@ describe('GET /api/external-news', () => {
     const res = await request(app).get('/api/external-news')
 
     expect(res.status).toBe(200)
-    expect(calls.filter.category).toEqual({ $in: guardian.CATEGORIES })
+    expect(calls.filter.category).toEqual({
+      $in: ['sports', 'business', 'health', 'technology', 'entertainment', 'travel'],
+    })
     expect(calls.limit).toBe(10)
     expect(res.body.items).toEqual([])
     expect(res.body.updatedAt).toBeNull()
   })
 
+  test.each(['world', 'australia'])('returns the %s home-page feed', async (feed) => {
+    const { calls } = mockFind([])
+
+    const res = await request(app).get(`/api/external-news?category=${feed}`)
+
+    expect(res.status).toBe(200)
+    expect(calls.filter.category).toEqual({ $eq: feed })
+  })
+
   test.each([
-    ['an unknown category', 'category=weather'],
+    ['an unknown category (europe)', 'category=europe'],
+    ['an unknown category (weather)', 'category=weather'],
     ['a repeated category', 'category=sports&category=travel'],
     ['a limit of 0', 'limit=0'],
     ['a limit above 50', 'limit=51'],
@@ -395,7 +433,7 @@ describe('GET /api/external-news/article', () => {
     const res = await request(app).get(`/api/external-news/article?id=${encodeURIComponent(ID)}`)
 
     expect(res.status).toBe(200)
-    expect(findOne.mock.calls[0][0]).toMatchObject({ source: 'guardian', externalId: ID, body: { $ne: null } })
+    expect(findOne.mock.calls[0][0]).toMatchObject({ source: 'guardian', externalId: { $eq: ID }, body: { $ne: null } })
     expect(fetchArticle).not.toHaveBeenCalled()
     expect(res.body.source.attribution).toBe('Powered by The Guardian')
     expect(res.body.article).toMatchObject({ id: ID, title: 'Example headline', body: '<p>Stored body</p>' })

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+const env = require('../config/env')
 
 // Featured radio station (T2.01). Fields follow docs/architecture/data-model.md, Section 3.7,
 // with the fields the T1.16 radio spike recommended: favicon, codec, hls and lastCheckOk.
@@ -29,11 +30,13 @@ const stationSchema = new mongoose.Schema(
 
     name: { type: String, required: true, trim: true, maxlength: 200 },
 
-    // Resolved stream address, always https. See streamUpgraded.
+    // Resolved stream address, always https. See streamUpgraded. Null when Radio Browser lists
+    // an http address that cannot be rewritten (an IP address host or a non-standard port):
+    // the station then plays only through the HTTPS stream proxy (T2.03).
     streamUrl: {
       type: String,
-      required: true,
-      validate: { validator: isHttpsUrl, message: 'streamUrl must be an https address' },
+      default: null,
+      validate: { validator: (value) => value === null || isHttpsUrl(value), message: 'streamUrl must be an https address' },
     },
 
     // True when Radio Browser listed the stream as http and it was rewritten to https.
@@ -62,14 +65,25 @@ const stationSchema = new mongoose.Schema(
 
 stationSchema.index({ featuredOrder: 1, name: 1 })
 
+// Address of the HTTPS stream proxy for a station. Relative by default; on Azure the setting
+// STREAM_PROXY_ORIGIN points it at the API's own address, because Static Web Apps ends every
+// /api request after 45 seconds (docs/staging.md).
+function proxyStreamUrl(uuid) {
+  return `${env.streamProxyOrigin}/api/radio/stream/${uuid}`
+}
+
 // Shape returned by the API (Station schema in server/docs/openapi.yaml). Works on mapped
 // directory stations, full documents and lean query results. addedBy is never returned.
 function toStationResponse(station) {
+  const streamUrl = station.streamUrl ?? null
+  const streamUpgraded = Boolean(station.streamUpgraded)
   const response = {
     id: station.radioBrowserUuid,
     name: station.name,
-    streamUrl: station.streamUrl,
-    streamUpgraded: Boolean(station.streamUpgraded),
+    streamUrl,
+    streamUpgraded,
+    // Any station listed with an http address can fall back to the proxy (T2.03).
+    proxyStreamUrl: streamUpgraded || !streamUrl ? proxyStreamUrl(station.radioBrowserUuid) : null,
     homepage: station.homepage ?? null,
     favicon: station.favicon ?? null,
     countryCode: station.countryCode ?? null,

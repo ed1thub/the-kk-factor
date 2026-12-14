@@ -1,7 +1,6 @@
 const User = require('../models/User')
 const RefreshSession = require('../models/RefreshSession')
 const {
-  validateJwtSecrets,
   verifyAccessToken,
 } = require('../utils/tokens')
 const { ACCESS_COOKIE } = require('../utils/authCookies')
@@ -15,8 +14,6 @@ async function authenticate(req, res, next) {
         error: 'Authentication required',
       })
     }
-
-    validateJwtSecrets()
 
     let payload
 

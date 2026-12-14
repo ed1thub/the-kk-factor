@@ -2,12 +2,14 @@ const mongoose = require('mongoose')
 const RefreshSession = require('../models/RefreshSession')
 
 const {
-  validateJwtSecrets,
   generateAccessToken,
   generateRefreshToken,
   verifyRefreshToken,
   hashToken,
 } = require('./tokens')
+
+// Grace period for two requests refreshing with the same token at once.
+const REUSE_GRACE_MS = 30 * 1000
 
 async function createSession(userId) {
   const sessionId = new mongoose.Types.ObjectId()
@@ -41,8 +43,6 @@ async function rotateSession(oldToken, userId) {
     oldPayload.sid,
   )
 
-  const payload = verifyRefreshToken(refreshToken)
-
   const session = await RefreshSession.findOneAndUpdate(
     {
       _id: oldPayload.sid,
@@ -52,9 +52,10 @@ async function rotateSession(oldToken, userId) {
       expiresAt: { $gt: new Date() },
     },
     {
+      // expiresAt is not moved: a session ends 7 days after login, however often it is
+      // refreshed, so a stolen refresh token cannot keep it alive forever (T2.15).
       $set: {
         tokenHash: hashToken(refreshToken),
-        expiresAt: new Date(payload.exp * 1000),
       },
     },
     {
@@ -63,6 +64,21 @@ async function rotateSession(oldToken, userId) {
   )
 
   if (!session) {
+    // An older token of a live session means it was copied and used by someone else:
+    // end the whole session (refresh token reuse detection, T2.15).
+    // shortcut: two tabs refreshing in the same few seconds send the same token, so a
+    // session rotated in the last REUSE_GRACE_MS is left alone; the late tab just gets 401.
+    await RefreshSession.updateOne(
+      {
+        _id: oldPayload.sid,
+        userId,
+        revokedAt: null,
+        tokenHash: { $ne: hashToken(oldToken) },
+        updatedAt: { $lt: new Date(Date.now() - REUSE_GRACE_MS) },
+      },
+      { $set: { revokedAt: new Date() } },
+    )
+
     return null
   }
 
@@ -70,8 +86,6 @@ async function rotateSession(oldToken, userId) {
 }
 
 async function revokeSession(refreshToken) {
-  validateJwtSecrets()
-
   let payload
 
   try {

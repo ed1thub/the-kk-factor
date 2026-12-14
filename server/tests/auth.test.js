@@ -5,6 +5,7 @@ const app = require('../src/app')
 const User = require('../src/models/User')
 const RefreshSession = require('../src/models/RefreshSession')
 const LoginAttempt = require('../src/models/LoginAttempt')
+const { resetRateLimits } = require('../src/middleware/rateLimit')
 const env = require('../src/config/env')
 
 env.jwtAccessSecret = crypto.randomBytes(64).toString('hex')
@@ -27,8 +28,15 @@ const publicUser = {
 }
 
 beforeEach(() => {
+  // This file registers more accounts than the per-IP registration limit allows (T2.15).
+  resetRateLimits()
+
   jest.spyOn(LoginAttempt, 'find').mockReturnValue({
     lean: jest.fn().mockResolvedValue([]),
+  })
+
+  jest.spyOn(LoginAttempt, 'findOneAndUpdate').mockReturnValue({
+    lean: jest.fn().mockResolvedValue(null),
   })
 
   jest.spyOn(LoginAttempt, 'updateOne').mockResolvedValue({
@@ -111,6 +119,30 @@ describe('POST /api/auth/register', () => {
 
     expect(res.status).toBe(409)
     expect(res.body.error).toBe('Email already registered')
+  })
+
+  it.each([
+    ['a domain with two dots in a row', 'user@example..com'],
+    ['a domain that starts with a dot', 'user@.example.com'],
+    ['a domain that ends with a dot', 'user@example.com.'],
+  ])('rejects an email address with %s', async (_label, email) => {
+    const res = await request(app)
+      .post('/api/auth/register').set('Origin', allowedOrigin)
+      .send({ ...testUser, email })
+
+    expect(res.status).toBe(400)
+    expect(res.body.error).toBe('Invalid email address')
+  })
+
+  it('checks a long crafted email address quickly (no regular expression backtracking)', async () => {
+    const email = `a@${'.'.repeat(240)}`
+    const started = Date.now()
+    const res = await request(app)
+      .post('/api/auth/register').set('Origin', allowedOrigin)
+      .send({ ...testUser, email })
+
+    expect(res.status).toBe(400)
+    expect(Date.now() - started).toBeLessThan(1000)
   })
 
   it('rejects an invalid email address', async () => {

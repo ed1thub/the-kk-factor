@@ -9,10 +9,15 @@ info:
     Task T1.22 - Sprint 1.
 
     The health, authentication (T1.08, T1.09), public news
-    (T1.13), external news (T2.22) and radio station (T2.01)
-    endpoints are implemented.
+    (T1.13), external news (T2.22), radio station (T2.01),
+    radio stream proxy (T2.03) and core media (T2.12)
+    endpoints are implemented. Media deletion is not exposed.
     The role-protected endpoint implements Sprint 1
     role-based access control (T1.11).
+
+    Every endpoint can answer 429 (TooManyRequests) when one IP address sends
+    more than 300 requests a minute (T2.15); the endpoints with lower limits
+    list the response.
 servers:
   - url: http://localhost:4000/api
     description: Local development server
@@ -31,6 +36,8 @@ tags:
     description: Current headlines from The Guardian Open Platform, by category
   - name: Radio
     description: Live radio stations from the Radio Browser directory and the Admin featured list
+  - name: Media
+    description: Protected image and audio upload, listing and signed retrieval (T2.12)
 
 paths:
 
@@ -50,6 +57,7 @@ paths:
               example:
                 status: ok
                 database: connected
+                commit: f6f179d
 
   /auth/register:
     post:
@@ -86,6 +94,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -276,7 +286,9 @@ paths:
         Returns only published articles, newest first. No login is needed.
         An unknown but well-formed category slug returns an empty list, not an error.
         A page past the last page returns an empty list with the correct totals.
-        imageUrl is null until image storage is added (T2.12).
+        imageUrl is a temporary read-only SAS URL for an active image, or null
+        if no image is available or signing fails (T2.12). Responses use no-store.
+        Articles without a category are omitted; totals may still count them.
         breaking=true returns only articles flagged as breaking news (Breaking News page and ticker).
       operationId: getArticles
       parameters:
@@ -318,6 +330,11 @@ paths:
       responses:
         '200':
           description: News articles retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -334,6 +351,8 @@ paths:
       summary: Retrieve an individual published article
       description: |
         Draft, scheduled and unpublished articles return 404, the same as missing ones.
+        Articles whose category no longer exists also return 404.
+        imageUrl follows the same signed URL rules as the list; responses use no-store.
       operationId: getArticleById
       parameters:
         - name: id
@@ -347,6 +366,11 @@ paths:
       responses:
         '200':
           description: Article retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
@@ -355,6 +379,197 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /media:
+    get:
+      tags: [Media]
+      summary: List media for the editorial library
+      description: |
+        Requires an authenticated Admin or Editor with an active session.
+        Excludes media undergoing deletion. Ordered by createdAt descending,
+        then ID descending. Search matches original filenames as case-insensitive
+        literal text. Empty or whitespace-only search returns unfiltered results.
+        Unknown and repeated query parameters are rejected. Each result includes
+        a fresh read-only signed URL (15 minutes from generation). A page beyond the last page is empty.
+      operationId: listMedia
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin, editor]
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum: [image, audio]
+        - name: search
+          in: query
+          description: Up to 100 characters before trimming; no control characters.
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          description: Positive decimal integer without leading zeroes.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+        - name: limit
+          in: query
+          description: Positive decimal integer without leading zeroes.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Media list with pagination
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Media storage or URL signing unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Media]
+      summary: Upload an image or MP3 to private blob storage
+      description: |
+        Requires an authenticated Admin or Editor with an active session and
+        an allowlisted Origin header. Send one non-empty file using multipart/form-data.
+        Supported formats are JPEG, PNG, WebP (5 MiB limit) and MP3 (20 MiB limit).
+        Use files below the 20 MiB parser ceiling; exact ceiling acceptance is not verified.
+        Declared MIME type, detected binary format and filename extension must agree.
+        The server derives kind and size, generates a random blob identifier,
+        records the authenticated uploader and returns a temporary read-only URL (15 minutes from generation).
+        File signature checks are not malware scanning.
+      operationId: createMedia
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin, editor]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MediaUploadRequest'
+            encoding:
+              file:
+                contentType: image/jpeg, image/png, image/webp, audio/mpeg
+      responses:
+        '201':
+          description: Media uploaded successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient role permissions or missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: File exceeds the permitted upload size
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported multipart request, MIME type, file content or extension mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Media storage, URL signing or metadata persistence unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /media/{id}:
+    get:
+      tags: [Media]
+      summary: Retrieve media metadata and a fresh signed URL
+      description: |
+        Requires an authenticated Admin or Editor with an active session.
+        Missing media and media undergoing deletion both return 404.
+        Use this endpoint to obtain a replacement read-only URL after expiry.
+      operationId: getMedia
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin, editor]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Media metadata and signed URL
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Media storage or URL signing unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -385,7 +600,7 @@ paths:
       summary: Retrieve current external headlines by category
       description: |
         Current headlines from The Guardian Open Platform for the six portal
-        categories (T2.22). No login is needed. The server refreshes them on a
+        categories, plus two home-page feeds (world and australia) (T2.23). No login is needed. The server refreshes them on a
         schedule and stores each article (headline, trail text, byline, sanitised
         body, thumbnail link, link to the original and publication time) for less
         than 24 hours, as the Open Platform terms require. This list leaves out the
@@ -403,10 +618,13 @@ paths:
         - name: category
           in: query
           required: false
-          description: Category slug. Without it, the newest items across all categories are returned.
+          description: >-
+            Category slug. Without it, the newest items across the six portal categories are returned.
+            world and australia are home-page feeds (Guardian sections world and australia-news);
+            they are not portal categories and are left out when no category is given.
           schema:
             type: string
-            enum: [sports, business, health, technology, entertainment, travel]
+            enum: [sports, business, health, technology, entertainment, travel, world, australia]
           example: technology
 
         - name: limit
@@ -488,6 +706,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -507,10 +727,11 @@ paths:
         Every streamUrl is https, so the site never requests http content
         (FR-03, no mixed-content warnings). A station listed with an http
         address on the default port is returned with that address rewritten to
-        https and streamUpgraded true; the player tries it, and the HTTPS
-        stream proxy (T2.03) is the fallback. Stations with no possible HTTPS
-        address (an IP address host, a non-standard port, or HLS over http)
-        are left out, so a page can hold fewer items than limit.
+        https and streamUpgraded true; the player tries it, and proxyStreamUrl
+        (the HTTPS stream proxy, T2.03) is the fallback. A station whose http
+        address cannot be rewritten (an IP address host or a non-standard
+        port) has streamUrl null and plays only through proxyStreamUrl. HLS
+        over http is left out, so a page can hold fewer items than limit.
       operationId: searchRadioStations
       parameters:
         - name: q
@@ -571,6 +792,8 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: The radio directory is not available right now
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -618,6 +841,75 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/ForbiddenOrigin'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /radio/stream/{id}:
+    get:
+      tags:
+        - Radio
+      summary: Play a station through the HTTPS stream proxy
+      description: |
+        Relays the audio of a station that has no working HTTPS stream (T2.03,
+        following the T1.16 spike). No login is needed. The client sends only
+        the station ID: the server looks the station up in Radio Browser and
+        relays its own http address, so this is not an open proxy. Only
+        stations a search returned in the last 24 hours or the featured list
+        can be played. The server connects only to public IP addresses, does
+        not follow redirects, relays only audio content types (MP3, AAC, Ogg,
+        Opus) and never carries HLS. A station that already has an https
+        address is refused, because the player plays it directly.
+
+        The browser opens this address from proxyStreamUrl in an audio element.
+        Static Web Apps ends every /api request after 45 seconds, so on Azure
+        proxyStreamUrl points at the API's own address rather than the static
+        web app (decision recorded in docs/staging.md).
+      operationId: streamStation
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '200':
+          description: The live audio stream, relayed unchanged until the listener or the station closes it
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+            audio/aac:
+              schema:
+                type: string
+                format: binary
+            audio/ogg:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Invalid station ID, or a station that plays directly over HTTPS or uses HLS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: The station's stream could not be reached or did not send audio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The radio directory is unavailable, or the proxy is relaying its maximum number of streams (with Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -711,6 +1003,265 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /tracks:
+    get:
+      summary: GET tracks
+      operationId: getTrackCollection
+      description: Returns at most 100 items in ID order.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: POST tracks
+      operationId: postTrackCollection
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackCreate'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Media service unavailable
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /tracks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+    get:
+      summary: GET tracks by ID
+      operationId: getTrackById
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      summary: PATCH tracks by ID
+      operationId: patchTrackById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackUpdate'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Media service unavailable
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: DELETE tracks by ID
+      operationId: deleteTrackById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /playlists:
+    get:
+      summary: GET playlists
+      operationId: getPlaylistCollection
+      description: Returns at most 100 items in ID order.
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: POST playlists
+      operationId: postPlaylistCollection
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaylistCreate'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /playlists/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+    get:
+      summary: GET playlists by ID
+      operationId: getPlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      summary: PATCH playlists by ID
+      operationId: patchPlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaylistUpdate'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: DELETE playlists by ID
+      operationId: deletePlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
 
   parameters:
@@ -749,12 +1300,19 @@ components:
         Only the SHA-256 token hash, not the raw token, is stored in MongoDB.
 
   schemas:
+    TrackCreate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"required":["title","artist","audio","licence"]}
+    TrackUpdate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"minProperties":1}
+    Track: {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}},"audioUrl":{"type":"string","nullable":true,"format":"uri"}}}
+    PlaylistCreate: {"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","minLength":1,"maxLength":100},"tracks":{"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"}}},"required":["name"]}
+    PlaylistUpdate: {"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","minLength":1,"maxLength":100},"tracks":{"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"}}},"minProperties":1}
+    Playlist: {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"name":{"type":"string","minLength":1,"maxLength":100},"tracks":{"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"}}}}
 
     Health:
       type: object
       required:
         - status
         - database
+        - commit
       properties:
         status:
           type: string
@@ -765,6 +1323,13 @@ components:
             - connected
             - disconnected
           example: connected
+        commit:
+          type: string
+          nullable: true
+          description: |
+            Short git commit of the deployed API, written by the deploy workflow, so the
+            deploy check can tell the new release from the old one (T2.15). Null locally.
+          example: f6f179d
 
     RegisterRequest:
       type: object
@@ -888,6 +1453,7 @@ components:
         - title
         - summary
         - content
+        - imageUrl
         - category
         - author
         - publishedAt
@@ -908,6 +1474,7 @@ components:
           type: string
           format: uri
           nullable: true
+          description: Read-only SAS URL (15 minutes from generation), or null if no active image can be signed.
         category:
           $ref: '#/components/schemas/Category'
         author:
@@ -947,6 +1514,91 @@ components:
               type: integer
               example: 3
 
+    MediaUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: One JPEG, PNG, WebP or MP3 file with matching MIME type and extension.
+        kind:
+          type: string
+          enum: [image, audio]
+          description: Optional; must match the detected file kind if provided.
+        altText:
+          type: string
+          maxLength: 500
+          default: ''
+          description: Optional alternative text, trimmed by the server; no control characters after trimming.
+
+    Media:
+      type: object
+      required: [id, originalName, kind, contentType, sizeBytes, altText, uploadedBy, createdAt, updatedAt, url]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        originalName:
+          type: string
+          maxLength: 255
+          example: technology.jpg
+        kind:
+          type: string
+          enum: [image, audio]
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp, audio/mpeg]
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 20971520
+        altText:
+          type: string
+          maxLength: 500
+        uploadedBy:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: Authenticated uploader's User ObjectId.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        url:
+          type: string
+          format: uri
+          description: Temporary read-only SAS URL, valid for 15 minutes from generation; HTTPS on Azure, HTTP permitted for local Azurite. Treat as a bearer credential and do not log it.
+
+    MediaList:
+      type: object
+      required: [media, pagination]
+      properties:
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+        pagination:
+          type: object
+          required: [page, limit, total, totalPages]
+          properties:
+            page:
+              type: integer
+              minimum: 1
+              maximum: 1000
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 50
+            total:
+              type: integer
+              minimum: 0
+            totalPages:
+              type: integer
+              minimum: 0
+
     ExternalArticle:
       type: object
       required: [id, category, title, url, publishedAt]
@@ -957,7 +1609,7 @@ components:
           example: technology/2026/dec/09/example-headline
         category:
           type: string
-          description: Portal category slug, or "other" for an article opened by ID from another section
+          description: Portal category slug, a home-page feed (world, australia), or "other" for an article opened by ID from another section
           example: technology
         title:
           type: string
@@ -1037,7 +1689,7 @@ components:
 
     Station:
       type: object
-      required: [id, name, streamUrl, streamUpgraded, homepage, favicon, countryCode, tags, codec, bitrate, hls, lastCheckOk]
+      required: [id, name, streamUrl, streamUpgraded, proxyStreamUrl, homepage, favicon, countryCode, tags, codec, bitrate, hls, lastCheckOk]
       properties:
         id:
           type: string
@@ -1049,11 +1701,17 @@ components:
         streamUrl:
           type: string
           format: uri
-          description: Always https (resolved stream address)
+          nullable: true
+          description: Always https (resolved stream address). Null when the station's http address cannot be rewritten to https; then it plays only through proxyStreamUrl.
           example: https://stream.example.com/live
         streamUpgraded:
           type: boolean
-          description: True when Radio Browser listed the stream as http and the server rewrote it to https. If it does not play, the player falls back to the HTTPS stream proxy (T2.03).
+          description: True when Radio Browser listed the stream as http and the server rewrote it to https. If it does not play, the player falls back to proxyStreamUrl (T2.03).
+        proxyStreamUrl:
+          type: string
+          nullable: true
+          description: Address of the HTTPS stream proxy for this station (GET /radio/stream/{id}), for any station Radio Browser lists with an http address. Relative (/api/...) unless the server sets STREAM_PROXY_ORIGIN, as staging does to avoid the 45-second Static Web Apps limit. Null when the station already has an https address.
+          example: /api/radio/stream/9617a958-0601-11e8-ae97-52543be04c81
         homepage:
           type: string
           format: uri
@@ -1187,6 +1845,25 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             error: Not found
+
+    TooManyRequests:
+      description: |
+        Too many requests from this IP address (T2.15). Every /api request is limited to 300 a
+        minute per address; registration to 20 an hour; radio search, radio stream starts and
+        Guardian articles by ID to 30 a minute each, counted separately. Counts reset at the end
+        of each window.
+      headers:
+        Retry-After:
+          description: Seconds until the current window ends
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Too many requests. Please try again later.
 
     InternalError:
       description: Internal server error
