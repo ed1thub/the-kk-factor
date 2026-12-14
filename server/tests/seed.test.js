@@ -6,7 +6,7 @@ const { CATEGORIES, SEED_AUTHOR, PUBLISHED_PER_CATEGORY, buildArticles } = requi
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { seed, describeTarget, readAllowedSettings, loadAppServiceSettings } = require('../scripts/seed')
+const { seed, removeSamples, describeTarget, readAllowedSettings, loadAppServiceSettings } = require('../scripts/seed')
 
 // Tests for the database seed (T1.14). The data is checked against the real models,
 // and the database calls are mocked, like the other suites.
@@ -186,6 +186,32 @@ describe('seed()', () => {
     expect(created.passwordHash).toMatch(/^\$2[aby]\$12\$/)
     expect(created.password).toBeUndefined()
     expect(randomPassword).toMatch(/^[a-f0-9]{64}$/)
+  })
+})
+
+describe('removeSamples()', () => {
+  const authorId = new mongoose.Types.ObjectId()
+
+  function mockAuthor(found) {
+    jest.spyOn(User, 'findOne').mockReturnValue({
+      select: () => ({ lean: () => Promise.resolve(found ? { _id: authorId } : null) }),
+    })
+    return jest.spyOn(Article, 'deleteMany').mockResolvedValue({ deletedCount: 27 })
+  }
+
+  it('deletes only the seed author articles and returns the count', async () => {
+    const deleteMany = mockAuthor(true)
+
+    await expect(removeSamples()).resolves.toBe(27)
+    expect(deleteMany).toHaveBeenCalledTimes(1)
+    expect(deleteMany).toHaveBeenCalledWith({ author: authorId })
+  })
+
+  it('returns 0 and deletes nothing when the seed author does not exist', async () => {
+    const deleteMany = mockAuthor(false)
+
+    await expect(removeSamples()).resolves.toBe(0)
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 })
 

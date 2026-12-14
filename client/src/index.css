@@ -4,6 +4,7 @@
   --muted: #686762;
   --rule: #b9b7b0;
   --accent: #f4c542;
+  --category-nav-height: 48px;
 
   --serif: "Libre Caslon Display", Georgia, serif;
   --sans: "DM Sans", Arial, sans-serif;
@@ -15,6 +16,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* keep anchors and focused links clear of the sticky category bar */
+  scroll-padding-top: var(--category-nav-height);
 }
 
 body {
@@ -38,43 +41,15 @@ a {
 
 .utility-bar {
   display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 15px 0;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--ink);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .1em;
   text-transform: uppercase;
-}
-
-/* NEWSPAPER MASTHEAD */
-
-.masthead {
-  text-align: center;
-  padding: 25px 0 22px;
-}
-
-.edition {
-  margin: 0 0 8px;
-  font-size: 9px;
-  letter-spacing: .3em;
-}
-
-.masthead h1 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(46px, 9.5vw, 145px);
-  font-weight: 400;
-  line-height: .95;
-  letter-spacing: -.055em;
-}
-
-.masthead-subtitle {
-  margin: 15px 0 0;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: .4em;
 }
 
 /* NAVIGATION */
@@ -85,7 +60,13 @@ a {
   overflow-x: auto;
   border-top: 1px solid var(--ink);
   border-bottom: 1px solid var(--ink);
-  padding: 12px 0;
+  align-items: center;
+  min-height: var(--category-nav-height);
+  padding: 0;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--paper);
 }
 
 .category-nav a {
@@ -113,9 +94,9 @@ a {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 30px 0 12px;
+  padding: 14px 0 8px;
   border-bottom: 3px double var(--ink);
-  margin-bottom: 22px;
+  margin-bottom: 14px;
 }
 
 .section-heading h2 {
@@ -130,24 +111,6 @@ a {
   font-style: italic;
 }
 
-/* THREE-COLUMN NEWSROOM */
-
-.newsroom {
-  display: grid;
-  grid-template-columns:
-    minmax(0, 2.1fr)
-    minmax(0, 1fr)
-    minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.lead-column,
-.stories-column {
-  padding-right: 20px;
-  border-right: 1px solid var(--ink);
-}
-
 .eyebrow {
   margin: 0 0 10px;
   font-size: 10px;
@@ -156,13 +119,29 @@ a {
   text-transform: uppercase;
 }
 
-.lead-story h2 {
+.lead-story h2,
+.top-stories h2 {
   margin: 0 0 14px;
   font-family: var(--serif);
   font-size: clamp(36px, 4vw, 65px);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.04;
-  letter-spacing: -.035em;
+  letter-spacing: -.02em;
+}
+
+/* Same serif as every other headline. Sized so the longest Guardian headline (about
+   110 characters) stays within three lines at every width. */
+.top-stories h2 {
+  font-size: clamp(21px, 2.3vw, 34px);
+  line-height: 1.08;
+  letter-spacing: -.02em;
+}
+
+/* Tablet: the top stories take the full width, so the headline can be larger. */
+@media (min-width: 651px) and (max-width: 1000px) {
+  .top-stories h2 {
+    font-size: 30px;
+  }
 }
 
 .story-summary {
@@ -195,8 +174,20 @@ a {
   transition: transform 500ms ease;
 }
 
-article:hover .image-frame img {
-  transform: scale(1.035);
+/* Hover zoom only on devices with a real pointer; on touch a tap would leave it stuck. */
+@media (hover: hover) and (pointer: fine) {
+  article:hover .image-frame img {
+    transform: scale(1.035);
+  }
+}
+
+/* Article pages show the whole picture at its own ratio, with no hover zoom. */
+.article-image img,
+article:hover .article-image img {
+  aspect-ratio: auto;
+  height: auto;
+  object-fit: initial;
+  transform: none;
 }
 
 /* SECONDARY STORIES */
@@ -215,7 +206,7 @@ article:hover .image-frame img {
   margin: 0;
   font-family: var(--serif);
   font-size: clamp(24px, 2.2vw, 34px);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.12;
 }
 
@@ -340,29 +331,13 @@ article:hover .image-frame img {
   }
 }
 
-.newsroom {
+.home-grid {
   animation: reveal 550ms ease both;
 }
 
 /* TABLET */
 
 @media (max-width: 1000px) {
-  .newsroom {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-
-  .stories-column {
-    border-right: 0;
-    padding-right: 0;
-  }
-
-  .media-column {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-  }
-
   .music-panel {
     margin-top: 0;
   }
@@ -380,22 +355,6 @@ article:hover .image-frame img {
     font-size: 14px;
   }
 
-  .newsroom,
-  .media-column {
-    grid-template-columns: 1fr;
-  }
-
-  .lead-column,
-  .stories-column {
-    padding-right: 0;
-    border-right: 0;
-  }
-
-  .lead-column {
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--ink);
-  }
-
   .section-heading span {
     display: none;
   }
@@ -410,7 +369,7 @@ article:hover .image-frame img {
     scroll-behavior: auto;
   }
 
-  .newsroom {
+  .home-grid {
     animation: none;
   }
 
@@ -425,10 +384,12 @@ article:hover .image-frame img {
 /* TOP TOOLBAR */
 
 .top-toolbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "menu brand search";
   align-items: center;
-  min-height: 44px;
-  border-bottom: 1px solid var(--ink);
+  gap: 15px;
+  padding: 8px 0;
 }
 
 .menu-trigger,
@@ -440,6 +401,7 @@ article:hover .image-frame img {
 }
 
 .menu-trigger {
+  grid-area: menu;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -458,15 +420,17 @@ article:hover .image-frame img {
   display: block;
   height: 1.5px;
   background: currentColor;
-  transition: width 200ms ease;
+  transform-origin: left;
+  transition: transform 200ms ease;
 }
 
+/* scaleX instead of width, so the hover runs on the compositor. */
 .hamburger span:last-child {
-  width: 70%;
+  transform: scaleX(0.7);
 }
 
 .menu-trigger:hover .hamburger span:last-child {
-  width: 100%;
+  transform: none;
 }
 
 /* SLIDE-OUT MENU */
@@ -499,16 +463,16 @@ article:hover .image-frame img {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  padding: 24px;
+  padding: 16px 20px;
 }
 
 .menu-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 16px;
+  padding-bottom: 10px;
   border-bottom: 3px double var(--ink);
-  font: 26px var(--serif);
+  font: 22px var(--serif);
   letter-spacing: -.04em;
 }
 
@@ -518,7 +482,7 @@ article:hover .image-frame img {
 }
 
 .menu-label {
-  margin: 30px 0 8px;
+  margin: 14px 0 4px;
   color: var(--muted);
   font: 700 10px var(--sans);
   letter-spacing: .18em;
@@ -526,15 +490,18 @@ article:hover .image-frame img {
 
 .menu-drawer nav a {
   display: block;
-  padding: 12px 0;
+  padding: 7px 0;
   border-bottom: 1px solid var(--rule);
-  font: 27px/1.2 var(--serif);
+  font: 20px/1.2 var(--serif);
   text-decoration: none;
-  transition: padding-left 180ms ease;
+  transition: transform 180ms ease;
 }
 
-.menu-drawer nav a:hover {
-  padding-left: 8px;
+/* translateX instead of padding, so the hover does not re-lay out the list. */
+@media (hover: hover) and (pointer: fine) {
+  .menu-drawer nav a:hover {
+    transform: translateX(8px);
+  }
 }
 
 .menu-drawer nav a:focus-visible,
@@ -546,7 +513,7 @@ article:hover .image-frame img {
 
 .menu-footer {
   margin: auto 0 0;
-  padding-top: 40px;
+  padding-top: 16px;
   font: 700 9px var(--sans);
   letter-spacing: .2em;
   color: var(--muted);
@@ -581,20 +548,17 @@ body:has(.menu-dialog[open]) {
 .brand-title {
   display: block;
   font-family: var(--serif);
-  font-size: clamp(40px, 9.5vw, 145px);
+  grid-area: brand;
+  text-align: center;
+  font-size: clamp(30px, 5vw, 64px);
   font-weight: 400;
   line-height: .95;
   letter-spacing: -.055em;
   text-decoration: none;
 }
 
-.top-toolbar {
-  justify-content: space-between;
-  gap: 15px;
-  padding: 8px 0;
-}
-
 .header-search {
+  grid-area: search;
   width: min(220px, 60%);
 }
 
@@ -634,6 +598,10 @@ input:focus-visible {
   text-decoration: none;
 }
 
+.weather-slot {
+  color: var(--muted);
+}
+
 
 
 /* T1.15 BREAKING NEWS */
@@ -642,7 +610,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 15px;
-  padding: 12px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--rule);
   text-decoration: none;
   font-size: 13px;
@@ -652,7 +620,7 @@ input:focus-visible {
   flex-shrink: 0;
   background: #a51d24;
   color: white;
-  padding: 8px 10px;
+  padding: 5px 8px;
   font-size: 10px;
   letter-spacing: .08em;
 }
@@ -692,6 +660,11 @@ input:focus-visible {
   margin-top: 15px;
 }
 
+/* The dots already space the label from the picture. */
+.top-stories .article-link .eyebrow {
+  margin-top: 4px;
+}
+
 .article-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -726,7 +699,19 @@ input:focus-visible {
 
   .breaking-ticker strong {
     font-size: 9px;
-    padding: 7px;
+  }
+
+  /* Menu and search share the first row; the brand title gets its own row. */
+  .top-toolbar {
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "menu search"
+      "brand brand";
+  }
+
+  .header-search {
+    justify-self: end;
+    width: min(160px, 45vw);
   }
 }
 
@@ -766,9 +751,9 @@ input:focus-visible {
   margin: 20px 0;
   font-family: var(--serif);
   font-size: clamp(38px, 6vw, 76px);
-  font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -.035em;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -.02em;
   overflow-wrap: anywhere;
 }
 
@@ -860,77 +845,19 @@ input:focus-visible {
   border: 0;
 }
 
-/* EXTERNAL NEWS (T2.22) */
-
-.external-news {
-  margin-top: 48px;
-  padding-top: 24px;
-  border-top: 3px double var(--ink);
-}
-
-.external-news-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 24px;
-  margin-bottom: 16px;
-}
-
-.external-news-header h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(24px, 3vw, 34px);
-  font-weight: 400;
-}
-
 .external-attribution {
   color: var(--muted);
   font-size: 13px;
 }
 
-.external-news-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* Guardian credit above the combined feed (T2.23) */
+.feed-attribution {
+  margin: 0 0 16px;
+  font-size: 13px;
 }
 
-.external-news-list li {
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
-}
-
-.external-news-list h3 {
-  margin: 0 0 8px;
-  font-family: var(--serif);
-  font-size: 20px;
-  font-weight: 400;
-  line-height: 1.25;
-}
-
-.external-news-list h3 a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.external-news-list h3 a:hover,
-.external-news-list h3 a:focus-visible {
-  text-decoration: underline;
-}
-
-@media (max-width: 1000px) {
-  .external-news-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 650px) {
-  .external-news-list {
-    grid-template-columns: 1fr;
-  }
+.feed-attribution a {
+  color: var(--muted);
 }
 
 /* External article page (T2.22): figures and photos inside the article body. */
@@ -963,4 +890,274 @@ input:focus-visible {
 
 .external-credit p {
   margin: 0 0 8px;
+}
+
+/* TOP STORIES CAROUSEL */
+
+/* All slides share one grid cell; the tallest sets the height. */
+.top-stories-text {
+  display: grid;
+}
+
+.top-stories-text > .top-story {
+  grid-area: 1 / 1;
+}
+
+.top-story-hidden {
+  visibility: hidden;
+}
+
+.top-story-fade {
+  animation: top-story-in 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes top-story-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Dots sit between the picture and the text; 8 px circle inside a 24 px target. */
+.top-stories-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.top-stories-dot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.top-stories-dot::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.top-stories-dot[aria-current="true"]::after {
+  background: currentColor;
+}
+
+.top-stories-dot:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* HOME FRONT PAGE: fixed boxes. DOM order is the mobile order. */
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  /* Australia and Sports share a row, so their tops line up. */
+  grid-template-areas:
+    "top business panels"
+    "australia sports panels"
+    "world world world"
+    "cats cats cats";
+  gap: 20px;
+  align-items: start;
+}
+
+.home-top { grid-area: top; min-width: 0; }
+.home-mid { display: contents; }
+.home-business { grid-area: business; }
+.home-sports { grid-area: sports; }
+.home-australia { grid-area: australia; }
+.home-world { grid-area: world; }
+.home-cats { grid-area: cats; }
+.home-panels { grid-area: panels; display: grid; gap: 20px; }
+
+.home-grid > * { min-width: 0; }
+
+/* Business, Sports and World headlines share one size, small enough that a long
+   Guardian headline stays within three lines in the narrow middle column. */
+.home-grid .secondary-story h3 {
+  font-size: clamp(17px, 1.6vw, 24px);
+}
+
+/* Desktop: Business shares a row with the taller top stories. Its picture takes the
+   spare height, so Sports and Australia start on the same line with no gap above. */
+@media (min-width: 1001px) {
+  .home-business {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-business .secondary-story,
+  .home-business .article-link {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  /* Grows from its normal 3:2 height, never shrinks below it. */
+  .home-business .image-frame {
+    flex: 1 0 auto;
+  }
+
+  .home-business .image-frame img {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  /* Australia and Sports end on the same rule: both fill their shared row, the Sports
+     card's bottom rule moves to the row's end and the Australia stories spread out. */
+  .home-australia,
+  .home-sports {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-sports .secondary-story {
+    flex: 1;
+    margin-bottom: 0;
+  }
+
+  .home-australia .headline-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}
+
+.headline-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.headline-list a {
+  color: inherit;
+}
+
+/* Story headlines are bold. The serif ships one weight, so the browser thickens it;
+   a real bold face is about 40 per cent wider and broke the three-line fit. */
+.headline-list a span {
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.headline-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ink);
+}
+
+.headline-list .image-frame {
+  margin-bottom: 8px;
+}
+
+/* Latest by category: first story full width, the others as thumbnail rows. */
+.headline-list-rich li.has-thumb a {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.headline-list-rich .headline-thumb {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 59px;
+}
+
+.headline-list-rich .headline-thumb img,
+.headline-list-rich .headline-thumb .image-placeholder {
+  width: 88px;
+  height: 59px;
+  aspect-ratio: auto;
+  object-fit: cover;
+  font-size: 12px;
+}
+
+/* Guardian credit at the bottom of the home page. */
+.home-credit {
+  margin: 24px 0 0;
+}
+
+.box-label {
+  margin: 0 0 12px;
+  font-size: 12px;
+  letter-spacing: .16em;
+}
+
+.box-note {
+  margin: 0;
+  padding: 12px 0;
+  font-style: italic;
+}
+
+.world-grid,
+.cats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.cat-block h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+@media (max-width: 1000px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "top top"
+      "mid mid"
+      "australia australia"
+      "world world"
+      "cats cats"
+      "panels panels";
+  }
+
+  .home-mid {
+    grid-area: mid;
+    display: grid;
+    gap: 20px;
+    align-content: start;
+  }
+
+  .home-business,
+  .home-sports {
+    grid-area: auto;
+  }
+
+  .home-panels,
+  .home-mid,
+  .world-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 650px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "top" "mid" "australia" "world" "cats" "panels";
+  }
+
+  .home-panels,
+  .home-mid,
+  .world-grid,
+  .cats-grid {
+    grid-template-columns: 1fr;
+  }
 }

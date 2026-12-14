@@ -26,7 +26,7 @@ const externalArticleSchema = new mongoose.Schema(
     },
 
     // Portal category slug (sports, business, health, technology, entertainment, travel),
-    // or "other" for an article opened by ID from a section outside the six.
+    // a home-page feed (world, australia), or "other" for an article opened by ID from another section.
     category: {
       type: String,
       required: true,
