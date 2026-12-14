@@ -62,7 +62,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes and T2.12 media storage on staging |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.23 real news and reading, and the T2.05 demo seed preparation |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 | [docs/wireframes/sprint-2.html](docs/wireframes/sprint-2.html) | Low-fidelity clickable wireframes of the radio, music player, home page, Business market panel and CMS screens (T2.18). Download the file and open it in a browser |
 
@@ -124,10 +124,10 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, admin, news, external news, radio and media)
+    routes/         Route files, mounted under /api (health, auth, admin, news, external news, radio, media, tracks and playlists)
     controllers/    Request handlers (health, auth, admin, news, external news, radio and media)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
-    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station and Media)
+    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track and Playlist)
     services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); blob storage and media reference/removal services (T2.12)
     utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
   scripts/          One-off scripts such as the database seed
@@ -191,7 +191,7 @@ Core API for authorised Admins and Editors; storage defaults to disabled until c
 - Images: JPEG, PNG and WebP, 5 MiB limit. Audio: MP3, 20 MiB parser ceiling (use files below the ceiling until exact boundary acceptance is verified). MIME type, binary signature and extension must match.
 - Files live in a private container; MongoDB stores metadata. Clients store Media IDs, not SAS URLs. Public published-article responses use signed `imageUrl` or null if no active image can be signed. Signed responses use `Cache-Control: no-store`.
 - Azure SAS URLs are HTTPS-only, read-only and valid for 15 minutes from generation. The runtime managed identity obtains a delegation key cached per server process; concurrent requests share key retrieval. Local Azurite uses its development key.
-- Configure `AZURE_STORAGE_MODE`, `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_CONTAINER` in the existing local `server/.env` or App Service settings. See [local media setup and tests](server/docs/media-setup.md) and [staging configuration](docs/staging.md). Azure runtime configuration and verification are pending.
+- Configure `AZURE_STORAGE_MODE`, `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_CONTAINER` in the existing local `server/.env` or App Service settings. See [local media setup and tests](server/docs/media-setup.md) and [staging configuration](docs/staging.md). Applied and checked on staging on 13/12/2026 ([T2.12 staging evidence](docs/test-evidence/sprint-2/t2.12-media-staging.md)).
 - Internal `mediaRemoval.js` is included but no DELETE route is exposed until both CMS and Track transactional reference protection is integrated and verified. Media library UI and CMS write workflows are separate tasks.
 
 ### External news (T2.22)
@@ -308,7 +308,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (14/12/2026, after T2.12 and the T2.23 home page polish): locally, `npm test` passes 508 server tests with 14 skipped, across 22 of 26 test suites (the 4 skipped suites need a database or Azurite and run only when their variables are set), and 35 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI also runs the MongoDB integration cases (13 after T2.15). The 14 skipped tests sit in 4 skipped suites: the MongoDB integration wrapper (its cases run in CI) and the suites that need a database or Azurite. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
+Current status (14/12/2026, after T2.05 and the T2.23 home page polish, Node 24): locally, `npm test` passes 536 server tests with 17 skipped, across 25 of 30 test suites (the 5 skipped suites need a database or Azurite and run only when their variables are set), and 36 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI also runs the MongoDB integration cases (13 after T2.15). The 17 skipped tests sit in the 5 integration suites: `auth`, `music` and `mediaReferences` run in CI (the last two against a MongoDB replica set), and `media` and `mediaRemoval` run only locally, with MongoDB and Azurite (`server/docs/media-setup.md`). Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
