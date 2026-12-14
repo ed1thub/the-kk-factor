@@ -30,7 +30,9 @@ export default function WeatherWidget() {
     <span role="status">{location.label} {temperature === null ? status : Math.round(temperature) + "°C"}</span>{" "}
     <button type="button" disabled={locating} onClick={locate}>{locating ? "Locating..." : "Use my location"}</button>{" "}
     {location.query && <button type="button" onClick={() => {setTemperature(null);setStatus("Loading weather");setLocation({label:"Melbourne",query:""});setNotice("");}}>Use Melbourne</button>}{" "}
-    <a href="https://open-meteo.com/">Weather data: Open-Meteo</a>
+    <a href="https://open-meteo.com/">Weather data: Open-Meteo</a>{" "}
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+    <small>Temperature rounded to whole degrees. Use my location shares approximate coordinates with our server and Open-Meteo.</small>
     {notice && <span role="status">{notice}</span>}
   </div>;
 }
