@@ -31,10 +31,10 @@ Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
 | Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
-| Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Implemented (`Media.js`); deletion route disabled, Azure verification pending |
+| Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Implemented (`Media.js`); deletion route disabled; verified on staging 13/12/2026 |
 | Station | Featured radio stations picked by an Admin | O2, FR-03, Q7 | T2.01 (S2) | Implemented (`Station.js`) |
-| Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Planned |
-| Playlist | A Reader's playlists | O3, FR-04, Q5 | T2.05 (S2) | Planned |
+| Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Implemented (`Track.js`, PR #79); no tracks imported yet |
+| Playlist | A Reader's playlists | O3, FR-04, Q5 | T2.05 (S2) | Implemented (`Playlist.js`, PR #79) |
 | SavedArticle | Articles a Reader saves to read later | Q5 (new backlog item) | Sprint 2 or 3, when the client prioritises it | Planned |
 | LiveStory | A developing story with active or closed status | O1, FR-08, Q8 | T3.01 (S3) | Planned |
 | LiveUpdate | A short, timestamped update posted to a live story | O1, FR-08, Q8 | T3.01 (S3) | Planned |
