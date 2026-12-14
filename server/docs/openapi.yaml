@@ -18,6 +18,9 @@ info:
     Every endpoint can answer 429 (TooManyRequests) when one IP address sends
     more than 300 requests a minute (T2.15); the endpoints with lower limits
     list the response.
+    The T2.10 CMS read endpoints are implemented on the feature branch;
+    deployment and write endpoints are not yet confirmed.
+
 servers:
   - url: http://localhost:4000/api
     description: Local development server
@@ -38,6 +41,9 @@ tags:
     description: Live radio stations from the Radio Browser directory and the Admin featured list
   - name: Media
     description: Protected image and audio upload, listing and signed retrieval (T2.12)
+
+  - name: CMS
+    description: Protected editorial article management for Admins and Editors
 
 paths:
 
@@ -568,6 +574,450 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/articles:
+    get:
+      tags:
+        - CMS
+      summary: Retrieve articles for editorial management
+      description: Requires an authenticated Admin or Editor. Returns articles across all editorial statuses, ordered by updatedAt descending with ID as a tie-breaker. Search matches title and summary using case-insensitive literal text. Unknown and duplicate query parameters are rejected.
+      operationId: listCmsArticles
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - draft
+              - scheduled
+              - published
+              - unpublished
+        - name: category
+          in: query
+          required: false
+          description: MongoDB category ObjectId, not the category slug
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+        - name: search
+          in: query
+          required: false
+          description: Literal search text for titles and summaries. Whitespace-only text and ASCII control characters are rejected.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: CMS articles retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticleList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags:
+        - CMS
+      summary: Create a draft article
+      description: >
+        Creates a draft owned by the authenticated Admin or Editor.
+        Rich-text content is sanitised before persistence.
+        An optional image must reference active image media.
+        The request must include an allowed Origin.
+      operationId: createCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsArticleCreateRequest'
+      responses:
+        '201':
+          description: Draft article created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient permissions or forbidden Origin
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/articles/{id}:
+    get:
+      tags:
+        - CMS
+      summary: Retrieve an article for editing
+      description: Requires an authenticated Admin or Editor. Returns an article regardless of its editorial status.
+      operationId: getCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB article ObjectId
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      responses:
+        '200':
+          description: CMS article retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - CMS
+      summary: Permanently delete an article
+      description: |
+        Requires an authenticated Admin and an allowed request Origin.
+        Draft, scheduled and unpublished articles may be permanently deleted.
+        Published articles must be unpublished first.
+        The image reference is released transactionally without deleting
+        the Media record or its stored file. Editorial history is removed
+        with the article. A successful deletion is recorded in the server log.
+      operationId: deleteCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB article ObjectId
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '204':
+          description: Article permanently deleted
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient role permissions or missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Article is published or changed during deletion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Published articles must be unpublished before deletion
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+
+    patch:
+      tags:
+        - CMS
+      summary: Update an existing article
+      description: >
+        Updates permitted article fields while preserving the original
+        author and editorial status. Supplied HTML content is sanitised
+        before persistence. Actual changes are recorded in editorial
+        history. Unchanged requests do not create history entries.
+        The request must include an allowed Origin.
+      operationId: updateCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsArticleUpdateRequest'
+      responses:
+        '200':
+          description: Updated article
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient permissions or forbidden Origin
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/articles/{id}/preview:
+    get:
+      tags:
+        - CMS
+      summary: Preview an editorial article
+      description: Requires an authenticated Admin or Editor. Returns saved article content without changing its publication status or publication date.
+      operationId: previewCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB article ObjectId
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      responses:
+        '200':
+          description: CMS article retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/articles/{id}/publish:
+    post:
+      tags:
+        - CMS
+      summary: Publish an article
+      description: >
+        Publishes a draft or unpublished article. Existing HTML content
+        is sanitised within the publication transaction.
+        Content that becomes empty after sanitisation is rejected.
+        Publication updates publishedAt, clears scheduledFor and records
+        the editorial action. Scheduled and already published articles
+        cannot be published through this operation.
+        The request must include an allowed Origin.
+      operationId: publishCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Article published successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient permissions or forbidden Origin
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Invalid article status transition
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/articles/{id}/unpublish:
+    post:
+      tags:
+        - CMS
+      summary: Unpublish an article
+      description: |
+        Requires an authenticated Admin and an allowed request Origin.
+        Changes a published article to unpublished, making it unavailable
+        through the public article API. Preserves the previous publication
+        timestamp, original author, article content and image reference.
+        Records the editorial action and updates lastEditedBy.
+      operationId: unpublishCmsArticle
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: MongoDB article ObjectId
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+      responses:
+        '200':
+          description: Article unpublished successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient role permissions or missing or untrusted Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Article is not currently published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Invalid article status transition
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -1598,6 +2048,231 @@ components:
             totalPages:
               type: integer
               minimum: 0
+
+    CmsArticleCreateRequest:
+      allOf:
+        - $ref: '#/components/schemas/CmsArticleUpdateRequest'
+        - type: object
+          required:
+            - title
+            - summary
+            - content
+            - category
+
+    CmsArticleUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 500
+        content:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          description: >
+            Rich-text HTML. Content is sanitised on the server.
+            Empty content after sanitisation is rejected.
+            The maximum length also applies after sanitisation.
+            Inline images are not permitted.
+        category:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: ObjectId of an existing category.
+        image:
+          type: string
+          nullable: true
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: >
+            ObjectId of active image media, or null to remove
+            an existing image reference.
+        isBreaking:
+          type: boolean
+          description: >
+            Breaking news flag. Defaults to false when creating
+            a draft if omitted.
+
+    CmsArticle:
+      type: object
+      required:
+        - id
+        - title
+        - summary
+        - content
+        - image
+        - category
+        - author
+        - lastEditedBy
+        - editHistory
+        - status
+        - publishedAt
+        - scheduledFor
+        - isBreaking
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          pattern: ^[a-fA-F0-9]{24}$
+          example: 507f1f77bcf86cd799439013
+        title:
+          type: string
+          example: Latest Technology News
+        summary:
+          type: string
+          example: Latest developments in technology.
+        content:
+          type: string
+          description: Saved rich-text HTML. The client must sanitise HTML before rendering.
+          example: <p>Article content</p>
+        image:
+          type: string
+          nullable: true
+          pattern: ^[a-fA-F0-9]{24}$
+          description: Media ObjectId, or null when no image is assigned. Not a signed URL.
+        category:
+          type: object
+          nullable: true
+          required:
+            - id
+            - name
+            - slug
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              example: Technology
+            slug:
+              type: string
+              example: technology
+        author:
+          type: object
+          nullable: true
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              example: News Editor
+        lastEditedBy:
+          type: string
+          nullable: true
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: User ObjectId of the most recent editorial action. Null for articles without recorded history.
+        editHistory:
+          type: array
+          maxItems: 50
+          description: Server-controlled editorial history, ordered from oldest to newest. Only the latest 50 entries are retained.
+          items:
+            type: object
+            required:
+              - user
+              - action
+              - at
+              - fields
+            properties:
+              user:
+                type: string
+                pattern: '^[a-fA-F0-9]{24}$'
+              action:
+                type: string
+                enum:
+                  - created
+                  - edited
+                  - published
+                  - scheduled
+                  - unpublished
+              at:
+                type: string
+                format: date-time
+              fields:
+                type: array
+                items:
+                  type: string
+                  enum:
+                    - title
+                    - summary
+                    - content
+                    - category
+                    - image
+                    - isBreaking
+                    - status
+                    - publishedAt
+                    - scheduledFor
+
+        status:
+          type: string
+          enum:
+            - draft
+            - scheduled
+            - published
+            - unpublished
+          example: draft
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        scheduledFor:
+          type: string
+          format: date-time
+          nullable: true
+        isBreaking:
+          type: boolean
+          example: false
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+    CmsArticleList:
+      type: object
+      required:
+        - articles
+        - pagination
+      properties:
+        articles:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsArticle'
+        pagination:
+          type: object
+          required:
+            - page
+            - limit
+            - total
+            - totalPages
+          properties:
+            page:
+              type: integer
+              minimum: 1
+              maximum: 1000
+              example: 1
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 100
+              example: 10
+            total:
+              type: integer
+              minimum: 0
+              example: 25
+            totalPages:
+              type: integer
+              minimum: 0
+              example: 3
 
     ExternalArticle:
       type: object
