@@ -11,7 +11,7 @@ Browser
 Azure Static Web Apps (Standard)            serves the React client
   |  /api/* is proxied to the linked backend (same site for the browser)
   v
-Azure App Service (Linux, B1, Node 22 LTS)  runs the Express API
+Azure App Service (Linux, B1, Node 24 LTS)  runs the Express API
   |  TLS, IP access list + database user
   v
 MongoDB Atlas (M0, AWS Sydney)              database "kkfactor"
@@ -27,7 +27,7 @@ Azure Blob Storage (private container "media")  used by the media upload task (T
 | --- | --- | --- | --- |
 | Resource group | `rg-kkfactor-staging` | Australia East (metadata only) | |
 | App Service plan | `asp-kkfactor-stg` | Australia Southeast | B1, Linux |
-| App Service (API) | `kkfactor-api-stg-32326` | Australia Southeast | Node 22 LTS |
+| App Service (API) | `kkfactor-api-stg-32326` | Australia Southeast | Node 24 LTS (Node 22 LTS until 13/12/2026) |
 | Static Web App (client) | `swa-kkfactor-stg` | East Asia (content served globally) | Standard |
 | Storage account | `stkkfactorstg32326` | Australia Southeast | Standard LRS, StorageV2, Hot |
 | Database | Atlas cluster `kkfactor-staging` | AWS Sydney (ap-southeast-2) | M0 (free) |
@@ -36,6 +36,8 @@ Azure Blob Storage (private container "media")  used by the media upload task (T
 Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 
 **Region note.** The plan named Australia East. The Azure for Students subscription has no App Service B1 quota in Australia East (limit 0), so the API and storage are in Australia Southeast (Melbourne). The B1 Linux list price is the same in both regions (AUD 0.027 per hour). Static Web Apps offers only five regions for its managed functions and staging environments (Central US, East US 2, East Asia, West Europe and West US 2), none of them in Australia; East Asia is the nearest. The static content itself is distributed globally, not served from that region.
+
+**Runtime note (13/12/2026).** The API runtime was changed from `NODE|22-lts` to `NODE|24-lts` with `az webapp config set --linux-fx-version` at 12:17 UTC on 13/12/2026, before the matching repository change (`.nvmrc` 24, `engines` `>=24.15`). Reasons: T2.11 needs current jsdom, whose dependencies are published only as ES modules, and Jest loads those only on Node 24.9 or later; Azure lists Node 22 LTS as nearing its end of support (30/04/2027), and Node 24 LTS is supported until 30/04/2028. The container log shows image `appsvc/node:24-lts` pulled at 12:18 UTC. After the restart, through the static web app: `/api/health` 200 with the database connected (commit `9ee09f4`), articles, radio stations and Guardian news 200, Admin sign-in, the media list and a signed image URL all working. The package then deployed was built on Node 22; the only native module, `bcrypt`, uses Node-API prebuilt binaries, which work on both versions. The network topology diagram (`docs/architecture/network-topology.png`) still shows Node 22 LTS and is updated at its next revision.
 
 ## 3. Security configuration
 
@@ -48,6 +50,7 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 - Always On, HTTP/2
 - Startup command `node src/server.js`; `SCM_DO_BUILD_DURING_DEPLOYMENT=false` (the deployment package already contains the production dependencies)
 - App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret), and since T1.09 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (secrets, generated separately for staging, at least 64 characters and different from each other; the API refuses to start without them). From T2.22, `GUARDIAN_API_KEY` (secret; the Guardian Open Platform developer key for external news; the feature stays off without it)
+- External news refresh (T2.23): the server refreshes eight Guardian feeds (the six portal categories plus the World and Australia home-page feeds). `EXTERNAL_NEWS_REFRESH_MINUTES` defaults to 40, which uses 288 requests a day. If staging sets this value, it must be 40 or more.
 
 **Radio stream proxy route (T2.03, decided 12/12/2026)**
 
@@ -66,7 +69,23 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 **Storage**
 
 - HTTPS only, minimum TLS 1.2
-- Public blob access disabled at account level; container `media` is private (files will be shared through time-limited SAS URLs in Sprint 2)
+- Public blob access disabled at account level; container `media` is private (anonymous list and read both refused with 409 on 13/12/2026). T2.12 serves files through user delegation SAS URLs that are read-only, HTTPS-only and valid for 15 minutes; configured and checked on 13/12/2026.
+
+**Media runtime configuration (T2.12; applied 13/12/2026)**
+
+Applied by the team lead on 13/12/2026 after PR #93 merged, with Azure CLI in Cloud Shell: the App Service system-assigned managed identity was turned on, given **Storage Blob Data Contributor** on `stkkfactorstg32326` only, and the three settings below were set (which restarted the API). The staging check is in [T2.12 staging evidence](test-evidence/sprint-2/t2.12-media-staging.md). The rest of this section is the original guidance.
+
+Keep `AZURE_STORAGE_MODE=disabled` until the team leader has configured the account and identity following PR approval and merge. The existing deployment identity is not the API's runtime identity. Enable the App Service system-assigned managed identity for the current `ManagedIdentityCredential()` code path, confirm the private container exists and assign the runtime identity the required blob data permissions and user-delegation-key permission at storage-account scope. For a dedicated account, Storage Blob Data Contributor at account scope is a straightforward starting point; review narrower assignments with the deployment owner. No storage account key or connection string is required by the Azure code path.
+
+| App Service setting | Value for configured staging |
+| --- | --- |
+| `AZURE_STORAGE_MODE` | `azure` (set 13/12/2026) |
+| `AZURE_STORAGE_ACCOUNT_NAME` | `stkkfactorstg32326` (set 13/12/2026; matches Section 2) |
+| `AZURE_STORAGE_CONTAINER` | `media` (set 13/12/2026) |
+
+`NODE_ENV=production` remains required. SAS URLs are HTTPS-only on Azure, read-only and expire 15 minutes after generation; a process-local delegation key cache requests keys with an approximately 60-minute remaining lifetime and refreshes before the returned expiry can no longer cover the SAS lifetime plus a two-minute margin. Concurrent key requests are shared. Do not record SAS query strings, delegation keys or cookies in logs or evidence.
+
+After configuration, verify Admin/Editor upload/list/detail, Reader denial, Origin rejection, anonymous blob denial, signed image reads and audio range requests, URL expiry/renewal, public article image fallback, and the deployed upload size limits. Check browser media loading against the existing CSP and configure Blob CORS only if required for actual frontend requests. Confirm Atlas transaction support before CMS/Track reference writes are enabled. Do not expose media deletion before both reference paths and concurrency checks are verified. Redacted staging evidence is in the [T2.12 staging evidence](test-evidence/sprint-2/t2.12-media-staging.md) file (13/12/2026). See [media setup](../server/docs/media-setup.md).
 
 **MongoDB Atlas**
 
@@ -210,6 +229,15 @@ The Atlas IP access list admits only the App Service, so the seed runs from the 
 
 The script reads `MONGODB_URI` from the App Service settings, so no secret is typed or shown. Running it again replaces only the seed author's sample articles (see `server/scripts/README.md`).
 
+**Removing the sample articles (T2.23).** Once the news pages show real headlines, the sample articles can be taken off staging. In the same SSH console run:
+
+```bash
+cd /home/site/wwwroot
+node scripts/seed.js --remove-samples --yes --app-service-env
+```
+
+It runs instead of the seed and prints `[seed] Removed <n> sample articles`. It deletes only articles credited to `seed.newsroom@example.com`; categories, users and articles written by people stay. Running the normal seed again brings the samples back.
+
 **First seed (30/11/2026).** Run after PR #25 was deployed (10:22:46 UTC). It reported the staging Atlas cluster and the `kkfactor` database as its target, then `Done: 6 categories, 27 sample articles (24 published).` Before seeding, `/api/categories` returned `[]` and `/api/articles` returned `total: 0`; afterwards both returned the seeded data (TC-04-01 and TC-04-02, recorded in [docs/test-evidence/sprint-1/us-04.md](test-evidence/sprint-1/us-04.md)).
 
 ## 8. Role test accounts for security testing (T1.24)
@@ -233,4 +261,6 @@ Public registration only creates Readers, so the Admin, Editor and Reader accoun
 
 The script can only change these three accounts. It never changes or deletes any other user.
 
-The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. They were created again for the 07/12/2026 staging checks (US-04 smoke checks and ST10) and the 09/12/2026 ST10 Editor and Admin retest, and removed after each run. Create them again only for a later retest that needs them, and remove them afterwards.
+The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. They were created again for the 07/12/2026 staging checks (US-04 smoke checks and ST10) and the 09/12/2026 ST10 Editor and Admin retest, and removed after each run. They were created again on 10/12/2026 at 12:48 UTC (used for the T2.01 and T2.15 staging checks) and were not removed after that run; the team lead found them on 13/12/2026 and removed all three accounts and their one remaining session at about 00:04 UTC. Create them again only for a later retest that needs them, and remove them afterwards.
+
+**Staging Admin account (13/12/2026).** For repeated CMS and media checks in Sprint 2, the team lead registered `staging.admin@example.com` ("KK Staging Admin") through the public registration page on 13/12/2026, choosing its password himself, and the account was then changed from `reader` to `admin` in the `kkfactor` database. No password was generated, printed or shared. This account stays until the end of Sprint 3 and is removed before any production release. The change was made through the App Service Kudu command console with a single update on that one account (matched by ID, email and the `reader` role); the scripts used were deleted afterwards. Users on staging after the change: 1 Admin (this account), 1 Editor (the seed author) and 1 Reader.

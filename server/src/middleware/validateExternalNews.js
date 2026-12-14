@@ -1,4 +1,4 @@
-const { CATEGORIES, isContentId } = require('../services/guardianClient')
+const { FEEDS, isContentId } = require('../services/guardianClient')
 
 // Input validation for GET /api/external-news (T2.22), matching server/docs/openapi.yaml.
 const DEFAULT_LIMIT = 10
@@ -8,8 +8,8 @@ const LIMIT_PATTERN = /^[1-9][0-9]?$/
 function validateExternalNewsQuery(req, res, next) {
   const { category, limit } = req.query
 
-  if (category !== undefined && (typeof category !== 'string' || !CATEGORIES.includes(category))) {
-    return res.status(400).json({ error: `category must be one of: ${CATEGORIES.join(', ')}` })
+  if (category !== undefined && (typeof category !== 'string' || !FEEDS.includes(category))) {
+    return res.status(400).json({ error: `category must be one of: ${FEEDS.join(', ')}` })
   }
 
   let limitNumber = DEFAULT_LIMIT

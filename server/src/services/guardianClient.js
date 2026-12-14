@@ -27,9 +27,14 @@ const CATEGORY_QUERIES = Object.freeze({
   technology: { section: 'technology' },
   entertainment: { section: 'culture' },
   travel: { section: 'travel' },
+  // Home-page feeds (T2.23). They are not portal categories.
+  world: { section: 'world' },
+  australia: { section: 'australia-news' },
 })
 
-const CATEGORIES = Object.freeze(Object.keys(CATEGORY_QUERIES))
+// The six portal categories (what the category-less list returns), and every feed we refresh.
+const CATEGORIES = Object.freeze(['sports', 'business', 'health', 'technology', 'entertainment', 'travel'])
+const FEEDS = Object.freeze([...CATEGORIES, 'world', 'australia'])
 
 // Guardian section -> portal category, for articles fetched one at a time by ID.
 // Articles from any other section are stored as "other" and never appear in the
@@ -47,6 +52,8 @@ const SECTION_CATEGORIES = Object.freeze({
   stage: 'entertainment',
   books: 'entertainment',
   travel: 'travel',
+  world: 'world',
+  'australia-news': 'australia',
 })
 
 // Guardian content IDs look like "technology/2026/dec/09/some-headline".
@@ -224,6 +231,7 @@ async function fetchCategory(category, fetchImpl = fetch) {
 module.exports = {
   SOURCE,
   CATEGORIES,
+  FEEDS,
   CATEGORY_QUERIES,
   SECTION_CATEGORIES,
   GuardianError,

@@ -96,7 +96,7 @@ function ArticleContent({ id }) {
         </button>
       </div>
 
-      <div className="image-frame">
+      <div className="image-frame article-image">
         {article.imageUrl ? (
           <img src={article.imageUrl} alt="" />
         ) : (

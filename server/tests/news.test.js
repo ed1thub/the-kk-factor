@@ -3,6 +3,8 @@ const mongoose = require('mongoose')
 const app = require('../src/app')
 const Article = require('../src/models/Article')
 const Category = require('../src/models/Category')
+const Media = require('../src/models/Media')
+const storage = require('../src/services/blobStorage')
 
 // Tests for the public news endpoints (T1.13). The database is replaced by Jest mocks,
 // like the other suites, so the tests check what the API asks MongoDB for and what it returns.
@@ -413,5 +415,276 @@ describe('Article and Category models', () => {
   it('keeps category names and slugs unique', () => {
     expect(Category.schema.path('name').options.unique).toBe(true)
     expect(Category.schema.path('slug').options.unique).toBe(true)
+  })
+})
+
+describe('Article image integration (T2.12)', () => {
+  const articleId = '507f1f77bcf86cd799439013'
+
+  const imageId = new mongoose.Types.ObjectId(
+    '507f1f77bcf86cd799439021',
+  )
+
+  const secondImageId = new mongoose.Types.ObjectId(
+    '507f1f77bcf86cd799439022',
+  )
+
+  const signedImageUrl =
+    'https://example.invalid/media/article-image?sp=r'
+
+  const expectedMediaFilter = {
+    _id: {
+      $in: [String(imageId)],
+    },
+    kind: 'image',
+    $or: [
+      { deletionState: 'active' },
+      { deletionState: { $exists: false } },
+    ],
+  }
+
+  beforeEach(() => {
+    jest.spyOn(Media, 'find')
+      .mockReturnValue(fakeQuery([
+        {
+          _id: imageId,
+          blobName: 'article-image-001',
+        },
+      ]))
+
+    jest.spyOn(storage, 'generateReadUrl')
+      .mockResolvedValue(signedImageUrl)
+
+    jest.spyOn(console, 'warn')
+      .mockImplementation(() => undefined)
+  })
+
+  test('returns a signed image URL for a published article', async () => {
+    jest.spyOn(Article, 'findOne')
+      .mockReturnValue(fakeQuery(
+        makeArticle({ image: imageId }),
+      ))
+
+    const response = await request(app)
+      .get(`/api/articles/${articleId}`)
+
+    expect(response.status).toBe(200)
+
+    expect(response.body.imageUrl)
+      .toBe(signedImageUrl)
+
+    expect(response.headers['cache-control'])
+      .toBe('no-store')
+
+    expect(Media.find)
+      .toHaveBeenCalledWith(expectedMediaFilter)
+
+    expect(storage.generateReadUrl)
+      .toHaveBeenCalledWith('article-image-001')
+
+    expect(response.body)
+      .not.toHaveProperty('blobName')
+
+    expect(response.body)
+      .not.toHaveProperty('deletionState')
+  })
+
+  test('returns signed image URLs in the article listing', async () => {
+    jest.spyOn(Article, 'find')
+      .mockReturnValue(fakeQuery([
+        makeArticle({ image: imageId }),
+      ]))
+
+    jest.spyOn(Article, 'countDocuments')
+      .mockResolvedValue(1)
+
+    const response = await request(app)
+      .get('/api/articles')
+
+    expect(response.status).toBe(200)
+
+    expect(response.body.articles[0].imageUrl)
+      .toBe(signedImageUrl)
+
+    expect(response.headers['cache-control'])
+      .toBe('no-store')
+
+    expect(Media.find)
+      .toHaveBeenCalledTimes(1)
+  })
+
+  test('does not query media when articles have no images', async () => {
+    jest.spyOn(Article, 'find')
+      .mockReturnValue(fakeQuery([
+        makeArticle({ image: null }),
+      ]))
+
+    jest.spyOn(Article, 'countDocuments')
+      .mockResolvedValue(1)
+
+    const response = await request(app)
+      .get('/api/articles')
+
+    expect(response.status).toBe(200)
+
+    expect(response.body.articles[0].imageUrl)
+      .toBeNull()
+
+    expect(Media.find)
+      .not.toHaveBeenCalled()
+
+    expect(storage.generateReadUrl)
+      .not.toHaveBeenCalled()
+  })
+
+  test('signs a shared image only once per request', async () => {
+    jest.spyOn(Article, 'find')
+      .mockReturnValue(fakeQuery([
+        makeArticle({ image: imageId }),
+
+        makeArticle({
+          _id: new mongoose.Types.ObjectId(),
+          image: imageId,
+        }),
+      ]))
+
+    jest.spyOn(Article, 'countDocuments')
+      .mockResolvedValue(2)
+
+    const response = await request(app)
+      .get('/api/articles')
+
+    expect(response.status).toBe(200)
+
+    expect(response.body.articles).toHaveLength(2)
+
+    expect(response.body.articles[0].imageUrl)
+      .toBe(signedImageUrl)
+
+    expect(response.body.articles[1].imageUrl)
+      .toBe(signedImageUrl)
+
+    expect(Media.find)
+      .toHaveBeenCalledWith(expectedMediaFilter)
+
+    expect(storage.generateReadUrl)
+      .toHaveBeenCalledTimes(1)
+  })
+
+  test('returns null when an image reference is unavailable', async () => {
+    jest.spyOn(Article, 'findOne')
+      .mockReturnValue(fakeQuery(
+        makeArticle({ image: imageId }),
+      ))
+
+    Media.find.mockReturnValue(fakeQuery([]))
+
+    const response = await request(app)
+      .get(`/api/articles/${articleId}`)
+
+    expect(response.status).toBe(200)
+
+    expect(response.body.imageUrl)
+      .toBeNull()
+
+    expect(Media.find)
+      .toHaveBeenCalledWith(expectedMediaFilter)
+
+    expect(storage.generateReadUrl)
+      .not.toHaveBeenCalled()
+  })
+
+  test('preserves article content when storage signing fails', async () => {
+    jest.spyOn(Article, 'findOne')
+      .mockReturnValue(fakeQuery(
+        makeArticle({ image: imageId }),
+      ))
+
+    storage.generateReadUrl.mockRejectedValue(
+      new Error('Internal storage failure'),
+    )
+
+    const response = await request(app)
+      .get(`/api/articles/${articleId}`)
+
+    expect(response.status).toBe(200)
+    expect(response.body.imageUrl).toBeNull()
+
+    expect(response.body.title)
+      .toBe('Latest Technology News')
+
+    expect(response.body.content)
+      .toBe('<p>Body</p>')
+
+    expect(response.body)
+      .not.toHaveProperty('error')
+  })
+
+  test('preserves other images when one signing operation fails', async () => {
+    jest.spyOn(Article, 'find')
+      .mockReturnValue(fakeQuery([
+        makeArticle({ image: imageId }),
+
+        makeArticle({
+          _id: new mongoose.Types.ObjectId(),
+          image: secondImageId,
+        }),
+      ]))
+
+    jest.spyOn(Article, 'countDocuments')
+      .mockResolvedValue(2)
+
+    Media.find.mockReturnValue(fakeQuery([
+      {
+        _id: imageId,
+        blobName: 'article-image-001',
+      },
+      {
+        _id: secondImageId,
+        blobName: 'article-image-002',
+      },
+    ]))
+
+    storage.generateReadUrl
+      .mockRejectedValueOnce(
+        new Error('Simulated storage failure'),
+      )
+      .mockResolvedValueOnce(signedImageUrl)
+
+    const response = await request(app)
+      .get('/api/articles')
+
+    expect(response.status).toBe(200)
+
+    expect(response.body.articles[0].imageUrl)
+      .toBeNull()
+
+    expect(response.body.articles[1].imageUrl)
+      .toBe(signedImageUrl)
+
+    expect(storage.generateReadUrl)
+      .toHaveBeenCalledTimes(2)
+  })
+
+  test('does not resolve images for unpublished or missing articles', async () => {
+    jest.spyOn(Article, 'findOne')
+      .mockReturnValue(fakeQuery(null))
+
+    const response = await request(app)
+      .get(`/api/articles/${articleId}`)
+
+    expect(response.status).toBe(404)
+
+    expect(Article.findOne)
+      .toHaveBeenCalledWith({
+        _id: articleId,
+        status: 'published',
+      })
+
+    expect(Media.find)
+      .not.toHaveBeenCalled()
+
+    expect(storage.generateReadUrl)
+      .not.toHaveBeenCalled()
   })
 })

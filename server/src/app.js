@@ -5,6 +5,7 @@ const cookieParser = require('cookie-parser')
 const env = require('./config/env')
 const routes = require('./routes')
 const { apiLimit } = require('./middleware/rateLimit')
+const validateOrigin = require('./middleware/validateOrigin')
 const { notFound, errorHandler } = require('./middleware/errorMiddleware')
 
 // The app is built here and started in server.js, so tests can import it without opening a port.
@@ -46,6 +47,12 @@ app.use(
 // Requests per IP address, checked after CORS (so a 429 is readable by the page) and before
 // any body is parsed (T2.15).
 app.use('/api', apiLimit)
+// Cross-site request forgery defence for every request that can change data (T2.15): it must
+// come from an allowed Origin. Checked here once, so a new POST, PUT, PATCH or DELETE route
+// cannot forget it; the auth cookies are also SameSite=Lax. Reads (GET) need no Origin, so
+// links and the radio stream's audio element keep working.
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+app.use('/api', (req, res, next) => (SAFE_METHODS.has(req.method) ? next() : validateOrigin(req, res, next)))
 app.use(express.json({ limit: '100kb' }))
 app.use(cookieParser())
 

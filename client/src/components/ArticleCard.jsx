@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
+import FeedImage from "./FeedImage";
 
+// Renders one FeedItem (see lib/feed.js): a CMS article or a Guardian headline.
 export default function ArticleCard({
-  article,
+  item,
   lead = false,
 }) {
   const Heading = lead ? "h2" : "h3";
@@ -10,32 +12,32 @@ export default function ArticleCard({
     <article className={lead ? "lead-story" : "secondary-story"}>
       <Link
         className="article-link"
-        to={`/article/${article.id}`}
+        to={item.href}
       >
         <div className="image-frame">
-          {article.imageUrl ? (
-            <img src={article.imageUrl} alt="" />
-          ) : (
-            <div className="image-placeholder">
-              {article.category.name}
-            </div>
-          )}
+          <FeedImage
+            item={item}
+            sizes={lead ? "(max-width: 650px) 100vw, 60vw" : "(max-width: 650px) 100vw, 33vw"}
+            lazy={!lead}
+          />
         </div>
 
         <p className="eyebrow">
-          {article.category.name}
+          {item.categoryName}
         </p>
 
-        <Heading>{article.title}</Heading>
+        <Heading>{item.title}</Heading>
       </Link>
 
       <p className="story-summary">
-        {article.summary}
+        {item.summary}
       </p>
 
-      <p className="byline">
-        By {article.author}
-      </p>
+      {item.byline && (
+        <p className="byline">
+          By {item.byline}
+        </p>
+      )}
     </article>
   );
 }

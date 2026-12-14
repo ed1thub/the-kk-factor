@@ -54,14 +54,15 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
 | [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
-| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news added in T2.22, radio stations in T2.01) |
+| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news T2.22, radio T2.01/T2.03, media T2.12) |
+| [server/docs/media-setup.md](server/docs/media-setup.md) | Private media storage, local Azurite setup and integration tests (T2.12) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20); the Sprint 2 test cases are not added yet (Section 1 of the plan) |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning and T2.03 stream proxy |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.23 real news and reading, and the T2.05 demo seed preparation |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 | [docs/wireframes/sprint-2.html](docs/wireframes/sprint-2.html) | Low-fidelity clickable wireframes of the radio, music player, home page, Business market panel and CMS screens (T2.18). Download the file and open it in a browser |
 
@@ -69,7 +70,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 
 ### Prerequisites
 
-- Node.js 22 LTS, version 22.12 or later (`.nvmrc` is provided; run `nvm use` if you use nvm)
+- Node.js 24 LTS, version 24.15 or later (`.nvmrc` is provided; run `nvm use` if you use nvm). The server tests run Jest with `--experimental-vm-modules`, which lets Jest load packages published only as ES modules (needed for current jsdom, T2.11); `npm test` passes the flag for you
 - Docker Desktop (for the local MongoDB)
 - Git
 
@@ -123,11 +124,11 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, admin, news, external news and radio)
-    controllers/    Request handlers (health, auth, admin, news, external news and radio)
+    routes/         Route files, mounted under /api (health, auth, admin, news, external news, radio, media, tracks and playlists)
+    controllers/    Request handlers (health, auth, admin, news, external news, radio and media)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
-    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle and Station)
-    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01)
+    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track and Playlist)
+    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); blob storage and media reference/removal services (T2.12)
     utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
   scripts/          One-off scripts such as the database seed
   integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
@@ -177,21 +178,37 @@ Public and read-only; no login needed. Only published articles are returned.
 | GET | `/api/articles?category=&page=&limit=&breaking=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10); `breaking=true` returns only breaking news (any other value returns 400) |
 | GET | `/api/articles/{id}` | Read one published article (404 if missing or not published) |
 
-### External news (T2.22)
+### Private media storage (T2.12)
 
-Current headlines from The Guardian Open Platform for the six categories, shown below the portal's own articles on each category page. Each headline opens the full article on the portal at `/guardian/<content ID>`.
+Core API for authorised Admins and Editors; storage defaults to disabled until configured.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| GET | `/api/external-news?category=&limit=` | Current headlines, newest first, without the body; `category` is one of the six slugs (all categories when left out); `limit` 1 to 50 (default 10). Returns an empty list, not an error, when the feed is unavailable |
+| POST | `/api/media` | Multipart upload (`file`, optional `kind` and `altText`); requires allowlisted Origin; returns 201 |
+| GET | `/api/media?kind=&search=&page=&limit=` | Active media list, literal filename search, default 10 per page (maximum 50) |
+| GET | `/api/media/{id}` | Media metadata and a fresh read-only signed URL |
+
+- Images: JPEG, PNG and WebP, 5 MiB limit. Audio: MP3, 20 MiB parser ceiling (use files below the ceiling until exact boundary acceptance is verified). MIME type, binary signature and extension must match.
+- Files live in a private container; MongoDB stores metadata. Clients store Media IDs, not SAS URLs. Public published-article responses use signed `imageUrl` or null if no active image can be signed. Signed responses use `Cache-Control: no-store`.
+- Azure SAS URLs are HTTPS-only, read-only and valid for 15 minutes from generation. The runtime managed identity obtains a delegation key cached per server process; concurrent requests share key retrieval. Local Azurite uses its development key.
+- Configure `AZURE_STORAGE_MODE`, `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_CONTAINER` in the existing local `server/.env` or App Service settings. See [local media setup and tests](server/docs/media-setup.md) and [staging configuration](docs/staging.md). Applied and checked on staging on 13/12/2026 ([T2.12 staging evidence](docs/test-evidence/sprint-2/t2.12-media-staging.md)).
+- Internal `mediaRemoval.js` is included but no DELETE route is exposed until both CMS and Track transactional reference protection is integrated and verified. Media library UI and CMS write workflows are separate tasks.
+
+### External news (T2.22)
+
+Current headlines from The Guardian Open Platform for the six categories (plus two home-page feeds, World and Australia), shown below the portal's own articles on each category page. Each headline opens the full article on the portal at `/guardian/<content ID>`.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/external-news?category=&limit=` | Current headlines, newest first, without the body; `category` is one of the six category slugs or the home-page feeds `world` and `australia` (the six categories when left out); `limit` 1 to 50 (default 10). Returns an empty list, not an error, when the feed is unavailable |
 | GET | `/api/external-news/article?id=` | One article with its sanitised body. Uses the stored copy, or fetches the article from the provider once (within a daily limit) and stores it for less than 24 hours. 403 if the article is outside the key's tier (see below); 404 if the provider has no readable article; 503 if it cannot be fetched now |
 
 - **Key on the server only.** `GUARDIAN_API_KEY` is set in App Service settings (and in `server/.env` locally). Without it the feature is off and the endpoint returns an empty list. Requests that contain the key are never logged or returned in errors.
-- **Scheduled, not per visitor.** The server refreshes all six categories every `EXTERNAL_NEWS_REFRESH_MINUTES` (default 30, so 288 requests a day), and the category lists read the stored copies only. Opening an article that is no longer stored fetches it once, up to `EXTERNAL_NEWS_ON_DEMAND_DAILY_LIMIT` a day (default 150), so the refresh keeps most of the daily quota and the article page cannot be used to exhaust it.
+- **Scheduled, not per visitor.** The server refreshes all eight feeds (six categories plus the World and Australia home-page feeds) every `EXTERNAL_NEWS_REFRESH_MINUTES` (default 40, so 288 requests a day), and the category lists read the stored copies only. Opening an article that is no longer stored fetches it once, up to `EXTERNAL_NEWS_ON_DEMAND_DAILY_LIMIT` a day (default 150), so the refresh keeps most of the daily quota and the article page cannot be used to exhaust it.
 - **Open Platform terms.** Each article (headline, trail text, byline, body, thumbnail link, link to the original and publication time) is stored for less than 24 hours, then deleted. The article page shows the headline, byline and body unchanged, the copyright notice, a credit link to the original and "Powered by The Guardian". The terms ask for the official "Powered by The Guardian" logo; the pages show the attribution as text until the logo file is added. See the [data model](docs/architecture/data-model.md), Section 3.14.
 - **Free key tier.** The developer key only reaches recent Guardian articles; an older one answers HTTP 403 ("not permitted ... via your current user tier"), confirmed on 10/12/2026 with a 24/11/2026 article. Everything in the category lists is recent, so it opens in full on the portal. An older article reached another way (for example a link inside an article body) shows "This article can only be read on The Guardian" with a link to the original, and the same article is not requested again that day.
 - **Sanitised body.** The server keeps only text formatting, links, figures and `https` images (js-xss allow-list) before storing the body, and the browser cleans it again with DOMPurify before showing it. Scripts, iframes, embeds, styles and event handlers never reach the page.
-- **Category mapping.** Sports uses the Guardian `sport` section; Business, Technology and Travel use the sections of the same name; Entertainment uses `culture`; Health uses the `society/health` tag. Live blogs, galleries and other items with no article body are not listed. After setting a key, run `npm run news:check -w server` to confirm that every category returns headlines.
+- **Category mapping.** Sports uses the Guardian `sport` section; Business, Technology and Travel use the sections of the same name; Entertainment uses `culture`; Health uses the `society/health` tag; World uses `world` and Australia uses `australia-news` (home page only). Live blogs, galleries and other items with no article body are not listed. After setting a key, run `npm run news:check -w server` to confirm that every category returns headlines.
 
 ### Radio stations (T2.01)
 
@@ -291,7 +308,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (12/12/2026, `main` after T2.03 and the T1.20 audit fix): locally, `npm test` passes 371 server tests with 1 skipped, across 15 of 16 test suites, and 4 client tests (`client/src/lib/api.test.js`, Node's built-in test runner, run by the same command). CI also runs the MongoDB integration cases (13 after T2.15). The skipped test is the wrapper for those native MongoDB integration cases, which run in CI. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
+Current status (14/12/2026, after T2.05 and the T2.23 home page polish, Node 24): locally, `npm test` passes 536 server tests with 17 skipped, across 25 of 30 test suites (the 5 skipped suites need a database or Azurite and run only when their variables are set), and 36 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI also runs the MongoDB integration cases (13 after T2.15). The 17 skipped tests sit in the 5 integration suites: `auth`, `music` and `mediaReferences` run in CI (the last two against a MongoDB replica set), and `media` and `mediaRemoval` run only locally, with MongoDB and Azurite (`server/docs/media-setup.md`). Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
