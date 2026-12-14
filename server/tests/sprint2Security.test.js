@@ -109,3 +109,48 @@ test('T2.19 unavailable external article does not expose provider credentials', 
     controller.resetOnDemandBudget()
   }
 })
+
+const mongoose = require('mongoose')
+const references = require('../src/services/mediaReferences')
+function guardWrites() {
+  return [
+    jest.spyOn(Track, 'create'),
+    jest.spyOn(Track, 'findByIdAndUpdate'),
+    jest.spyOn(Track, 'findByIdAndDelete'),
+    jest.spyOn(Playlist, 'create'),
+    jest.spyOn(Playlist, 'findOneAndUpdate'),
+    jest.spyOn(Playlist, 'findOneAndDelete'),
+    jest.spyOn(mongoose.connection, 'transaction'),
+    jest.spyOn(references, 'withMediaReference'),
+    jest.spyOn(storage, 'generateReadUrl'),
+  ].map(spy => spy.mockImplementation(() => {throw new Error('Unexpected operation')}))
+}
+test.each([
+  ['reader','post','/api/tracks'],
+  ['editor','post','/api/tracks'],
+  ['reader','delete','/api/tracks/' + otherPlaylist],
+  ['editor','delete','/api/tracks/' + otherPlaylist],
+])('T2.19 %s denied track %s %s', async (role, method, path) => {
+  User.findById.mockResolvedValue({_id:userId, role})
+  const guards = guardWrites()
+  const response = await request(app)[method](path).set('Cookie',cookie()).set('Origin',origin)
+  expect(response.status).toBe(403)
+  guards.forEach(spy => expect(spy).not.toHaveBeenCalled())
+})
+test.each([
+  ['post','/api/tracks'],
+  ['patch','/api/tracks/' + otherPlaylist],
+  ['delete','/api/tracks/' + otherPlaylist],
+  ['post','/api/playlists'],
+  ['patch','/api/playlists/' + otherPlaylist],
+  ['delete','/api/playlists/' + otherPlaylist],
+  ['post','/api/media'],
+])('T2.19 missing and untrusted Origin denied %s %s', async (method,path) => {
+  User.findById.mockResolvedValue({_id:userId,role:path.includes('/playlists')?'reader':'admin'})
+  const guards = guardWrites()
+  const missing = await request(app)[method](path).set('Cookie',cookie())
+  const untrusted = await request(app)[method](path).set('Cookie',cookie()).set('Origin','https://untrusted.invalid')
+  expect(missing.status).toBe(403)
+  expect(untrusted.status).toBe(403)
+  guards.forEach(spy => expect(spy).not.toHaveBeenCalled())
+})
