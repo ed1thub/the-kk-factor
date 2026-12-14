@@ -84,12 +84,13 @@ jobs:
           done
           exit 1
 
-      - name: Run music and media reference integration tests
-        run: npm test -w server -- --runInBand tests/music.integration.test.js tests/mediaReferences.integration.test.js
+      - name: Run music, media reference and CMS integration tests
+        run: npm test -w server -- --runInBand tests/music.integration.test.js tests/mediaReferences.integration.test.js tests/cms.integration.test.js
         env:
           NODE_ENV: test
           RUN_MUSIC_INTEGRATION: '1'
           RUN_MEDIA_REFERENCE_INTEGRATION: '1'
+          RUN_CMS_INTEGRATION: '1'
 
       - name: Remove isolated MongoDB replica set
         if: always()
@@ -97,6 +98,19 @@ jobs:
 
       - name: Build client
         run: npm run build
+
+      # Last step: it reinstalls production dependencies only. Builds the same package as
+      # deploy.yml and loads the app from it, so a missing production dependency fails here
+      # (T2.10: #84 passed CI but crashed on staging with "Cannot find module 'jsdom'").
+      - name: Package API and check it loads
+        run: |
+          bash scripts/package-api.sh "$GITHUB_SHA"
+          cd api-package && node -e "require('./src/app')"
+        env:
+          NODE_ENV: production
+          # Dummy values: the app refuses to load with secrets under 64 characters.
+          JWT_ACCESS_SECRET: ci-package-check-access-secret-not-used-anywhere-0123456789abcdef
+          JWT_REFRESH_SECRET: ci-package-check-refresh-secret-not-used-anywhere-0123456789abcdef
 
   # Secret scanning (T1.25). Scans the full Git history, so a secret committed and
   # later deleted is still caught. Complements GitHub secret scanning and push protection,

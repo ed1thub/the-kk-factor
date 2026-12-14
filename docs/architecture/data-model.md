@@ -94,34 +94,188 @@ The seed script (T1.14) creates the six categories from Q2 in this order: Sports
 
 ### 3.5 Article
 
-The content fields are the seven agreed in Q3. The workflow fields come from Q1 (draft, preview, publish, unpublish), Q8 (breaking flag) and Q9 (publish times).
+The content fields are the seven agreed in Q3. The workflow fields
+come from Q1 (draft, preview, publish, unpublish), Q8 (breaking flag)
+and Q9 (publish times). T2.10 extends the model with editorial history,
+transactional article operations and protected CMS endpoints.
 
 | Field | Type | Rules | Source |
 | --- | --- | --- | --- |
-| `title` | String | Required | Q3 |
-| `summary` | String | Required | Q3 |
-| `content` | String | Required; rich-text HTML sanitised on the server before it is saved (US-07). The client also sanitises it before display (PR #58) | Q3 (body) |
-| `image` | Ref Media | Optional; an image file | Q3 |
-| `category` | Ref Category | Required | Q3 |
-| `author` | Ref User | Required; an Editor or Admin | Q3 |
-| `publishedAt` | Date | Set when the article is published; required when `status` is `published` | Q3 (publish date) |
-| `status` | String | `draft`, `scheduled`, `published` or `unpublished`; default `draft` | Q1, CMS workflow diagram |
-| `scheduledFor` | Date | The publish time an Editor sets; required when `status` is `scheduled` | Q9 |
-| `isBreaking` | Boolean | Default false; a published breaking article feeds the ticker and Breaking News page | Q8 |
+| `title` | String | Required; CMS input limited to 200 characters | Q3 |
+| `summary` | String | Required; CMS input limited to 500 characters | Q3 |
+| `content` | String | Required; rich-text HTML, limited to 50,000 characters before and after CMS sanitisation. Server-side DOMPurify sanitisation is applied during creation, content updates and publication. Content without meaningful text is rejected. The client also sanitises before display (PR #58). | Q3, US-07 |
+| `image` | Ref Media | Optional; active image reference or null | Q3, T2.12 |
+| `category` | Ref Category | Required; must reference an existing category | Q3 |
+| `author` | Ref User | Required; original authenticated creator. Preserved during subsequent edits. | Q3 |
+| `publishedAt` | Date | Required when published. Updated on publication and republication. | Q3 |
+| `status` | String | `draft`, `scheduled`, `published` or `unpublished`; default `draft` | Q1 |
+| `scheduledFor` | Date | Required when status is scheduled | Q9 |
+| `isBreaking` | Boolean | Default false; published breaking articles feed the ticker and Breaking News page | Q8 |
+| `lastEditedBy` | Ref User | User responsible for the latest recorded editorial action; null for legacy articles without history | T2.10 |
+| `editHistory` | Array of embedded objects | Server-controlled history containing the latest 50 editorial actions | T2.10 |
+| `createdAt` | Date | Automatically maintained by Mongoose | T2.10 |
+| `updatedAt` | Date | Automatically maintained by Mongoose | T2.10 |
 
-Status changes follow `cms-editorial-workflow.png`. A draft is published at once or scheduled. The scheduler publishes a scheduled article within one minute of `scheduledFor` and sets `publishedAt`. An Admin can unpublish any article, which hides it and lets it be edited again as a draft.
+#### Editorial history
 
-How the stored article maps to the `Article` schema in the contract:
+Each editorial history entry contains:
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `user` | Ref User | Required; authenticated user responsible for the action |
+| `action` | String | `created`, `edited`, `published`, `scheduled` or `unpublished` |
+| `at` | Date | Required; server-controlled action timestamp |
+| `fields` | Array of String | Names of recorded article fields, without previous content values |
+
+Article changes, lastEditedBy and history entries are persisted
+atomically. Only the latest 50 history entries are retained in
+insertion order. Unchanged edit requests do not create additional
+history entries. Clients cannot directly modify editorial history,
+the original author or publication workflow fields.
+
+#### Editorial workflow
+
+| Operation | Allowed roles | Status transition |
+| --- | --- | --- |
+| Create | Admin, Editor | New article to draft |
+| Edit | Admin, Editor | Existing status preserved |
+| Preview | Admin, Editor | No status change |
+| Publish | Admin, Editor | Draft to published |
+| Republish | Admin, Editor | Unpublished to published |
+| Unpublish | Admin | Published to unpublished |
+| Permanent deletion | Admin | Draft, scheduled or unpublished article removed |
+
+Publication sets publishedAt to the current server timestamp and
+clears scheduledFor. Unpublishing retains the previous publishedAt
+timestamp and makes the article unavailable through public endpoints.
+Republishing records a new publication timestamp.
+
+Editors and Admins may edit articles created by other authorised
+users. The original author is preserved.
+
+Permanent deletion of a published article is rejected with 409
+Conflict. An Admin must unpublish it first.
+
+Scheduled publication and its automatic execution remain within
+T3.07. Manual publication of scheduled articles is not supported by
+the current T2.10 workflow.
+
+#### Transactional media references
+
+Article creation with an image uses the shared withMediaReference
+service introduced in T2.12.
+
+Image assignment, replacement and removal use the shared media
+write guard within a MongoDB transaction. Replacement protects
+both the previous and new image references. Failed operations roll
+back article changes, editorial history and media guard updates.
+
+Permanent article deletion releases the image reference in the
+same transaction without deleting the Media record or Blob Storage
+file.
+
+The referenceVersion field is a concurrency guard, not a reference
+counter. MongoDB transactions require a replica set or another
+transaction-capable deployment.
+
+A missing or invalid existing Media reference may prevent image
+replacement, image removal or article deletion. Such legacy
+records require controlled repair.
+
+#### Deletion audit logging
+
+Successful permanent deletions produce a structured server log
+containing the event name, administrator ID, article ID and UTC
+timestamp.
+
+The event name is `cms.article.deleted`. Logging occurs after
+the database transaction commits. Failed deletion attempts do
+not produce successful deletion log entries.
+
+Article content, signed URLs and authentication credentials are
+not included. The embedded editorial history is removed when
+the article is permanently deleted. The server log is not a
+transactional or durable audit database.
+
+#### Public API mapping
 
 | Contract field | Comes from |
 | --- | --- |
 | `id` | `_id` |
 | `title`, `summary`, `content`, `publishedAt` | Same fields |
-| `category` | The referenced Category (`id`, `name`, `slug`) |
-| `author` | The referenced User's `name`, or `The KK Factor` if the account is missing. The contract returns a name, not an email or ID |
-| `imageUrl` | A temporary read-only SAS URL for an active image, or null if no image is available or signing fails |
+| `category` | Referenced Category containing id, name and slug |
+| `author` | Referenced User name, or The KK Factor when unavailable |
+| `imageUrl` | Temporary read-only SAS URL for an active image, or null when unavailable |
+| `isBreaking` | Stored breaking-news flag |
 
-The public endpoints return only articles whose `status` is `published`. `isBreaking` was added to the article response, with a `breaking=true` filter, in T1.21 so the Breaking News page and ticker can use the live API. `status` and `scheduledFor` are added to the contract when the CMS API (T2.10) is built, and the real-time breaking-news events arrive with T3.05.
+Public endpoints return only articles whose status is published.
+Editorial history and lastEditedBy are not exposed through
+the public article contract.
+
+The breaking=true filter was introduced in T1.21. Real-time
+breaking-news events remain within T3.05.
+
+#### Protected CMS API mapping
+
+The protected CmsArticle schema additionally exposes status,
+scheduledFor, createdAt, updatedAt, lastEditedBy and editHistory.
+
+The CMS response contains the Media ObjectId as image, rather
+than a signed URL. Category and author are populated objects,
+or null when the referenced record is unavailable. User email
+addresses and authentication information are not exposed.
+
+CMS article listings use updatedAt descending and article ID
+descending for stable pagination.
+
+#### Implementation status
+
+All eight protected CMS HTTP operations are implemented in T2.10
+and verified through real MongoDB integration tests.
+
+| Method | Endpoint | Allowed roles |
+| --- | --- | --- |
+| GET | `/api/admin/articles` | Admin, Editor |
+| GET | `/api/admin/articles/:id` | Admin, Editor |
+| GET | `/api/admin/articles/:id/preview` | Admin, Editor |
+| POST | `/api/admin/articles` | Admin, Editor |
+| PATCH | `/api/admin/articles/:id` | Admin, Editor |
+| POST | `/api/admin/articles/:id/publish` | Admin, Editor |
+| POST | `/api/admin/articles/:id/unpublish` | Admin |
+| DELETE | `/api/admin/articles/:id` | Admin |
+
+All CMS operations require an authenticated session and appropriate
+role permissions. Write operations additionally enforce Origin
+validation.
+
+#### Server-side HTML sanitisation
+
+T2.10 integrates the shared HTML sanitisation utility from T2.11.
+The backend uses DOMPurify with jsdom to remove unsafe HTML while
+preserving permitted rich-text formatting.
+
+The CMS-specific sanitisation helper additionally rejects content
+without meaningful text and enforces the 50,000-character limit
+after sanitisation.
+
+Creation and content updates sanitise supplied HTML before
+persistence. Publication sanitises existing article content inside
+the same database transaction as the status transition and
+editorial history update.
+
+If sanitisation changes existing content during publication,
+the content field is included in the recorded editorial history.
+If the resulting content is invalid, publication is rejected
+without changing the article.
+
+Existing legacy records are not migrated automatically by this
+operation.
+
+The server implementation has been verified locally using Node 24,
+DOMPurify 3.5.1 and jsdom 31.3.0. Dependency alignment with T2.11
+and final peer and security reviews remain required before merge.
+
+Automatic scheduled publication remains within T3.07.
 
 ### 3.6 Media (implemented in T2.12)
 
