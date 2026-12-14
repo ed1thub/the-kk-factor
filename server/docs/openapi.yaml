@@ -1003,6 +1003,265 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /tracks:
+    get:
+      summary: GET tracks
+      operationId: getTrackCollection
+      description: Returns at most 100 items in ID order.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: POST tracks
+      operationId: postTrackCollection
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackCreate'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Media service unavailable
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /tracks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+    get:
+      summary: GET tracks by ID
+      operationId: getTrackById
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      summary: PATCH tracks by ID
+      operationId: patchTrackById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackUpdate'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Media service unavailable
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: DELETE tracks by ID
+      operationId: deleteTrackById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [admin]
+      description: Requires an allowlisted Origin header.
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /playlists:
+    get:
+      summary: GET playlists
+      operationId: getPlaylistCollection
+      description: Returns at most 100 items in ID order.
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: POST playlists
+      operationId: postPlaylistCollection
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaylistCreate'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /playlists/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+    get:
+      summary: GET playlists by ID
+      operationId: getPlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      summary: PATCH playlists by ID
+      operationId: patchPlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaylistUpdate'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Playlist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: DELETE playlists by ID
+      operationId: deletePlaylistById
+      security:
+        - accessCookie: []
+      x-allowed-roles: [reader]
+      description: Requires an allowlisted Origin header.
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
 
   parameters:
@@ -1041,6 +1300,12 @@ components:
         Only the SHA-256 token hash, not the raw token, is stored in MongoDB.
 
   schemas:
+    TrackCreate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"required":["title","artist","audio","licence"]}
+    TrackUpdate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"minProperties":1}
+    Track: {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}},"audioUrl":{"type":"string","nullable":true,"format":"uri"}}}
+    PlaylistCreate: {"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","minLength":1,"maxLength":100},"tracks":{"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"}}},"required":["name"]}
+    PlaylistUpdate: {"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","minLength":1,"maxLength":100},"tracks":{"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"}}},"minProperties":1}
+    Playlist: {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"name":{"type":"string","minLength":1,"maxLength":100},"tracks":{"type":"array","maxItems":100,"items":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"}}}}
 
     Health:
       type: object
