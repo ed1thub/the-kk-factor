@@ -50,6 +50,7 @@ export default function Header() {
           ) : user ? (
             <>
               <span className="account-name">Welcome, {user.name}</span>
+              {["admin", "editor"].includes(user.role) && <Link to="/admin">CMS</Link>}
 
               <button
                 type="button"

@@ -1,0 +1,11 @@
+.cms-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; padding: 24px; max-width: 1280px; margin: auto; }
+.cms-sidebar { border: 1px solid #999; padding: 16px; align-self: start; overflow-wrap: anywhere; }
+.cms-sidebar nav { display: flex; flex-direction: column; gap: 8px; }
+.cms-sidebar a, .cms-tiles a { display: block; padding: 12px; border: 1px solid #999; color: inherit; }
+.cms-sidebar a[aria-current="page"] { font-weight: bold; text-decoration: underline; }
+.cms-content { min-width: 0; overflow-wrap: anywhere; }
+.cms-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 20px 0; }
+.cms-shell :focus-visible { outline: 3px solid #2463a6; outline-offset: 3px; }
+.cms-skip { position: absolute; left: 12px; top: -100px; padding: 12px; background: white; color: black; z-index: 100; }
+.cms-skip:focus { top: 12px; }
+@media (max-width: 650px) { .cms-shell { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 16px; } }
