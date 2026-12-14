@@ -25,3 +25,38 @@ test('OpenAPI contract parses and contains all music operations', () => {
   checkRefs(spec)
   expect(unresolved).toEqual([])
 })
+
+test('OpenAPI contract contains all T2.10 CMS operations', () => {
+  const spec = yaml.load(
+    fs.readFileSync(
+      path.join(__dirname, '../docs/openapi.yaml'),
+      'utf8',
+    ),
+  )
+
+  const operations = [
+    ['/admin/articles', 'get', 200],
+    ['/admin/articles', 'post', 201],
+    ['/admin/articles/{id}', 'get', 200],
+    ['/admin/articles/{id}', 'patch', 200],
+    ['/admin/articles/{id}', 'delete', 204],
+    ['/admin/articles/{id}/preview', 'get', 200],
+    ['/admin/articles/{id}/publish', 'post', 200],
+    ['/admin/articles/{id}/unpublish', 'post', 200],
+  ]
+
+  for (const [route, method, status] of operations) {
+    const operation = spec.paths[route][method]
+
+    expect(operation).toBeDefined()
+    expect(operation.responses[String(status)]).toBeDefined()
+    expect(operation.security).toEqual([{ accessCookie: [] }])
+
+    const adminOnly =
+      method === 'delete' || route.endsWith('/unpublish')
+
+    expect(operation['x-allowed-roles']).toEqual(
+      adminOnly ? ['admin'] : ['admin', 'editor'],
+    )
+  }
+})
