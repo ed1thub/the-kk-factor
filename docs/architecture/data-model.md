@@ -272,7 +272,7 @@ Existing legacy records are not migrated automatically by this
 operation.
 
 The server implementation has been verified locally using Node 24,
-DOMPurify 3.5.1 and jsdom 29.1.1. Dependency alignment with T2.11
+DOMPurify 3.5.1 and jsdom 31.3.0. Dependency alignment with T2.11
 and final peer and security reviews remain required before merge.
 
 Automatic scheduled publication remains within T3.07.
