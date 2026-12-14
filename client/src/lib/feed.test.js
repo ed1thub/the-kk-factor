@@ -130,6 +130,11 @@ test('no story appears twice across the page', () => {
   assert.equal(home.world.length, 2)
 })
 
+test('the Australia box takes 3 stories, so it lines up with the Sports box', () => {
+  const home = pickHome({ feeds: fullFeeds(6), portal: [] })
+  assert.equal(home.australia.length, 3)
+})
+
 test('top has one story per feed, newest first', () => {
   const home = pickHome({ feeds: fullFeeds(2, 1), portal: [] })
   assert.equal(home.top.length, 8)

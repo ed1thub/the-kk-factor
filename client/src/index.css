@@ -124,9 +124,9 @@ a {
   margin: 0 0 14px;
   font-family: var(--serif);
   font-size: clamp(36px, 4vw, 65px);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.04;
-  letter-spacing: -.035em;
+  letter-spacing: -.02em;
 }
 
 /* Same serif as every other headline. Sized so the longest Guardian headline (about
@@ -206,7 +206,7 @@ article:hover .article-image img {
   margin: 0;
   font-family: var(--serif);
   font-size: clamp(24px, 2.2vw, 34px);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.12;
 }
 
@@ -751,9 +751,9 @@ input:focus-visible {
   margin: 20px 0;
   font-family: var(--serif);
   font-size: clamp(38px, 6vw, 76px);
-  font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -.035em;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -.02em;
   overflow-wrap: anywhere;
 }
 
@@ -963,25 +963,79 @@ input:focus-visible {
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  /* Australia and Sports share a row, so their tops line up. */
   grid-template-areas:
-    "top mid panels"
-    "australia mid panels"
+    "top business panels"
+    "australia sports panels"
     "world world world"
     "cats cats cats";
-  /* Spare height from the taller middle or right column goes below Australia, not above it. */
-  grid-template-rows: auto 1fr auto auto;
   gap: 20px;
   align-items: start;
 }
 
 .home-top { grid-area: top; min-width: 0; }
-.home-mid { grid-area: mid; display: grid; gap: 20px; align-content: start; }
+.home-mid { display: contents; }
+.home-business { grid-area: business; }
+.home-sports { grid-area: sports; }
 .home-australia { grid-area: australia; }
 .home-world { grid-area: world; }
 .home-cats { grid-area: cats; }
 .home-panels { grid-area: panels; display: grid; gap: 20px; }
 
 .home-grid > * { min-width: 0; }
+
+/* Business, Sports and World headlines share one size, small enough that a long
+   Guardian headline stays within three lines in the narrow middle column. */
+.home-grid .secondary-story h3 {
+  font-size: clamp(17px, 1.6vw, 24px);
+}
+
+/* Desktop: Business shares a row with the taller top stories. Its picture takes the
+   spare height, so Sports and Australia start on the same line with no gap above. */
+@media (min-width: 1001px) {
+  .home-business {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-business .secondary-story,
+  .home-business .article-link {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  /* Grows from its normal 3:2 height, never shrinks below it. */
+  .home-business .image-frame {
+    flex: 1 0 auto;
+  }
+
+  .home-business .image-frame img {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  /* Australia and Sports end on the same rule: both fill their shared row, the Sports
+     card's bottom rule moves to the row's end and the Australia stories spread out. */
+  .home-australia,
+  .home-sports {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-sports .secondary-story {
+    flex: 1;
+    margin-bottom: 0;
+  }
+
+  .home-australia .headline-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}
 
 .headline-list {
   margin: 0;
@@ -991,6 +1045,14 @@ input:focus-visible {
 
 .headline-list a {
   color: inherit;
+}
+
+/* Story headlines are bold. The serif ships one weight, so the browser thickens it;
+   a real bold face is about 40 per cent wider and broke the three-line fit. */
+.headline-list a span {
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .headline-list li {
@@ -1066,8 +1128,21 @@ input:focus-visible {
       "panels panels";
   }
 
-  .home-panels,
   .home-mid {
+    grid-area: mid;
+    display: grid;
+    gap: 20px;
+    align-content: start;
+  }
+
+  .home-business,
+  .home-sports {
+    grid-area: auto;
+  }
+
+  .home-panels,
+  .home-mid,
+  .world-grid {
     grid-template-columns: 1fr 1fr;
   }
 }

@@ -91,7 +91,7 @@ export function pickHome({ feeds, portal }) {
   const business = take(pools.business, 1)[0] ?? null
   const sports = take(pools.sports, 1)[0] ?? null
   const top = HOME_FEEDS.flatMap((f) => take(pools[f], 1)).sort(newestFirst)
-  const australia = take(pools.australia, 4)
+  const australia = take(pools.australia, 3)
   const world = take(pools.world, 6)
   const byCategory = categories.map((c) => ({ slug: c.slug, name: c.name, items: take(pools[c.slug], 3) }))
   return { business, sports, top, australia, world, byCategory }
