@@ -10,6 +10,7 @@ const radioRoutes = require('./radioRoutes')
 
 // Mounts every API route under /api.
 const router = Router()
+router.use('/weather', require('./weatherRoutes'))
 
 router.use('/health', healthRoutes)
 router.use('/auth', authRoutes)

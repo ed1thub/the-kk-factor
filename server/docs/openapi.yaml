@@ -40,6 +40,46 @@ tags:
     description: Protected image and audio upload, listing and signed retrieval (T2.12)
 
 paths:
+  /weather:
+    get:
+      summary: Current temperature, Melbourne by default
+      operationId: getWeather
+      parameters:
+        - name: lat
+          in: query
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: lon
+          in: query
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+      description: Supply both coordinates or neither. Coordinates are rounded for privacy.
+      responses:
+        '200':
+          description: Current weather from Open-Meteo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [temperatureC, weatherCode, source]
+                properties:
+                  temperatureC:
+                    type: number
+                  weatherCode:
+                    type: integer
+                  source:
+                    type: string
+        '400':
+          description: Invalid coordinates
+        '429':
+          description: Weather request budget exhausted
+        '503':
+          description: Weather provider unavailable
+
 
   /health:
     get:

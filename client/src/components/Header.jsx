@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import Menu from "./Menu";
+import WeatherWidget from "./WeatherWidget";
 import { categories } from "../data/categories";
 import { useAuth } from "../context/AuthContext";
 
@@ -39,10 +40,7 @@ export default function Header() {
       <div className="utility-bar">
         <span>{today}</span>
 
-        <span className="weather-slot">
-          Melbourne <span aria-hidden="true">--°</span>
-          <span className="visually-hidden">weather, coming soon</span>
-        </span>
+        <WeatherWidget />
 
         <div className="account-controls">
           {loading ? (
