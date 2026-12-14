@@ -195,3 +195,19 @@ test.each([
   const response = await request(app)[method](path).set('Cookie',cookie()).set('Origin',origin)
   expect(response.status).toBe(403)
 })
+
+const { sanitizeCmsContent } = require('../src/utils/sanitizeCmsContent')
+test.each([
+  ['<p>Safe <strong>text</strong></p><script>testMarker()</script>', /<script/i],
+  ['<p onclick="testMarker()">Safe <strong>text</strong></p>', /onclick/i],
+  ['<p>Safe <strong>text</strong><a href="javascript:testMarker()">link</a></p>', /javascript:/i],
+  ['<p>Safe <strong>text</strong></p><svg onload="testMarker()"></svg>', /onload/i],
+])('T2.19 CMS sanitizer removes unsafe markup %s', (html, forbidden) => {
+  const cleaned = sanitizeCmsContent(html)
+  expect(cleaned).not.toMatch(forbidden)
+  expect(cleaned).toContain('<strong>text</strong>')
+  expect(cleaned).toContain('Safe')
+})
+test('T2.19 rejects script-only CMS content', () => {
+  expect(() => sanitizeCmsContent('<script>testMarker()</script>')).toThrow(/empty after sanitisation/i)
+})
