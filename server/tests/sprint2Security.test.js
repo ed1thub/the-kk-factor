@@ -68,3 +68,44 @@ test.each(['reader','editor'])('T2.19 %s cannot modify tracks', async role => {
   expect(response.status).toBe(403)
   expect(update).not.toHaveBeenCalled()
 })
+
+const ExternalArticle = require('../src/models/ExternalArticle')
+const guardian = require('../src/services/guardianClient')
+
+test.each([
+  '/api/external-news?limit=51',
+  '/api/external-news?limit=1&limit=2',
+  '/api/external-news?category=invalid-category',
+  '/api/external-news/article?id=https%3A%2F%2Fexample.invalid',
+])('T2.19 rejects invalid external news input %s', async path => {
+  const lookup = jest.spyOn(ExternalArticle, 'find').mockImplementation(() => {throw new Error('Unexpected lookup')})
+  const detail = jest.spyOn(ExternalArticle, 'findOne').mockImplementation(() => {throw new Error('Unexpected lookup')})
+  const upstream = jest.spyOn(guardian, 'fetchArticle').mockImplementation(() => {throw new Error('Unexpected provider call')})
+  const response = await request(app).get(path)
+  expect(response.status).toBe(400)
+  expect(lookup).not.toHaveBeenCalled()
+  expect(detail).not.toHaveBeenCalled()
+  expect(upstream).not.toHaveBeenCalled()
+})
+test('T2.19 unavailable external article does not expose provider credentials', async () => {
+  const previousKey = env.guardianApiKey
+  const previousLimit = env.externalNewsOnDemandDailyLimit
+  const controller = require('../src/controllers/externalNewsController')
+  const marker = 'synthetic-provider-marker'
+  try {
+    env.guardianApiKey = marker
+    env.externalNewsOnDemandDailyLimit = 1
+    controller.resetOnDemandBudget()
+    jest.spyOn(ExternalArticle, 'findOne').mockReturnValue({sort: () => ({lean: async () => null})})
+    jest.spyOn(guardian, 'fetchArticle').mockRejectedValue(new guardian.GuardianError('Provider unavailable'))
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const response = await request(app).get('/api/external-news/article').query({id:'technology/2026/dec/09/headline'})
+    expect(response.status).toBe(503)
+    expect(response.text).not.toContain(marker)
+    expect(response.body).toEqual({error:'This article is not available right now'})
+  } finally {
+    env.guardianApiKey = previousKey
+    env.externalNewsOnDemandDailyLimit = previousLimit
+    controller.resetOnDemandBudget()
+  }
+})
