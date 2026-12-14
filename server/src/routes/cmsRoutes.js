@@ -25,6 +25,7 @@ const {
 const {
   createCmsArticle,
   updateCmsArticle,
+  publishCmsArticle,
   unpublishCmsArticle,
   deleteCmsArticle,
 } = require('../controllers/cmsWriteController')
@@ -75,7 +76,14 @@ router.patch(
   validateUpdateArticle,
   updateCmsArticle,
 )
-
+// Publish a draft or unpublished article.
+// Admin and Editor only.
+router.post(
+  '/:id/publish',
+  validateOrigin,
+  validateArticleId,
+  publishCmsArticle,
+)
 // Unpublish a published article.
 // Admin only.
 router.post(

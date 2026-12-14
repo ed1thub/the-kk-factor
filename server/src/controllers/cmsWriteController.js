@@ -13,6 +13,7 @@ const {
 } = require('../services/articleEditing')
 
 const {
+  publishArticle,
   unpublishArticle,
 } = require('../services/articleWorkflow')
 
@@ -90,7 +91,19 @@ async function updateCmsArticle(req, res) {
     await populateCmsResponse(article),
   )
 }
+// POST /api/admin/articles/:id/publish
+async function publishCmsArticle(req, res) {
+  res.set('Cache-Control', 'no-store')
 
+  const article = await publishArticle(
+    req.params.id,
+    req.user._id,
+  )
+
+  return res.status(200).json(
+    await populateCmsResponse(article),
+  )
+}
 // POST /api/admin/articles/:id/unpublish
 async function unpublishCmsArticle(req, res) {
   res.set('Cache-Control', 'no-store')
@@ -120,6 +133,7 @@ async function deleteCmsArticle(req, res) {
 module.exports = {
   createCmsArticle,
   updateCmsArticle,
+  publishCmsArticle,
   unpublishCmsArticle,
   deleteCmsArticle,
 }

@@ -1,6 +1,10 @@
 const Article = require('../models/Article')
 
 const {
+  sanitizeCmsContent,
+} = require('../utils/sanitizeCmsContent')
+
+const {
   articleError,
 } = require('./articleService')
 
@@ -96,9 +100,24 @@ async function applyArticleTransition(
         )
       }
 
+      const update = {
+       ...transition.update,
+        $set: {
+       ...transition.update.$set,
+        },
+      }
+
+      if (action === 'published') {
+        const content = sanitizeCmsContent(article.content)
+
+        if (content !== article.content) {
+         update.$set.content = content
+        }
+      }
+
       const fields = getChangedWorkflowFields(
         article,
-        transition.update.$set,
+        update.$set,
       )
 
       const entry = buildHistoryEntry(
@@ -111,7 +130,7 @@ async function applyArticleTransition(
       const updated = await Article.findOneAndUpdate(
         filter,
         withArticleHistory(
-          transition.update,
+          update,
           entry,
         ),
         {

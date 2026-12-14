@@ -2496,3 +2496,232 @@ test('CMS write endpoints reject invalid references and protected fields', async
     await Article.deleteOne({ _id: article._id })
   }
 })
+
+test('Editor can publish a draft through HTTP', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const response = await authenticatedWrite(
+      'post',
+      `${basePath}/${article._id}/publish`,
+      'editor',
+    )
+
+    assert.equal(response.status, 200)
+    assert.equal(response.body.status, 'published')
+    assert.ok(response.body.publishedAt)
+    assert.equal(response.body.scheduledFor, null)
+    assert.equal(response.body.lastEditedBy, String(users.editor))
+    assert.equal(response.body.editHistory.length, 2)
+    assert.equal(response.body.editHistory[1].action, 'published')
+    assert.equal(response.headers['cache-control'], 'no-store')
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.status, 'published')
+
+    const visible = await request(app).get(
+      `${publicPath}/${article._id}`,
+    )
+
+    assert.equal(visible.status, 200)
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Publication sanitises legacy content and rejects empty unsafe content', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody({
+      content: '<p onclick="alert(1)">Safe content</p><script>alert(1)</script>',
+    }),
+    users.editor,
+  )
+
+  const unsafe = await persistSanitisedDraft(
+    validDraftBody({
+      content: '<script>alert(1)</script>',
+    }),
+    users.editor,
+  )
+
+  try {
+    const published = await authenticatedWrite(
+      'post',
+      `${basePath}/${article._id}/publish`,
+      'admin',
+    )
+
+    assert.equal(published.status, 200)
+    assert.equal(published.body.content, '<p>Safe content</p>')
+
+    assert.ok(
+      published.body.editHistory[1].fields.includes('content'),
+    )
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.status, 'published')
+    assert.equal(stored.content, '<p>Safe content</p>')
+
+    const rejected = await authenticatedWrite(
+      'post',
+      `${basePath}/${unsafe._id}/publish`,
+      'editor',
+    )
+
+    assert.equal(rejected.status, 400)
+
+    const unchanged = await Article.findById(
+      unsafe._id,
+    ).lean()
+
+    assert.equal(unchanged.status, 'draft')
+    assert.equal(unchanged.publishedAt, null)
+    assert.equal(unchanged.content, unsafe.content)
+    assert.equal(unchanged.editHistory.length, 1)
+
+    const hidden = await request(app).get(
+      `${publicPath}/${unsafe._id}`,
+    )
+
+    assert.equal(hidden.status, 404)
+  } finally {
+    await Article.deleteMany({
+      _id: { $in: [article._id, unsafe._id] },
+    })
+  }
+})
+
+test('Publication enforces authentication roles and Origin protection', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  const path = `${basePath}/${article._id}/publish`
+
+  try {
+    const reader = await authenticatedWrite(
+      'post',
+      path,
+      'reader',
+    )
+
+    assert.equal(reader.status, 403)
+
+    const revoked = await authenticatedWrite(
+      'post',
+      path,
+      'revoked',
+    )
+
+    assert.equal(revoked.status, 401)
+
+    const unauthenticated = await request(app)
+      .post(path)
+      .set('Origin', env.clientOrigins[0])
+
+    assert.equal(unauthenticated.status, 401)
+
+    const missingOrigin = await request(app)
+      .post(path)
+      .set('Cookie', `accessToken=${tokens.editor}`)
+
+    assert.equal(missingOrigin.status, 403)
+
+    const forbiddenOrigin = await request(app)
+      .post(path)
+      .set('Cookie', `accessToken=${tokens.editor}`)
+      .set('Origin', 'https://untrusted.example.invalid')
+
+    assert.equal(forbiddenOrigin.status, 403)
+
+    const stored = await Article.findById(
+      article._id,
+    ).lean()
+
+    assert.equal(stored.status, 'draft')
+    assert.equal(stored.publishedAt, null)
+    assert.equal(stored.editHistory.length, 1)
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
+
+test('Publication rejects invalid transitions and supports republication through HTTP', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  const path = `${basePath}/${article._id}/publish`
+
+  try {
+    const invalid = await authenticatedWrite(
+      'post',
+      `${basePath}/invalid-id/publish`,
+      'editor',
+    )
+
+    assert.equal(invalid.status, 400)
+
+    const missingId = String(new mongoose.Types.ObjectId())
+
+    const missing = await authenticatedWrite(
+      'post',
+      `${basePath}/${missingId}/publish`,
+      'editor',
+    )
+
+    assert.equal(missing.status, 404)
+
+    const first = await authenticatedWrite(
+      'post',
+      path,
+      'editor',
+    )
+
+    assert.equal(first.status, 200)
+
+    const duplicate = await authenticatedWrite(
+      'post',
+      path,
+      'editor',
+    )
+
+    assert.equal(duplicate.status, 409)
+
+    const unpublished = await authenticatedWrite(
+      'post',
+      `${basePath}/${article._id}/unpublish`,
+      'admin',
+    )
+
+    assert.equal(unpublished.status, 200)
+    assert.equal(unpublished.body.status, 'unpublished')
+
+    const republished = await authenticatedWrite(
+      'post',
+      path,
+      'admin',
+    )
+
+    assert.equal(republished.status, 200)
+    assert.equal(republished.body.status, 'published')
+
+    assert.deepEqual(
+      republished.body.editHistory.map(entry => entry.action),
+      ['created', 'published', 'unpublished', 'published'],
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
+  }
+})
