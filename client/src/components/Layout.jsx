@@ -11,7 +11,7 @@ import AdminShell from "./AdminShell";
 function SiteLayout() {
   const { pathname } = useLocation();
   const auth = useAuth();
-  const cms = pathname === "/admin" || pathname.startsWith("/admin/");
+  const cms = /^\/admin(?:\/|$)/i.test(pathname);
   const access = adminAccess(auth);
   if (cms && access === "allowed") return <AdminShell />;
   return (
