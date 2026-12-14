@@ -31,6 +31,7 @@ const env = {
   // External news (T2.22). The Guardian Open Platform developer key is set in App Service
   // settings on Azure and in server/.env locally. It is only ever used on the server.
   // Without a key the external news feature stays off and the API serves an empty list.
+  weatherProviderUrl: process.env.WEATHER_PROVIDER_URL || 'https://api.open-meteo.com/v1/forecast',
   guardianApiKey: process.env.GUARDIAN_API_KEY || '',
 
   // How often the server refreshes external headlines, in minutes (minimum 15).
