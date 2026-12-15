@@ -1,0 +1,33 @@
+name: Weather browser checks
+on:
+  pull_request:
+    paths:
+      - 'client/**'
+      - '.github/workflows/t2-25-browser.yml'
+permissions:
+  contents: read
+jobs:
+  weather-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm install --prefix /tmp/weather-browser --no-save --package-lock=false playwright@1.58.2
+      - run: /tmp/weather-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: npm run build
+      - run: |
+          npm run preview -- --host localhost --port 4173 > /tmp/weather-preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4173 >/dev/null; then break; fi
+            sleep 1
+          done
+          NODE_PATH=/tmp/weather-browser/node_modules node e2e/weather.cjs
