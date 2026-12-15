@@ -11,14 +11,7 @@ export default function Header() {
   const [logoutError, setLogoutError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const [today] = useState(() =>
-    new Date().toLocaleDateString("en-AU", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    })
-  );
+  const [today] = useState(() => new Date());
 
   async function handleLogout() {
     setLogoutError("");
@@ -38,9 +31,12 @@ export default function Header() {
     <>
     <header className="site-header">
       <div className="utility-bar">
-        <span>{today}</span>
-
         <WeatherWidget />
+
+        <span className="today">
+          <span className="today-weekday">{today.toLocaleDateString("en-AU", { weekday: "long" })}</span>{" "}
+          {today.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}
+        </span>
 
         <div className="account-controls">
           {loading ? (
