@@ -23,10 +23,10 @@ test('HTTP weather cache hits avoid provider calls', async () => {
   expect((await request(app).get('/api/weather')).body.temperatureC).toBe(21)
   expect(fetch).toHaveBeenCalledTimes(1)
 })
-test('HTTP weather reports day and night', async () => {
+test('HTTP weather reports day, night and wind', async () => {
   expect((await request(app).get('/api/weather')).body.isDay).toBe(true)
-  fetch.mockResolvedValue({ok:true,json:async () => ({current:{temperature_2m:17,weather_code:0,is_day:0}})})
-  expect((await request(app).get('/api/weather?lat=1&lon=0')).body.isDay).toBe(false)
+  fetch.mockResolvedValue({ok:true,json:async () => ({current:{temperature_2m:17,weather_code:0,is_day:0,wind_speed_10m:35}})})
+  expect((await request(app).get('/api/weather?lat=1&lon=0')).body).toMatchObject({isDay:false,windKmh:35})
 })
 test('HTTP weather provider failure is sanitized', async () => {
   fetch.mockRejectedValue(new Error('private upstream detail'))

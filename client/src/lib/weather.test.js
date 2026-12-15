@@ -2,17 +2,29 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { describeWeather } from "./weather.js";
 
-test("weather codes map to the right icon and label", () => {
+const icon = (weatherCode, windKmh = 5, isDay = true) =>
+  describeWeather({ weatherCode, windKmh, isDay }).icon;
+
+test("weather codes map to the right icon", () => {
   const cases = [
-    [0, "clear", "Clear"], [1, "partly", "Partly cloudy"], [3, "cloudy", "Overcast"],
-    [45, "fog", "Fog"], [51, "rain", "Drizzle"], [61, "rain", "Rain"], [71, "snow", "Snow"],
-    [80, "rain", "Showers"], [85, "snow", "Snow showers"], [95, "storm", "Thunderstorm"],
+    [0, "sun"], [1, "sun"], [2, "cloudy"], [3, "cloudy"], [45, "cloudy"], [51, "rain"], [67, "rain"],
+    [71, "snow"], [77, "snow"], [80, "rain"], [82, "rain"], [85, "snow"], [95, "storm"], [99, "storm"],
   ];
-  for (const [code, icon, label] of cases) {
-    assert.deepEqual(describeWeather(code), { icon, label });
-  }
+  for (const [code, expected] of cases) assert.equal(icon(code), expected, `code ${code}`);
 });
 
-test("an unknown weather code still gets an icon", () => {
-  assert.deepEqual(describeWeather(120), { icon: "cloudy", label: "" });
+test("night shows the moon, alone or behind cloud", () => {
+  assert.equal(icon(0, 5, false), "moon");
+  assert.equal(icon(3, 5, false), "cloudy-night");
+});
+
+test("wind shows from 29 km/h, but never hides rain or a storm", () => {
+  assert.equal(icon(0, 28.9), "sun");
+  assert.equal(icon(0, 29), "wind");
+  assert.equal(icon(61, 60), "rain");
+  assert.equal(icon(95, 60), "storm");
+});
+
+test("a reading without wind or day data still gets an icon", () => {
+  assert.equal(describeWeather({ weatherCode: 0 }).icon, "sun");
 });

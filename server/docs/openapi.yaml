@@ -80,6 +80,9 @@ paths:
                   isDay:
                     type: boolean
                     description: False between sunset and sunrise at the location
+                  windKmh:
+                    type: number
+                    description: Wind speed 10 m above ground, when the provider reports it
                   source:
                     type: string
         '400':

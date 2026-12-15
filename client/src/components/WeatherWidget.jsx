@@ -4,7 +4,7 @@ import { describeWeather } from "../lib/weather";
 import WeatherIcon from "./WeatherIcon";
 
 const MELBOURNE = { label: "Melbourne", query: "" };
-const NO_LOCATION = "Location unavailable. Keeping current weather.";
+const NO_LOCATION = "Location unavailable";
 
 export default function WeatherWidget() {
   const [location, setLocation] = useState(MELBOURNE);
@@ -41,62 +41,33 @@ export default function WeatherWidget() {
     }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 });
   }
 
-  const loading = reading?.location !== location;
   const data = reading?.data;
   const place = (reading?.location ?? location).label;
-  const { icon, label } = data ? describeWeather(data.weatherCode) : { icon: "cloudy", label: "" };
+  const { icon, label } = data ? describeWeather(data) : { icon: "cloudy", label: "" };
   const degrees = data ? `${Math.round(data.temperatureC)}°` : "--°";
   const condition = data
     ? label + (data.stale ? " (last reading)" : "")
     : reading ? "Weather unavailable" : "Loading weather";
-  // A new key restarts the fade, so a changed reading eases in instead of snapping.
-  const readingKey = `${place} ${degrees} ${condition}`;
+  const action = location.query ? "Use Melbourne" : "Use my location";
+  const note = notice || (place === MELBOURNE.label ? "" : place);
 
   return (
-    <div className="weather" data-loading={loading || undefined}>
+    <div className="weather" data-loading={locating || reading?.location !== location || undefined}>
       <button
         type="button"
         className="weather-trigger"
-        popoverTarget="weather-panel"
-        aria-label={`${place} ${degrees}${data ? "C" : ""} ${condition}. Weather details`}
+        disabled={locating}
+        onClick={location.query ? () => { setLocation(MELBOURNE); setNotice(""); } : locate}
+        title={`${place}: ${condition}. ${action}`}
+        aria-label={`${place} ${degrees}${data ? "C" : ""} ${condition}. ${action}`}
       >
-        <span key={readingKey} className="weather-reading">
-          <WeatherIcon icon={icon} isDay={data?.isDay} />
+        {/* A new key restarts the fade, so a changed reading eases in instead of snapping. */}
+        <span key={`${place} ${degrees} ${condition}`} className="weather-reading">
+          <WeatherIcon icon={icon} />
           <span className="weather-degrees">{degrees}</span>
         </span>
       </button>
-
-      <div id="weather-panel" className="weather-panel" popover="auto" role="dialog" aria-label="Weather">
-        <div key={readingKey} className="weather-reading weather-now" role="status">
-          <div>
-            <p className="weather-place">{place}</p>
-            <p className="weather-large">{degrees}</p>
-            <p className="weather-condition">{condition}</p>
-          </div>
-          <WeatherIcon icon={icon} isDay={data?.isDay} />
-        </div>
-
-        <div className="weather-actions">
-          <button type="button" disabled={locating} onClick={locate}>
-            {locating ? "Locating..." : "Use my location"}
-          </button>
-          {location.query && (
-            <button type="button" onClick={() => { setLocation(MELBOURNE); setNotice(""); }}>
-              Use Melbourne
-            </button>
-          )}
-        </div>
-        {notice && <p className="weather-notice" role="status">{notice}</p>}
-
-        <p className="weather-small">
-          Use my location shares approximate coordinates with our server and Open-Meteo.
-          Rounded coordinates may appear in request logs.
-        </p>
-        <p className="weather-small">
-          <a href="https://open-meteo.com/">Weather data: Open-Meteo</a>{" "}
-          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
-        </p>
-      </div>
+      <span className="weather-note" role="status">{note}</span>
     </div>
   );
 }
