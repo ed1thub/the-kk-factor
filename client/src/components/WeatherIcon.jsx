@@ -31,7 +31,7 @@ const ICONS = {
   storm: <>{RAISED_CLOUD}<path className="weather-bolt weather-move-y" d="m17 17-4 6h4l-2 6 6-8h-4l2-4Z" /></>,
 };
 
-// Decorative: the button around it names the condition.
+// Decorative: the widget names the condition in text.
 export default function WeatherIcon({ icon }) {
   return <svg className="weather-icon" viewBox="0 0 32 32" aria-hidden="true">{ICONS[icon]}</svg>;
 }

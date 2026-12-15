@@ -34,14 +34,18 @@ test('HTTP weather provider failure is sanitized', async () => {
   expect(response.status).toBe(503)
   expect(response.body).toEqual({error:'Weather unavailable'})
 })
-test('shared budget rejects seventh location but preserves Melbourne', async () => {
-  for(let i=0;i<6;i++) expect((await request(app).get('/api/weather').query({lat:i,lon:0})).status).toBe(200)
-  expect((await request(app).get('/api/weather?lat=7&lon=0')).status).toBe(429)
+test('shared budget rejects the 61st new location in a minute but preserves Melbourne', async () => {
+  for(let i=0;i<60;i++) {
+    if (i % 30 === 0) resetRateLimits() // a new visitor, so only the shared budget is tested
+    expect((await request(app).get('/api/weather').query({lat:i,lon:0})).status).toBe(200)
+  }
+  resetRateLimits()
+  expect((await request(app).get('/api/weather?lat=70&lon=0')).status).toBe(429)
   expect((await request(app).get('/api/weather')).status).toBe(200)
-  expect(fetch).toHaveBeenCalledTimes(7)
+  expect(fetch).toHaveBeenCalledTimes(61)
 })
 test('per visitor limit includes cached location requests', async () => {
-  for(let i=0;i<10;i++) expect((await request(app).get('/api/weather?lat=1&lon=0')).status).toBe(200)
+  for(let i=0;i<30;i++) expect((await request(app).get('/api/weather?lat=1&lon=0')).status).toBe(200)
   expect((await request(app).get('/api/weather?lat=1&lon=0')).status).toBe(429)
   expect(fetch).toHaveBeenCalledTimes(1)
   expect((await request(app).get('/api/weather')).status).toBe(200)

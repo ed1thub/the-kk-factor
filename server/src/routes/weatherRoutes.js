@@ -2,7 +2,10 @@ const { Router } = require('express')
 const { weather } = require('../services/weatherClient')
 const { rateLimit } = require('../middleware/rateLimit')
 const router = Router()
-const visitorLimit = rateLimit({windowMs:60000,max:10})
+const visitorLimit = rateLimit({windowMs:60000,max:30})
+// shortcut: 60 new areas a minute stays under Open-Meteo's free 5,000 calls an hour, but a full day
+// at that rate would pass its 10,000 a day; move to a paid plan if traffic ever gets near that.
+const LOOKUPS_PER_MINUTE = 60
 const cache = new Map()
 const pending = new Map()
 let windowStart = Date.now()
@@ -30,7 +33,7 @@ router.get('/', (req,res,next) => Object.keys(req.query).length ? visitorLimit(r
     if (!pending.has(key)) {
       if (Date.now() - windowStart >= 60000) { windowStart = Date.now(); calls = 0 }
       if (key !== '-37.81,144.96') {
-        if (calls >= 6) return saved && saved.staleUntil > Date.now() ? res.json({...saved.data, stale:true}) : res.status(429).json({error: 'Weather temporarily busy'})
+        if (calls >= LOOKUPS_PER_MINUTE) return saved && saved.staleUntil > Date.now() ? res.json({...saved.data, stale:true}) : res.status(429).json({error: 'Weather temporarily busy'})
         calls++
       }
       pending.set(key, weather(...coords).then(data => {
