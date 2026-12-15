@@ -34,7 +34,7 @@ export default function Home() {
   if (loading) return <LoadingState>Loading news...</LoadingState>;
   if (error) return <p role="alert">{error}</p>;
 
-  const { business, sports, top, australia, world, byCategory, attribution } = home;
+  const { business, sports, top, australia, world, byCategory } = home;
   const nothing =
     !business && !sports && ![top, australia, world].some((a) => a.length) &&
     !byCategory.some((c) => c.items.length);
@@ -126,14 +126,6 @@ export default function Home() {
           </section>
         </aside>
       </div>
-
-      {attribution && (
-        <p className="feed-attribution home-credit">
-          <a href={attribution.url} rel="noopener noreferrer">
-            {attribution.attribution}
-          </a>
-        </p>
-      )}
     </>
   );
 }

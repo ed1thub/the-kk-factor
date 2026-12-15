@@ -8,7 +8,7 @@ import LoadingState from "../components/LoadingState";
 
 // A Guardian article read on the portal (T2.22). The Open Platform terms require the
 // headline, byline, body and copyright notice to be shown unchanged, a link to the original
-// article and "Powered by The Guardian" on the same page. The reader stays on this page;
+// article and "Powered by The Guardian" on the same page (the site footer carries that one). The reader stays on this page;
 // the link to the original is a source credit.
 
 const ORIGINAL_BASE = "https://www.theguardian.com/";
@@ -104,9 +104,6 @@ function ExternalArticleContent({ id }) {
             <time dateTime={article.publishedAt}>{publishedDate}</time>
           </p>
         </div>
-        <a className="external-attribution" href={source.url} rel="noopener noreferrer">
-          {source.attribution}
-        </a>
       </div>
 
       {article.imageUrl && (

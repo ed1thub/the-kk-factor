@@ -71,12 +71,18 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [temperatureC, weatherCode, source]
+                required: [temperatureC, weatherCode, isDay, source]
                 properties:
                   temperatureC:
                     type: number
                   weatherCode:
                     type: integer
+                  isDay:
+                    type: boolean
+                    description: False between sunset and sunrise at the location
+                  windKmh:
+                    type: number
+                    description: Wind speed 10 m above ground, when the provider reports it
                   source:
                     type: string
         '400':

@@ -58,8 +58,7 @@ export async function loadFeed({ category, limit }) {
   const portalItems = portal.status === 'fulfilled' ? portal.value.articles.map(fromPortalArticle) : []
   const guardianItems = guardian.status === 'fulfilled' ? guardian.value.items.map(fromGuardianItem) : []
   const items = mergeFeed([portalItems, guardianItems], limit)
-  const attribution = items.some((i) => i.source === 'guardian') ? guardian.value.source : null
-  return { items, attribution }
+  return { items }
 }
 
 export const HOME_FEEDS = ['business', 'sports', 'health', 'technology', 'entertainment', 'travel', 'world', 'australia']
@@ -109,12 +108,8 @@ export async function loadHome() {
   HOME_FEEDS.forEach((f, i) => {
     feeds[f] = results[i].status === 'fulfilled' ? results[i].value.items.map(fromGuardianItem) : null
   })
-  const home = pickHome({
+  return pickHome({
     feeds,
     portal: portal.status === 'fulfilled' ? portal.value.articles.map(fromPortalArticle) : null,
   })
-  const fulfilled = results.find((r) => r.status === 'fulfilled')
-  const picked = [home.business, home.sports, ...home.top, ...home.australia, ...home.world, ...home.byCategory.flatMap((c) => c.items)]
-  const attribution = fulfilled && picked.some((i) => i?.source === 'guardian') ? fulfilled.value.source : null
-  return { ...home, attribution }
 }

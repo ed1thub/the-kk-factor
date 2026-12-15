@@ -68,14 +68,13 @@ test('maps a portal article', () => {
   assert.equal(item.source, 'portal')
 })
 
-test('loadFeed merges both sources and returns the attribution', async () => {
+test('loadFeed merges both sources', async () => {
   fakeFetch({
     articles: { status: 200, body: { articles: [portalArticle] } },
     external: { status: 200, body: { source, items: [guardianItem], updatedAt: null } },
   })
-  const { items, attribution } = await loadFeed({ limit: 10 })
+  const { items } = await loadFeed({ limit: 10 })
   assert.deepEqual(items.map((i) => i.source), ['portal', 'guardian'])
-  assert.equal(attribution.attribution, 'Powered by The Guardian')
 })
 
 test('loadFeed still returns portal stories when the Guardian request fails', async () => {
@@ -83,9 +82,8 @@ test('loadFeed still returns portal stories when the Guardian request fails', as
     articles: { status: 200, body: { articles: [portalArticle] } },
     external: { status: 503, body: {} },
   })
-  const { items, attribution } = await loadFeed({ limit: 10 })
+  const { items } = await loadFeed({ limit: 10 })
   assert.equal(items.length, 1)
-  assert.equal(attribution, null)
 })
 
 test('loadFeed rejects when both requests fail', async () => {
@@ -186,16 +184,15 @@ test('loadHome fills the page when only the CMS answers', async () => {
   const home = await loadHome()
   assert.equal(home.business.href, '/article/1')
   assert.equal(home.sports.href, '/article/2')
-  assert.equal(home.attribution, null)
 })
 
-test('loadHome returns the Guardian attribution when a Guardian story is picked', async () => {
+test('loadHome uses Guardian stories when the portal request fails', async () => {
   fakeFetch({
     articles: { status: 503, body: {} },
     external: { status: 200, body: { source, items: [guardianItem], updatedAt: null } },
   })
   const home = await loadHome()
-  assert.equal(home.attribution.attribution, 'Powered by The Guardian')
+  assert.equal(home.business.source, 'guardian')
 })
 
 test('pickHome has no developing box, so its stories stay available to byCategory', () => {
