@@ -3,13 +3,29 @@ const { weather } = require('../services/weatherClient')
 const { rateLimit } = require('../middleware/rateLimit')
 const router = Router()
 const visitorLimit = rateLimit({windowMs:60000,max:30})
-// shortcut: 60 new areas a minute stays under Open-Meteo's free 5,000 calls an hour, but a full day
-// at that rate would pass its 10,000 a day; move to a paid plan if traffic ever gets near that.
+// Open-Meteo's free plan allows 5,000 calls an hour and 10,000 a day. The daily cap leaves room
+// for Melbourne, the fallback, which is never counted and needs about 144 calls a day.
+// shortcut: counted in this process, so a restart resets it; use a shared store if the API is scaled out.
 const LOOKUPS_PER_MINUTE = 60
+const LOOKUPS_PER_DAY = 9000
+const DAY_MS = 24 * 60 * 60 * 1000
 const cache = new Map()
 const pending = new Map()
 let windowStart = Date.now()
 let calls = 0
+let dayStart = Date.now()
+let dayCalls = 0
+
+// Counts one provider call for a new area; false when the minute or day budget is used up.
+function takeLookup() {
+  const now = Date.now()
+  if (now - windowStart >= 60000) { windowStart = now; calls = 0 }
+  if (now - dayStart >= DAY_MS) { dayStart = now; dayCalls = 0 }
+  if (calls >= LOOKUPS_PER_MINUTE || dayCalls >= LOOKUPS_PER_DAY) return false
+  calls++
+  dayCalls++
+  return true
+}
 
 function coordinates(query) {
   if (Object.keys(query).some(k => !['lat', 'lon'].includes(k))) return null
@@ -31,10 +47,8 @@ router.get('/', (req,res,next) => Object.keys(req.query).length ? visitorLimit(r
   if (saved && saved.until > Date.now()) return res.json(saved.data)
   try {
     if (!pending.has(key)) {
-      if (Date.now() - windowStart >= 60000) { windowStart = Date.now(); calls = 0 }
-      if (key !== '-37.81,144.96') {
-        if (calls >= LOOKUPS_PER_MINUTE) return saved && saved.staleUntil > Date.now() ? res.json({...saved.data, stale:true}) : res.status(429).json({error: 'Weather temporarily busy'})
-        calls++
+      if (key !== '-37.81,144.96' && !takeLookup()) {
+        return saved && saved.staleUntil > Date.now() ? res.json({...saved.data, stale:true}) : res.status(429).json({error: 'Weather temporarily busy'})
       }
       pending.set(key, weather(...coords).then(data => {
         if (!cache.has(key) && cache.size >= 256) {
@@ -53,5 +67,6 @@ router.get('/', (req,res,next) => Object.keys(req.query).length ? visitorLimit(r
 })
 module.exports = router
 module.exports.coordinates = coordinates
+module.exports.takeLookup = takeLookup
 
-module.exports.resetWeather = () => { cache.clear(); pending.clear(); calls = 0; windowStart = Date.now(); visitorLimit.reset() }
+module.exports.resetWeather = () => { cache.clear(); pending.clear(); calls = 0; windowStart = Date.now(); dayCalls = 0; dayStart = Date.now(); visitorLimit.reset() }
