@@ -106,7 +106,7 @@ test('loadRegion for World drops AU and US stations and keeps 30', async () => {
   assert.equal((await loadRegion(REGIONS[2], { q: 'rock' })).length, 30)
 })
 
-test('getNowPlaying returns the title, or null on any failure', async () => {
+test('getNowPlaying returns the title, null for no title, and undefined when the check fails', async () => {
   let asked
   globalThis.fetch = async (url) => {
     asked = url
@@ -117,12 +117,12 @@ test('getNowPlaying returns the title, or null on any failure', async () => {
 
   for (const status of [404, 429, 503]) {
     globalThis.fetch = async () => ({ ok: false, status, json: async () => ({}) })
-    assert.equal(await getNowPlaying(station.id), null)
+    assert.equal(await getNowPlaying(station.id), undefined)
   }
   globalThis.fetch = async () => {
     throw new Error('offline')
   }
-  assert.equal(await getNowPlaying(station.id), null)
+  assert.equal(await getNowPlaying(station.id), undefined)
 })
 
 test('pickHero takes the first non-HLS station as hero, then two for the side', () => {

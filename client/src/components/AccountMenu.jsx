@@ -63,7 +63,11 @@ export default function AccountMenu() {
         aria-label={`Account menu for ${user.name}`}
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpenOn(open ? null : location.key)}
+        onClick={() => {
+          // An old failed-logout message should not greet the next visit.
+          if (!open) setLogoutError("");
+          setOpenOn(open ? null : location.key);
+        }}
       >
         {letters}
       </button>

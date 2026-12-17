@@ -60,8 +60,9 @@ export function useRadioPlayer() {
     const id = stationRef.current
     const ask = () =>
       getNowPlaying(id).then((text) => {
-        // A late answer for a station that is no longer current is dropped.
-        if (stationRef.current === id && pollRef.current) setTitle(text)
+        // A late answer for a station that is no longer current is dropped, and a failed
+        // check (undefined) keeps the last title instead of flickering to "Live".
+        if (text !== undefined && stationRef.current === id && pollRef.current) setTitle(text)
       })
     pollRef.current = setInterval(ask, POLL_MS)
     ask()

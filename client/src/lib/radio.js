@@ -28,13 +28,14 @@ export async function loadRegion(region, { q, tag } = {}) {
   return items.filter((s) => s.countryCode !== 'AU' && s.countryCode !== 'US').slice(0, 30)
 }
 
-// The song title the server reads from the stream. Any failure means "no title", never an error.
+// The song title the server reads from the stream: a string, null when the server answered with
+// no usable title, or undefined when the check itself failed (so callers keep the last title).
 export async function getNowPlaying(id) {
   try {
     const { title } = await apiGet(`/api/radio/stations/${encodeURIComponent(id)}/now-playing`)
     return typeof title === 'string' && title.trim() ? title.trim() : null
   } catch {
-    return null
+    return undefined
   }
 }
 
