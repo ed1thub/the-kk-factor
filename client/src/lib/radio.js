@@ -12,7 +12,7 @@ export const GENRES = ['Pop', 'News', 'Jazz', 'Rock', 'Talk', 'Classical']
 export function stationQuery({ q, tag, country, limit }) {
   const params = new URLSearchParams()
   if (q?.trim()) params.set('q', q.trim())
-  if (tag) params.set('tag', tag)
+  if (tag?.trim()) params.set('tag', tag.trim())
   if (country) params.set('country', country)
   if (limit) params.set('limit', String(limit))
   const query = params.toString()
@@ -22,16 +22,17 @@ export function stationQuery({ q, tag, country, limit }) {
 // World asks for 50 and drops AU and US stations, so it is not mostly home-country stations.
 export async function loadRegion(region, { q, tag } = {}) {
   if (region.country) {
-    return (await apiGet(`/api/radio/stations${stationQuery({ q, tag, country: region.country, limit: 30 })}`)).items
+    return (await apiGet(`/api/radio/stations${stationQuery({ q, tag, country: region.country, limit: 30 })}`)).items ?? []
   }
-  const items = (await apiGet(`/api/radio/stations${stationQuery({ q, tag, limit: 50 })}`)).items
+  const items = (await apiGet(`/api/radio/stations${stationQuery({ q, tag, limit: 50 })}`)).items ?? []
   return items.filter((s) => s.countryCode !== 'AU' && s.countryCode !== 'US').slice(0, 30)
 }
 
 // The song title the server reads from the stream. Any failure means "no title", never an error.
 export async function getNowPlaying(id) {
   try {
-    return (await apiGet(`/api/radio/stations/${encodeURIComponent(id)}/now-playing`)).title ?? null
+    const { title } = await apiGet(`/api/radio/stations/${encodeURIComponent(id)}/now-playing`)
+    return typeof title === 'string' && title.trim() ? title.trim() : null
   } catch {
     return null
   }

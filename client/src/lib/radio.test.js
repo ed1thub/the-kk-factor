@@ -39,6 +39,31 @@ test('stationQuery sends only the filters that are set, trimmed', () => {
   assert.equal(stationQuery({ q: ' abc jazz ', tag: 'news' }), '?q=abc+jazz&tag=news')
   assert.equal(stationQuery({ q: 'jazz', tag: 'news', country: 'AU', limit: 30 }), '?q=jazz&tag=news&country=AU&limit=30')
   assert.equal(stationQuery({ country: 'AU', limit: undefined }), '?country=AU')
+  assert.equal(stationQuery({ tag: ' news ' }), '?tag=news')
+  assert.equal(stationQuery({ tag: '   ' }), '')
+})
+
+test('getNowPlaying accepts only a non-empty text title', async () => {
+  for (const title of [null, 42, '', '   ']) {
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ title }) })
+    assert.equal(await getNowPlaying(station.id), null, `title ${JSON.stringify(title)}`)
+  }
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ title: ' A - B ' }) })
+  assert.equal(await getNowPlaying(station.id), 'A - B')
+})
+
+test('loadRegion treats a response without items as no stations', async () => {
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) })
+  assert.deepEqual(await loadRegion(REGIONS[0], {}), [])
+  assert.deepEqual(await loadRegion(REGIONS[2], {}), [])
+})
+
+test('pickHero handles an empty list and a single station', () => {
+  assert.deepEqual(pickHero([]), { hero: undefined, side: [], rest: [] })
+  const only = pickHero([station])
+  assert.equal(only.hero, station)
+  assert.deepEqual(only.side, [])
+  assert.deepEqual(only.rest, [])
 })
 
 test('REGIONS and GENRES list the radio page choices', () => {
