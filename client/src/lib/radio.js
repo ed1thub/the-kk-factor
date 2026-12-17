@@ -66,6 +66,12 @@ export function stationMeta({ countryCode, tags, codec, bitrate }) {
   return [countryCode, tags.slice(0, 3).join(', '), format].filter(Boolean).join(' | ')
 }
 
+// Tile caption: "Jazz" from the first tag, or the country when Radio Browser has no tags.
+export function tagLine({ tags, countryCode }) {
+  const tag = tags?.[0]
+  return tag ? tag.charAt(0).toUpperCase() + tag.slice(1) : countryCode ?? ''
+}
+
 export async function searchStations(filters) {
   return (await apiGet(`/api/radio/stations${stationQuery(filters)}`)).items
 }

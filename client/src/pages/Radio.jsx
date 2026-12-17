@@ -1,69 +1,56 @@
-import { useEffect, useRef, useState } from "react";
-import LoadingState from "../components/LoadingState";
-import {
-  countClick,
-  getFeaturedStations,
-  searchStations,
-  stationMeta,
-  streamSources,
-} from "../lib/radio";
+import { useEffect, useState } from "react";
+import NowPlayingBar from "../components/NowPlayingBar";
+import StationTile, { Equaliser, StationArt } from "../components/StationTile";
+import { GENRES, REGIONS, getFeaturedStations, loadRegion, pickHero, tagLine, tileColour } from "../lib/radio";
+import { useRadioPlayer } from "../lib/useRadioPlayer";
 
-// Genre chips from the T2.18 wireframe; each is a Radio Browser tag.
-const GENRES = ["Pop", "News", "Jazz", "Rock", "Talk", "Classical"];
+const LIST_TITLES = { au: "Popular in Australia", us: "Popular in the US", world: "Popular around the world" };
 
-// Radio Browser logos are often missing or broken, so a lettered tile stands in.
-function StationLogo({ station }) {
-  const [broken, setBroken] = useState(false);
-
-  if (!station.favicon || broken) {
-    return (
-      <span className="station-logo station-logo-empty" aria-hidden="true">
-        {station.name.charAt(0)}
-      </span>
-    );
-  }
-  return (
-    <img
-      className="station-logo"
-      src={station.favicon}
-      alt=""
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setBroken(true)}
-    />
-  );
-}
-
-function StationButton({ station, onSelect, card }) {
+// Hero and side cards for featured stations: the whole card is the play button.
+function FeaturedCard({ station, hero, playing, connecting, onPlay }) {
   return (
     <button
       type="button"
-      className={card ? "station-card" : "station-row"}
-      onClick={() => onSelect(station)}
+      className={hero ? "radio-hero" : "radio-side"}
+      aria-label={station.name}
+      aria-pressed={playing || connecting}
+      onClick={() => onPlay(station)}
+      style={{ "--tile": tileColour(station.name) }}
     >
-      <StationLogo station={station} />
-      <span className="station-text">
+      {hero && (
+        <span className="radio-hero-tag">
+          <span className="live-dot" aria-hidden="true" />
+          FEATURED · ON AIR
+        </span>
+      )}
+      <StationArt station={station} className="radio-card-art" />
+      <span className="radio-card-text">
         <strong>{station.name}</strong>
-        <span className="station-meta">{stationMeta(station)}</span>
+        <small>{[tagLine(station), station.countryCode].filter(Boolean).join(" · ")}</small>
       </span>
-      {station.hls && <span className="station-badge">HLS</span>}
+      {hero && (
+        <span className="radio-hero-play" aria-hidden="true">
+          {playing ? (
+            <Equaliser />
+          ) : (
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <path d="M8 5.5v13l11-6.5z" />
+            </svg>
+          )}
+        </span>
+      )}
     </button>
   );
 }
 
 export default function Radio() {
+  const player = useRadioPlayer();
   const [featured, setFeatured] = useState([]);
+  const [region, setRegion] = useState(REGIONS[0]);
   const [filters, setFilters] = useState({ q: "", tag: "" });
   const [query, setQuery] = useState("");
   const [stations, setStations] = useState(null);
   const [directoryDown, setDirectoryDown] = useState(false);
-  const [selected, setSelected] = useState(null);
-  const [player, setPlayer] = useState({ state: "idle", text: "" });
-
-  const audioRef = useRef(null);
-  const sourcesRef = useRef([]);
-  const detailsRef = useRef(null);
-  const searchRef = useRef(null);
 
   useEffect(() => {
     getFeaturedStations().then(setFeatured, () => setFeatured([]));
@@ -71,7 +58,7 @@ export default function Radio() {
 
   useEffect(() => {
     let active = true;
-    searchStations(filters)
+    loadRegion(region, filters)
       .then((items) => {
         if (!active) return;
         setStations(items);
@@ -85,67 +72,15 @@ export default function Radio() {
     return () => {
       active = false;
     };
-  }, [filters]);
+  }, [region, filters]);
 
-  // Stop the stream when the reader leaves the page (a player that keeps going is T2.06/T2.07).
-  useEffect(() => () => stop(), []);
-
-  function stop() {
-    const audio = audioRef.current;
-    sourcesRef.current = [];
-    if (!audio) return;
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load(); // closes the connection, so a live stream stops downloading
+  // Clears the list so the skeleton shows while the new request runs (set here, not in the effect).
+  function changeRegion(next) {
+    if (next.key === region.key) return;
+    setStations(null);
+    setRegion(next);
   }
 
-  function select(station) {
-    stop();
-    setSelected(station);
-    setPlayer({ state: "idle", text: "" });
-    // Wait for the panel to render, then move focus to it so keyboard and screen reader users follow.
-    requestAnimationFrame(() => detailsRef.current?.focus());
-  }
-
-  function playNext() {
-    const audio = audioRef.current;
-    const next = sourcesRef.current.shift();
-
-    if (!next) {
-      stop();
-      setPlayer({ state: "failed", text: "This station is not available right now." });
-      return;
-    }
-    audio.src = next;
-    audio.play().catch(() => {
-      // A failed stream also fires the error event, which moves on to the next address.
-    });
-  }
-
-  function play() {
-    const audio = audioRef.current;
-
-    // Chrome and Firefox need hls.js for most HLS streams (decided in T2.04); Safari plays them natively.
-    if (selected.hls && !audio.canPlayType("application/vnd.apple.mpegurl")) {
-      setPlayer({ state: "failed", text: "This browser cannot play this station yet. Try another station." });
-      return;
-    }
-    sourcesRef.current = streamSources(selected);
-    setPlayer({ state: "connecting", text: `Connecting to ${selected.name}...` });
-    countClick(selected.id);
-    playNext();
-  }
-
-  function stopPlaying() {
-    stop();
-    setPlayer({ state: "idle", text: "Stopped." });
-  }
-
-  function onError() {
-    if (sourcesRef.current.length || player.state === "connecting") playNext();
-  }
-
-  // Clears the list so the loading note shows while the new search runs.
   function changeFilters(update) {
     setStations(null);
     setFilters(update);
@@ -161,86 +96,66 @@ export default function Radio() {
     changeFilters((current) => ({ ...current, tag: current.tag === tag ? "" : tag }));
   }
 
-  function tryAnother() {
-    stop();
-    setSelected(null);
-    setPlayer({ state: "idle", text: "" });
-    requestAnimationFrame(() => searchRef.current?.focus());
+  // Pressing the current station pauses or resumes it; any other station plays straight away.
+  function press(station) {
+    const current = player.station?.id === station.id;
+    if (current && (player.state === "playing" || player.state === "connecting")) player.pause();
+    else if (current && player.state === "paused") player.resume();
+    else player.play(station);
   }
 
-  const busy = player.state === "connecting" || player.state === "playing";
+  // First grid tile, or the hero when the directory is down and there are no tiles.
+  function tryAnother() {
+    (document.querySelector(".station-tile") ?? document.querySelector(".radio-hero"))?.focus();
+  }
 
+  const isPlaying = (station) => player.station?.id === station.id && player.state === "playing";
+  const isConnecting = (station) => player.station?.id === station.id && player.state === "connecting";
+  const cardProps = (station) => ({ station, playing: isPlaying(station), connecting: isConnecting(station), onPlay: press });
+
+  const { hero, side, rest } = pickHero(featured);
+  // Featured stations come first and are not repeated if the directory also returns them.
+  const featuredIds = new Set(featured.map((s) => s.id));
+  const tiles = [...rest, ...(stations ?? []).filter((s) => !featuredIds.has(s.id))];
+  const filtered = filters.q || filters.tag;
+
+  // The bar sits outside the dark area, whose clip-path would otherwise clip it.
   return (
-    <div className="radio-page">
-      <div className="section-heading">
-        <h1>LIVE RADIO</h1>
-        <span>Public stations from around the world</span>
+    <>
+    <div className="radio-room">
+      <div className="radio-head">
+        <div>
+          <p className="radio-eyebrow">LIVE RADIO</p>
+          <h1>Listen to the world.</h1>
+        </div>
+        <form className="radio-search" role="search" onSubmit={search}>
+          <input
+            type="search"
+            aria-label="Search stations by name"
+            placeholder="Search stations"
+            maxLength={100}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <button type="submit">Search</button>
+        </form>
       </div>
 
-      <audio
-        ref={audioRef}
-        preload="none"
-        onPlaying={() => setPlayer({ state: "playing", text: `Playing: ${selected?.name} (live)` })}
-        onError={onError}
-      />
+      <div
+        className="radio-regions"
+        role="group"
+        aria-label="Region"
+        style={{ "--region": REGIONS.indexOf(region) }}
+      >
+        <span className="radio-regions-indicator" aria-hidden="true" />
+        {REGIONS.map((item) => (
+          <button key={item.key} type="button" aria-pressed={item.key === region.key} onClick={() => changeRegion(item)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
 
-      {selected && (
-        <section className="station-details" aria-labelledby="station-name">
-          <div className="station-details-head">
-            <StationLogo station={selected} />
-            <div>
-              <h2 id="station-name" ref={detailsRef} tabIndex={-1}>
-                {selected.name}
-              </h2>
-              <p className="station-meta">{stationMeta(selected)}</p>
-              {/* The server already keeps only http(s) homepages; checked again because it is a link. */}
-              {/^https?:\/\//i.test(selected.homepage ?? "") && (
-                <a href={selected.homepage} target="_blank" rel="noopener noreferrer">
-                  Station website<span className="visually-hidden"> (opens in a new tab)</span>
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div className="station-controls">
-            {busy ? (
-              <button type="button" className="station-play" onClick={stopPlaying}>
-                Stop
-              </button>
-            ) : (
-              <button type="button" className="station-play" onClick={play}>
-                Play
-              </button>
-            )}
-            <p className="station-status" role="status">
-              {player.text}
-            </p>
-          </div>
-
-          <p className="station-note">Live radio. Song titles are not shown.</p>
-
-          {player.state === "failed" && (
-            <button type="button" className="station-retry" onClick={tryAnother}>
-              Try another station
-            </button>
-          )}
-        </section>
-      )}
-
-      <form className="station-search" role="search" onSubmit={search}>
-        <input
-          ref={searchRef}
-          type="search"
-          aria-label="Search stations by name"
-          placeholder="Search stations"
-          maxLength={100}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <button type="submit">Search</button>
-      </form>
-
-      <div className="genre-chips" role="group" aria-label="Genres">
+      <div className="radio-genres" role="group" aria-label="Genres">
         {GENRES.map((genre) => (
           <button
             key={genre}
@@ -253,40 +168,56 @@ export default function Radio() {
         ))}
       </div>
 
-      {featured.length > 0 && (
-        <section aria-labelledby="featured-stations">
-          <h2 className="box-label" id="featured-stations">Featured stations</h2>
-          <div className="station-cards">
-            {featured.map((station) => (
-              <StationButton key={station.id} station={station} onSelect={select} card />
-            ))}
-          </div>
+      {hero && (
+        <section className="radio-featured" aria-label="Featured stations">
+          <FeaturedCard {...cardProps(hero)} hero />
+          {side.length > 0 && (
+            <div className="radio-side-list">
+              {side.map((station) => (
+                <FeaturedCard key={station.id} {...cardProps(station)} />
+              ))}
+            </div>
+          )}
         </section>
       )}
 
-      <section aria-labelledby="all-stations">
-        <h2 className="box-label" id="all-stations">
-          {filters.q || filters.tag ? "Search results" : "Popular stations"}
+      <section aria-labelledby="radio-list-title">
+        <h2 className="radio-list-title" id="radio-list-title">
+          {filtered ? `Results in ${region.label}` : LIST_TITLES[region.key]}
         </h2>
 
-        {stations === null ? (
-          <LoadingState>Loading stations...</LoadingState>
-        ) : directoryDown ? (
-          <p className="box-note" role="alert">
+        {directoryDown && (
+          <p className="radio-note" role="alert">
             The radio directory is not available right now. The featured stations still play.
           </p>
-        ) : stations.length === 0 ? (
-          <p className="box-note">No stations found. Try another name or genre.</p>
-        ) : (
-          <ul className="station-list">
-            {stations.map((station) => (
-              <li key={station.id}>
-                <StationButton station={station} onSelect={select} />
-              </li>
+        )}
+        {stations?.length === 0 && !directoryDown && (
+          <p className="radio-note">No stations found. Try another name or genre.</p>
+        )}
+
+        {stations === null ? (
+          <div className="radio-grid" role="status">
+            <span className="visually-hidden">Loading stations...</span>
+            {Array.from({ length: 12 }, (_, i) => (
+              <span key={i} className="radio-skeleton" aria-hidden="true" />
             ))}
-          </ul>
+          </div>
+        ) : (
+          tiles.length > 0 && (
+            // Keyed by the request, so the stagger fade runs again when the region or filters change.
+            <ul className="radio-grid" key={`${region.key}|${filters.q}|${filters.tag}`}>
+              {tiles.map((station, index) => (
+                <li key={station.id} style={{ "--i": Math.min(index, 11) }}>
+                  <StationTile {...cardProps(station)} />
+                </li>
+              ))}
+            </ul>
+          )
         )}
       </section>
     </div>
+    <audio ref={player.audioRef} preload="none" />
+    <NowPlayingBar player={player} onTryAnother={tryAnother} />
+    </>
   );
 }

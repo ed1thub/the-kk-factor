@@ -13,6 +13,7 @@ import {
   getNowPlaying,
   pickHero,
   tileColour,
+  tagLine,
 } from './radio.js'
 
 const realFetch = globalThis.fetch
@@ -162,6 +163,12 @@ test('streamSources tries the https stream first, then the proxy', () => {
     ['https://stream.example.com/live', '/api/radio/stream/x'],
   )
   assert.deepEqual(streamSources({ ...station, streamUrl: null, proxyStreamUrl: '/api/radio/stream/x' }), ['/api/radio/stream/x'])
+})
+
+test('tagLine shows the first tag capitalised, or the country', () => {
+  assert.equal(tagLine(station), 'Jazz')
+  assert.equal(tagLine({ ...station, tags: [] }), 'AU')
+  assert.equal(tagLine({ ...station, tags: [], countryCode: null }), '')
 })
 
 test('stationMeta joins the details the station has', () => {
