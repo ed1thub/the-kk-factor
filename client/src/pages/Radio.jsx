@@ -104,9 +104,10 @@ export default function Radio() {
     else player.play(station);
   }
 
-  // First grid tile, or the hero when the directory is down and there are no tiles.
+  // First grid tile that is not the failed station, or the hero when there are no other tiles.
   function tryAnother() {
-    (document.querySelector(".station-tile") ?? document.querySelector(".radio-hero"))?.focus();
+    const others = [...document.querySelectorAll(".station-tile")].filter((el) => el.getAttribute("aria-label") !== player.station?.name);
+    (others[0] ?? document.querySelector(".radio-hero"))?.focus();
   }
 
   const isPlaying = (station) => player.station?.id === station.id && player.state === "playing";

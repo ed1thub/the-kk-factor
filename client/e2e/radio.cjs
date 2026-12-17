@@ -31,7 +31,8 @@ const featured = [
   { ...station(1, "Featured Jazz"), featuredOrder: 2 },
 ];
 const popular = [
-  station(2, "Popular News", { tags: ["news"] }),
+  // A homepage that is not http(s) must never become a link.
+  station(2, "Popular News", { tags: ["news"], homepage: "javascript:alert(1)" }),
   // Its upgraded https address fails, so the player must move on to the proxy.
   station(3, "Upgraded FM", { streamUpgraded: true, proxyStreamUrl: "/api/radio/stream/3" }),
   station(4, "Dead FM", { streamUrl: null, proxyStreamUrl: "/api/radio/stream/4" }),
@@ -113,10 +114,13 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     assert.equal(await tile("Featured Jazz").getAttribute("aria-pressed"), "false");
     await bar.getByRole("button", { name: "Play Featured Jazz" }).click();
     await bar.getByRole("button", { name: "Pause Featured Jazz" }).waitFor();
+    assert.equal(state.clicks.length, 1, "pause and resume do not count another click");
+    assert.equal(await bar.getByRole("link", { name: /Station website/ }).getAttribute("href"), "https://station.test");
 
     // A station that sends no title shows "Live".
     await tile("Popular News").click();
     await bar.getByText("Live", { exact: true }).waitFor();
+    assert.equal(await bar.getByRole("link", { name: /Station website/ }).count(), 0);
     assert.equal(await tile("Popular News").getAttribute("aria-pressed"), "true");
     assert.equal(await tile("Featured Jazz").getAttribute("aria-pressed"), "false");
 
@@ -140,6 +144,7 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     await bar.getByText("This station is not available right now.").waitFor();
     await bar.getByRole("button", { name: "Try another station" }).click();
     await page.waitForFunction(() => document.activeElement === document.querySelector(".station-tile"));
+    assert.notEqual(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Dead FM");
 
     // HLS: Safari plays it natively; a browser without HLS says so instead of failing silently.
     const nativeHls = await page.evaluate(() => document.createElement("audio").canPlayType("application/vnd.apple.mpegurl"));
@@ -216,6 +221,6 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
       }
     }
 
-    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, regions, hero pick, play, pause, title, Live (null and 404), quick switch, click count, proxy fallback, failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
+    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, regions, hero pick, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

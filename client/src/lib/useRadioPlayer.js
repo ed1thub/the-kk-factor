@@ -6,7 +6,8 @@ export const NOT_AVAILABLE = 'This station is not available right now.'
 export const NO_HLS = 'This browser cannot play this station yet.'
 
 // One live station at a time, shared by the radio page and the home mini player.
-// The caller renders <audio ref={audioRef} preload="none" />; this hook drives it.
+// The caller must render <audio ref={audioRef} preload="none" /> unconditionally on first render:
+// listeners attach once on mount, so an element added later gets none.
 export function useRadioPlayer() {
   const audioRef = useRef(null)
   const sourcesRef = useRef([])
@@ -94,6 +95,7 @@ export function useRadioPlayer() {
     stationRef.current = next.id
     setStation(next)
     setTitle(null)
+    if (!audioRef.current) return fail(NOT_AVAILABLE) // no <audio> rendered: fail clearly, do not throw
     // Chrome and Firefox need hls.js for most HLS streams (decided in T2.04); Safari plays them natively.
     if (next.hls && !audioRef.current.canPlayType('application/vnd.apple.mpegurl')) return fail(NO_HLS)
     countClick(next.id)
