@@ -211,3 +211,90 @@ test.each([
 test('T2.19 rejects script-only CMS content', () => {
   expect(() => sanitizeCmsContent('<script>testMarker()</script>')).toThrow(/empty after sanitisation/i)
 })
+
+const Station = require('../src/models/Station')
+const radio = require('../src/services/radioBrowserClient')
+const stationUuid = '123e4567-e89b-12d3-a456-426614174000'
+
+function guardResourceOperations() {
+  return [
+    ...guardWrites(),
+    jest.spyOn(Article, 'find'),
+    jest.spyOn(Article, 'findOne'),
+    jest.spyOn(Article, 'findById'),
+    jest.spyOn(Article, 'create'),
+    jest.spyOn(Article, 'findOneAndUpdate'),
+    jest.spyOn(Article, 'deleteOne'),
+    jest.spyOn(Media, 'findOne'),
+    jest.spyOn(Media, 'create'),
+    jest.spyOn(storage, 'uploadBlob'),
+    jest.spyOn(Playlist, 'findOne'),
+    jest.spyOn(Track, 'findById'),
+    jest.spyOn(Station, 'exists'),
+    jest.spyOn(Station, 'create'),
+    jest.spyOn(Station, 'findOneAndDelete'),
+    jest.spyOn(radio, 'getStation'),
+  ].map(spy => spy.mockImplementation(() => { throw new Error('Unexpected resource operation') }))
+}
+
+// Complements the media and CMS mutation cases above; covers the remaining
+// protected CMS/administration operations listed in merged OpenAPI.
+test.each([
+  ['get', '/api/admin/access'],
+  ['get', cms],
+  ['get', cmsDetail],
+  ['get', cmsDetail + '/preview'],
+  ['post', '/api/admin/radio/stations'],
+  ['delete', '/api/admin/radio/stations/' + stationUuid],
+])('T2.19 protected admin route denies visitor and Reader %s %s', async (method, path) => {
+  const guards = guardResourceOperations()
+  const visitor = await request(app)[method](path).set('Origin', origin)
+  const reader = await request(app)[method](path).set('Origin', origin).set('Cookie', cookie())
+  expect(visitor.status).toBe(401)
+  expect(reader.status).toBe(403)
+  guards.forEach(spy => expect(spy).not.toHaveBeenCalled())
+})
+
+test.each([
+  ['admin', '/api/media/not-an-id'],
+  ['admin', '/api/media?limit=51'],
+  ['admin', '/api/media?page=0'],
+  ['admin', '/api/media?limit=1&limit=2'],
+  ['admin', cms + '/not-an-id/preview'],
+  ['admin', cms + '?limit=101'],
+  ['admin', cms + '?page=1001'],
+  ['admin', cms + '?status=invalid'],
+  ['admin', '/api/tracks/not-an-id'],
+  ['reader', '/api/playlists/not-an-id'],
+])('T2.19 invalid path or paging is rejected without resource access %s %s', async (role, path) => {
+  User.findById.mockResolvedValue({ _id: userId, role })
+  const guards = guardResourceOperations()
+  const response = await request(app).get(path).set('Cookie', cookie())
+  expect(response.status).toBe(400)
+  guards.forEach(spy => expect(spy).not.toHaveBeenCalled())
+})
+
+test.each([
+  ['admin', 'post', '/api/tracks'],
+  ['admin', 'patch', '/api/tracks/' + otherPlaylist],
+  ['reader', 'post', '/api/playlists'],
+  ['reader', 'patch', '/api/playlists/' + otherPlaylist],
+  ['admin', 'post', cms],
+  ['admin', 'patch', cmsDetail],
+  ['admin', 'post', '/api/media'],
+  ['admin', 'post', '/api/admin/radio/stations'],
+])('T2.19 malformed JSON returns 400 without a stack or write %s %s %s', async (role, method, path) => {
+  User.findById.mockResolvedValue({ _id: userId, role })
+  const guards = guardResourceOperations()
+  const previousProduction = env.isProduction
+  try {
+    env.isProduction = true
+    const response = await request(app)[method](path).set('Origin', origin).set('Cookie', cookie())
+      .set('Content-Type', 'application/json').send('{"invalid":')
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual({ error: expect.any(String) })
+    guards.forEach(spy => expect(spy).not.toHaveBeenCalled())
+  } finally {
+    env.isProduction = previousProduction
+  }
+})
