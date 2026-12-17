@@ -100,8 +100,9 @@ async function stationAddress(id) {
   return address
 }
 
-// One deadline for the whole read (address lookup, connect, headers, metadata). openStream's own
-// timer only fires on an idle socket, so a station dripping bytes would otherwise hold a slot.
+// One deadline covers connect, headers and metadata. openStream's own timer only fires on an idle
+// socket, so a station dripping bytes would otherwise hold a slot. A cold address lookup (Radio
+// Browser, DNS) is not cut short by it and can run longer; the address is cached for 10 minutes.
 async function readTitle(id) {
   const startedAt = Date.now()
   const controller = new AbortController()

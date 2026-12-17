@@ -57,7 +57,13 @@ function isPublicAddress(value) {
 // addresses is not public, so a name cannot mix a public and a private answer.
 async function resolvePublicAddress(hostname, { lookup, isAllowedAddress }) {
   const host = hostname.replace(/^\[|\]$/g, '')
-  const addresses = net.isIP(host) ? [host] : (await lookup(host)).map((entry) => entry.address)
+  let addresses
+  try {
+    addresses = net.isIP(host) ? [host] : (await lookup(host)).map((entry) => entry.address)
+  } catch {
+    // A DNS failure is an unreachable station, which callers already handle as a StreamError.
+    throw new StreamError('The stream address could not be resolved')
+  }
   if (!addresses.length || !addresses.every(isAllowedAddress)) {
     throw new StreamError('The stream address is not a public internet address')
   }
@@ -109,7 +115,7 @@ async function openStream(address, {
 
   const ip = await resolvePublicAddress(url.hostname, { lookup, isAllowedAddress })
   // HTTP/1.0 so the server sends the audio as it is, never in chunked encoding.
-  // Icy-MetaData: 0 asks for audio only, with no song titles mixed into the bytes.
+  // Icy-MetaData: 0 (the proxy) asks for audio only; 1 (reading a title) asks the station to mix in song titles.
   const request = [
     `GET ${url.pathname}${url.search} HTTP/1.0`,
     `Host: ${url.host}`,

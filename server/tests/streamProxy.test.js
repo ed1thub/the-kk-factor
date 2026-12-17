@@ -1,4 +1,5 @@
 const net = require('node:net')
+const tls = require('node:tls')
 const { PassThrough } = require('node:stream')
 const request = require('supertest')
 
@@ -111,6 +112,25 @@ describe('Stream client (T2.03)', () => {
     expect(contentType).toBe('audio/mpeg')
     expect(seen).toEqual([{ host: '127.0.0.1', port, servername: 'radio.example.com', tls: true }])
     body.destroy()
+  })
+
+  test('turns a DNS failure into a StreamError, so callers answer 502 or no title, not 500', async () => {
+    const lookup = async () => { throw Object.assign(new Error('getaddrinfo ENOTFOUND radio.example.com'), { code: 'ENOTFOUND' }) }
+    await expect(streamProxy.openStream('http://radio.example.com/live', { lookup })).rejects.toThrow(streamProxy.StreamError)
+    await expect(streamProxy.openStream('http://radio.example.com/live', { lookup })).rejects.toThrow(/could not be resolved/)
+  })
+
+  test('the default https connect uses the real TLS client with certificate checks on', async () => {
+    const connectSpy = jest.spyOn(tls, 'connect').mockImplementation(() => {
+      const socket = new net.Socket()
+      process.nextTick(() => socket.destroy(new Error('x')))
+      return socket
+    })
+    await expect(streamProxy.openStream('https://radio.example.com:8443/live', allowLocal)).rejects.toThrow(streamProxy.StreamError)
+    const options = connectSpy.mock.calls[0][0]
+    expect(options).toMatchObject({ host: '127.0.0.1', port: 8443, servername: 'radio.example.com' })
+    expect(options).not.toHaveProperty('rejectUnauthorized')
+    connectSpy.mockRestore()
   })
 
   test('uses port 443 for https with no port', async () => {
