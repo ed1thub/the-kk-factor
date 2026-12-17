@@ -1271,3 +1271,259 @@ input:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* RADIO PAGE (T2.02) */
+
+.listen-live {
+  text-decoration: none;
+}
+
+.station-search {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0 12px;
+}
+
+.station-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ink);
+  background: white;
+  font: inherit;
+}
+
+.station-search button,
+.genre-chips button,
+.station-play,
+.station-retry {
+  padding: 10px 16px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.genre-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+.genre-chips button {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.genre-chips button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: black;
+  font-weight: 700;
+}
+
+.station-search button:active,
+.genre-chips button:active,
+.station-play:active,
+.station-retry:active,
+.station-row:active,
+.station-card:active {
+  transform: scale(0.97);
+}
+
+.station-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.station-list {
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ink);
+}
+
+.station-row,
+.station-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.station-row {
+  border-bottom: 1px solid #d8d6d0;
+}
+
+.station-card {
+  padding: 12px;
+  border: 1px solid #d8d6d0;
+  background: white;
+}
+
+.station-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.station-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.station-meta {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.station-logo {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  background: white;
+  border: 1px solid #d8d6d0;
+}
+
+.station-logo-empty {
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--accent);
+  font-family: var(--serif);
+  font-size: 24px;
+}
+
+.station-badge {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .station-row:hover strong,
+  .station-card:hover strong {
+    text-decoration: underline;
+  }
+}
+
+/* The selected station: the dark radio console from the home page. */
+.station-details {
+  margin-top: 20px;
+  padding: 20px;
+  background: #080808;
+  border-bottom: 4px solid var(--accent);
+  color: white;
+  transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.station-details-head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.station-details .station-logo {
+  width: 64px;
+  height: 64px;
+}
+
+.station-details h2 {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.station-details .station-meta,
+.station-note {
+  color: #ccc;
+}
+
+.station-details a {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.station-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.station-play {
+  min-width: 96px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: black;
+}
+
+.station-retry {
+  margin-top: 6px;
+  background: transparent;
+  border-color: white;
+}
+
+.station-status {
+  margin: 0;
+  font-size: 14px;
+}
+
+.station-note {
+  margin: 14px 0 0;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .station-details {
+    transition: opacity 250ms ease;
+
+    @starting-style {
+      transform: none;
+    }
+  }
+
+  .station-search button:active,
+  .genre-chips button:active,
+  .station-play:active,
+  .station-retry:active,
+  .station-row:active,
+  .station-card:active {
+    transform: none;
+  }
+}

@@ -109,7 +109,7 @@ export default function Home() {
               <p className="radio-status">PUBLIC RADIO</p>
               <h3>Listen to the world.</h3>
               <p>Discover public radio stations from around the world.</p>
-              <span className="coming-soon">COMING SOON</span>
+              <Link className="coming-soon listen-live" to="/radio">LISTEN LIVE</Link>
             </div>
           </section>
 

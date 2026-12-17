@@ -100,6 +100,8 @@ export default function Header() {
             {category.name}
           </NavLink>
         ))}
+
+        <NavLink to="/radio">Radio</NavLink>
       </nav>
     </>
   );

@@ -12,6 +12,7 @@ import Category from "./pages/Category";
 import Article from "./pages/Article";
 import ExternalArticle from "./pages/ExternalArticle";
 import BreakingNews from "./pages/BreakingNews";
+import Radio from "./pages/Radio";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import { AdminDashboard, AdminPlaceholder } from "./components/AdminShell";
@@ -42,6 +43,8 @@ export default function App() {
             path="breaking-news"
             element={<BreakingNews />}
           />
+
+          <Route path="radio" element={<Radio />} />
 
           <Route path="admin">
             <Route index element={<AdminDashboard />} />
