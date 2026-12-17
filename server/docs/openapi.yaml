@@ -1409,6 +1409,59 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /radio/stations/{id}/now-playing:
+    get:
+      tags:
+        - Radio
+      summary: Read the song title a station is playing now
+      description: |
+        No login is needed. The server reads the current title from the
+        station's own stream (ICY metadata), so the client sends only the
+        station ID. Only stations the site knows can be read: ones a search
+        returned in the last 24 hours or the featured list. The server
+        connects to the address Radio Browser lists, only to public IP
+        addresses, and never follows redirects. The title is null for HLS
+        streams and for stations that send no titles. Answers are cached for
+        30 seconds, so many listeners cause one read.
+      operationId: getNowPlaying
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '200':
+          description: The current title, or null when the station sends none
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: public, max-age=15
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NowPlaying'
+        '400':
+          description: Invalid station ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: Too many titles are being read at once (with Retry-After)
+          headers:
+            Retry-After:
+              schema:
+                type: string
+                example: '15'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /admin/radio/stations:
     post:
       tags:
@@ -2468,6 +2521,17 @@ components:
         lastCheckOk:
           type: boolean
           description: Whether the station passed Radio Browser's last check
+
+    NowPlaying:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: Song title as the station sends it, or null
+          example: Artist - Song
 
     FeaturedStation:
       allOf:
