@@ -16,7 +16,8 @@ const SRV_RECORD = '_api._tcp.radio-browser.info'
 const FALLBACK_HOST = 'all.api.radio-browser.info'
 const HOST_SUFFIX = '.radio-browser.info'
 
-const TIMEOUT_MS = 8_000
+// A healthy server answers a search in about a second; a hung one is given up on after 4 s.
+const TIMEOUT_MS = 4_000
 const MAX_ATTEMPTS = 3
 const SERVER_LIST_TTL_MS = 60 * 60 * 1000
 const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000
@@ -127,6 +128,7 @@ function shuffle(items, random) {
 function createClient({ fetchImpl = (...args) => fetch(...args), resolveSrv = (name) => dns.resolveSrv(name), random = Math.random, now = Date.now } = {}) {
   let servers = null
   let serversAt = 0
+  let lastGoodHost = null // tried first next time, so one slow server is not picked again at random
   const searchCache = new Map()
   const seenStations = new Map()
 
@@ -165,7 +167,8 @@ function createClient({ fetchImpl = (...args) => fetch(...args), resolveSrv = (n
   // Sends a GET request, trying up to three servers in random order.
   // Network errors, timeouts and 5xx answers move to the next server; a 4xx answer does not.
   async function requestJson(path, params) {
-    const hosts = shuffle(await getServers(), random).slice(0, MAX_ATTEMPTS)
+    const list = shuffle(await getServers(), random)
+    const hosts = (list.includes(lastGoodHost) ? [lastGoodHost, ...list.filter((h) => h !== lastGoodHost)] : list).slice(0, MAX_ATTEMPTS)
     const query = params ? `?${new URLSearchParams(params)}` : ''
     let lastProblem = 'no servers'
 
@@ -178,12 +181,15 @@ function createClient({ fetchImpl = (...args) => fetch(...args), resolveSrv = (n
         })
       } catch (err) {
         lastProblem = `${host}: ${err.name || 'network error'}`
+        if (lastGoodHost === host) lastGoodHost = null
         continue
       }
       if (response.status >= 500) {
         lastProblem = `${host}: HTTP ${response.status}`
+        if (lastGoodHost === host) lastGoodHost = null
         continue
       }
+      lastGoodHost = host
       if (!response.ok) {
         throw new RadioBrowserError(`${path} returned HTTP ${response.status}`)
       }
@@ -247,6 +253,7 @@ function createClient({ fetchImpl = (...args) => fetch(...args), resolveSrv = (n
 
   function clearCaches() {
     searchCache.clear()
+    lastGoodHost = null
     seenStations.clear()
     servers = null
   }

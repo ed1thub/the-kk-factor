@@ -4,7 +4,7 @@ const radioBrowser = require('../src/services/radioBrowserClient')
 const streamProxy = require('../src/services/streamProxy')
 const {
   parseStreamTitle, cleanTitle, readIcyTitle, getNowPlaying, resetNowPlaying,
-  NowPlayingBusyError, TITLE_TTL_MS, MAX_READS,
+  NowPlayingBusyError, TITLE_TTL_MS, MAX_READS, CACHE_MAX,
 } = require('../src/services/nowPlaying')
 
 // Tests for the now-playing reader (T2.02): ICY metadata parsing and the cached, capped lookup.
@@ -47,6 +47,8 @@ describe('cleanTitle', () => {
   })
   it('cuts to 200 characters', () => {
     expect(cleanTitle('x'.repeat(300))).toHaveLength(200)
+    // 199 letters then an emoji: the emoji is kept whole or dropped, never cut in half.
+    expect(cleanTitle('x'.repeat(199) + '\u{1F3B5}abc')).toBe('x'.repeat(199) + '\u{1F3B5}')
   })
 })
 
@@ -164,6 +166,15 @@ describe('getNowPlaying', () => {
     await getNowPlaying(ID)
     expect(openStream).toHaveBeenCalledTimes(2)
     expect(getStation).toHaveBeenCalledTimes(1) // the address stays cached for 10 minutes
+  })
+  it('keeps at most CACHE_MAX titles, dropping the oldest', async () => {
+    const id = (n) => `96062a7b-0601-11e8-ae97-${String(n).padStart(12, '0')}`
+    for (let n = 0; n <= CACHE_MAX; n += 1) await getNowPlaying(id(n))
+    expect(openStream).toHaveBeenCalledTimes(CACHE_MAX + 1)
+    await getNowPlaying(id(CACHE_MAX)) // newest: still cached
+    expect(openStream).toHaveBeenCalledTimes(CACHE_MAX + 1)
+    await getNowPlaying(id(0)) // oldest: was dropped, so read again
+    expect(openStream).toHaveBeenCalledTimes(CACHE_MAX + 2)
   })
   it('shares one read between parallel calls', async () => {
     const results = await Promise.all([getNowPlaying(ID), getNowPlaying(ID.toUpperCase())])

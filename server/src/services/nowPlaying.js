@@ -14,14 +14,23 @@ const MAX_TITLE_LENGTH = 200
 
 class NowPlayingBusyError extends Error {}
 
-// shortcut: titles and addresses are never pruned; bounded by the controller's known-station check.
+const CACHE_MAX = 1000 // entries per cache; the oldest goes first when full
 const titles = new Map() // id -> { at, title }; a null title is cached too
 const addresses = new Map() // id -> { at, address }
+
+// Map keeps insertion order, so deleting and re-adding keeps the newest entry last.
+function remember(cache, id, value) {
+  cache.delete(id)
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value)
+  cache.set(id, { at: Date.now(), ...value })
+}
 const inFlight = new Map() // id -> pending promise, so parallel callers share one read
 let activeReads = 0
 
 function cleanTitle(text) {
-  const title = String(text).replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH)
+  const spaced = String(text).replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim()
+  // Cut by code point, so an emoji or other two-unit character is never split in half.
+  const title = Array.from(spaced).slice(0, MAX_TITLE_LENGTH).join('')
   return /^[-\s]*$/.test(title) ? null : title
 }
 
@@ -96,7 +105,7 @@ async function stationAddress(id) {
   const raw = station?.raw
   // HLS streams carry no ICY blocks.
   const address = raw && !(raw.hls === 1 || raw.hls === true) ? raw.url_resolved || raw.url || null : null
-  if (raw) addresses.set(id, { at: Date.now(), address })
+  if (raw) remember(addresses, id, { address })
   return address
 }
 
@@ -150,7 +159,7 @@ async function getNowPlaying(rawId) {
   activeReads += 1
   const pending = readTitle(id)
     .then((title) => {
-      titles.set(id, { at: Date.now(), title })
+      remember(titles, id, { title })
       return { title }
     })
     .finally(() => {
@@ -169,6 +178,6 @@ function resetNowPlaying() {
 }
 
 module.exports = {
-  parseStreamTitle, cleanTitle, readIcyTitle, getNowPlaying, resetNowPlaying, NowPlayingBusyError,
+  parseStreamTitle, cleanTitle, CACHE_MAX, readIcyTitle, getNowPlaying, resetNowPlaying, NowPlayingBusyError,
   TITLE_TTL_MS, ADDRESS_TTL_MS, MAX_READS, MAX_METAINT,
 }

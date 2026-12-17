@@ -126,20 +126,25 @@ describe('Stream client (T2.03)', () => {
       process.nextTick(() => socket.destroy(new Error('x')))
       return socket
     })
-    await expect(streamProxy.openStream('https://radio.example.com:8443/live', allowLocal)).rejects.toThrow(streamProxy.StreamError)
-    const options = connectSpy.mock.calls[0][0]
-    expect(options).toMatchObject({ host: '127.0.0.1', port: 8443, servername: 'radio.example.com' })
-    expect(options).not.toHaveProperty('rejectUnauthorized')
-    connectSpy.mockRestore()
+    try {
+      await expect(streamProxy.openStream('https://radio.example.com:8443/live', allowLocal)).rejects.toThrow(streamProxy.StreamError)
+      const options = connectSpy.mock.calls[0][0]
+      expect(options).toMatchObject({ host: '127.0.0.1', port: 8443, servername: 'radio.example.com' })
+      expect(options).not.toHaveProperty('rejectUnauthorized')
+    } finally {
+      connectSpy.mockRestore() // also when an assertion fails, so later tests get the real TLS client
+    }
   })
 
   test('uses port 443 for https with no port', async () => {
     const seen = []
     const connect = (options) => {
       seen.push(options)
-      return net.connect({ host: '127.0.0.1', port: 9 })
+      const socket = new net.Socket()
+      process.nextTick(() => socket.destroy(new Error('refused')))
+      return socket
     }
-    // Nothing listens there, so opening fails; only the connect options matter.
+    // The socket fails at once, so opening fails; only the connect options matter.
     await expect(streamProxy.openStream('https://radio.example.com/live', { ...allowLocal, connect })).rejects.toThrow(streamProxy.StreamError)
     expect(seen[0].port).toBe(443)
   })

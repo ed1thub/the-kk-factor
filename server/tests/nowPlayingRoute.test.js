@@ -69,6 +69,7 @@ describe('GET /api/radio/stations/:id/now-playing', () => {
 
     expect(res.status).toBe(503)
     expect(res.headers['retry-after']).toBe('15')
+    expect(res.headers['cache-control']).toBeUndefined() // a busy answer must not be cached
     expect(typeof res.body.error).toBe('string')
   })
 

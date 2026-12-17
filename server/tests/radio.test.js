@@ -193,6 +193,33 @@ describe('Radio Browser client: servers and requests', () => {
     expect(new Set(hosts).size).toBe(3)
   })
 
+  test('tries the server that answered last first, and drops it once it fails', async () => {
+    const srv = async () => [
+      { name: 'de1.api.radio-browser.info' },
+      { name: 'nl1.api.radio-browser.info' },
+      { name: 'at1.api.radio-browser.info' },
+    ]
+    const fetchImpl = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError('fetch failed')) // first search: first host down
+      .mockResolvedValueOnce(jsonResponse([rawStation()])) // second host answers
+      .mockResolvedValueOnce(jsonResponse([rawStation()])) // next search goes straight to it
+      .mockRejectedValueOnce(new TypeError('fetch failed')) // then it fails
+      .mockResolvedValueOnce(jsonResponse([rawStation()]))
+      .mockResolvedValueOnce(jsonResponse([rawStation()]))
+    const client = makeClient(fetchImpl, srv)
+    const host = (i) => new URL(fetchImpl.mock.calls[i][0]).hostname
+
+    await client.searchStations({ q: 'a', limit: 20, offset: 0 })
+    await client.searchStations({ q: 'b', limit: 20, offset: 0 })
+    expect(host(2)).toBe(host(1))
+
+    await client.searchStations({ q: 'c', limit: 20, offset: 0 })
+    expect(host(3)).toBe(host(1))
+    await client.searchStations({ q: 'd', limit: 20, offset: 0 })
+    expect(host(5)).toBe(host(4)) // the host that rescued search c is now the one tried first
+  })
+
   test('throws RadioBrowserError when every server fails', async () => {
     const fetchImpl = jest.fn().mockRejectedValue(new TypeError('fetch failed'))
     await expect(makeClient(fetchImpl).searchStations({ limit: 20, offset: 0 })).rejects.toBeInstanceOf(
