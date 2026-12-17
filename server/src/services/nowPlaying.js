@@ -8,6 +8,7 @@ const streamProxy = require('./streamProxy')
 const TITLE_TTL_MS = 30_000
 const ADDRESS_TTL_MS = 600_000
 const MAX_READS = 10
+const READ_DEADLINE_MS = 6000
 const MAX_METAINT = 65_536
 const MAX_TITLE_LENGTH = 200
 
@@ -99,7 +100,20 @@ async function stationAddress(id) {
   return address
 }
 
+// One deadline for the whole read (address lookup, connect, headers, metadata). openStream's own
+// timer only fires on an idle socket, so a station dripping bytes would otherwise hold a slot.
 async function readTitle(id) {
+  const startedAt = Date.now()
+  const controller = new AbortController()
+  const deadline = setTimeout(() => controller.abort(), READ_DEADLINE_MS)
+  try {
+    return await readTitleBefore(id, controller.signal, startedAt)
+  } finally {
+    clearTimeout(deadline)
+  }
+}
+
+async function readTitleBefore(id, signal, startedAt) {
   let address
   try {
     address = await stationAddress(id)
@@ -111,7 +125,7 @@ async function readTitle(id) {
 
   let stream
   try {
-    stream = await streamProxy.openStream(address, { icyMetadata: true })
+    stream = await streamProxy.openStream(address, { icyMetadata: true, signal })
   } catch (err) {
     if (err instanceof streamProxy.StreamError) return null
     throw err
@@ -121,7 +135,7 @@ async function readTitle(id) {
     stream.body.destroy()
     return null
   }
-  return readIcyTitle(stream.body, metaint)
+  return readIcyTitle(stream.body, metaint, { timeoutMs: Math.max(0, READ_DEADLINE_MS - (Date.now() - startedAt)) })
 }
 
 // Callers must check the station is one this server serves before calling this.

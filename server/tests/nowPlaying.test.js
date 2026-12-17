@@ -124,7 +124,7 @@ describe('getNowPlaying', () => {
 
   it('reads the title from url_resolved and asks for ICY metadata', async () => {
     expect(await getNowPlaying(ID)).toEqual({ title: 'Song A' })
-    expect(openStream).toHaveBeenCalledWith('http://radio.example.com:8000/live', { icyMetadata: true })
+    expect(openStream).toHaveBeenCalledWith('http://radio.example.com:8000/live', expect.objectContaining({ icyMetadata: true }))
   })
   it('falls back to url', async () => {
     getStation.mockResolvedValue({ raw: { url: 'http://other.example.com/' } })
@@ -169,6 +169,21 @@ describe('getNowPlaying', () => {
     const results = await Promise.all([getNowPlaying(ID), getNowPlaying(ID.toUpperCase())])
     expect(results).toEqual([{ title: 'Song A' }, { title: 'Song A' }])
     expect(openStream).toHaveBeenCalledTimes(1)
+  })
+  it('gives up after one overall deadline and frees the read slot', async () => {
+    jest.useFakeTimers({ doNotFake: ['Date', 'nextTick', 'queueMicrotask', 'setImmediate'] })
+    try {
+      openStream.mockImplementation((address, { signal }) => new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new streamProxy.StreamError('aborted')))
+      }))
+      const reads = Array.from({ length: MAX_READS }, (_, i) => getNowPlaying(`96062a7b-0601-11e8-ae97-52543be04c8${i}`))
+      await jest.advanceTimersByTimeAsync(6000)
+      expect(await Promise.all(reads)).toEqual(Array(MAX_READS).fill({ title: null }))
+      openStream.mockImplementation(async () => titled('Song B'))
+      expect(await getNowPlaying('96062a7b-0601-11e8-ae97-52543be04caa')).toEqual({ title: 'Song B' })
+    } finally {
+      jest.useRealTimers()
+    }
   })
   it('throws when 10 reads are already running', async () => {
     const held = []
