@@ -1,9 +1,12 @@
 const dns = require('node:dns').promises
 const net = require('node:net')
+const tls = require('node:tls')
 const { USER_AGENT } = require('./radioBrowserClient')
 const { normalizeClientIp } = require('../utils/clientIp')
 
-// Opens an http radio stream for the HTTPS stream proxy (T2.03, T1.16 spike recommendation 3).
+// Opens an http or https radio stream (T2.03, T1.16 spike recommendation 3). The HTTPS stream
+// proxy itself still only relays http stations (see radioController.streamStation); https is
+// here so the now-playing reader can ask an https station for its song titles.
 // It uses a raw socket rather than Node's http client because SHOUTcast servers answer with
 // "ICY 200 OK", which Node's parser refuses. Connecting to the checked IP address directly
 // also means a DNS answer cannot change between the check and the connection.
@@ -74,26 +77,35 @@ function parseHead(text) {
   return { status: Number(match[1]), headers }
 }
 
-// Connects to an http stream address and waits for its headers.
-// Resolves with { contentType, body }, where body is the socket positioned at the audio and
+// Connects to an http or https stream address and waits for its headers.
+// Resolves with { contentType, body, headers }, where body is the socket positioned at the audio and
 // paused: pipe it, or call resume(), to start the audio.
 // Tests pass their own lookup and address check to reach a local test server. An aborted
 // signal (the listener left) closes the connection at once.
-async function openStream(address, { lookup = (host) => dns.lookup(host, { all: true }), isAllowedAddress = isPublicAddress, signal } = {}) {
+// icyMetadata asks the station to mix song titles into the audio (read the icy-metaint header).
+// connect is replaceable for tests, so they can reach a plain local server.
+async function openStream(address, {
+  lookup = (host) => dns.lookup(host, { all: true }),
+  isAllowedAddress = isPublicAddress,
+  signal,
+  icyMetadata = false,
+  connect = ({ host, port, servername, tls: useTls }) => (useTls ? tls.connect({ host, port, servername }) : net.connect({ host, port })),
+} = {}) {
   let url
   try {
     url = new URL(address)
   } catch {
     throw new StreamError('Invalid stream address')
   }
-  if (url.protocol !== 'http:' || url.username || url.password) {
-    throw new StreamError('Only plain http stream addresses are relayed')
+  const secure = url.protocol === 'https:'
+  if ((url.protocol !== 'http:' && !secure) || url.username || url.password) {
+    throw new StreamError('Only http and https stream addresses are supported')
   }
 
   // Anyone can list a station in Radio Browser, so system ports (mail, SSH and so on) are refused.
   // Icecast and SHOUTcast use port 80 or a high port such as 8000.
-  const port = Number(url.port) || 80
-  if (port !== 80 && port < 1024) throw new StreamError('The stream port is not allowed')
+  const port = Number(url.port) || (secure ? 443 : 80)
+  if (port !== 80 && port !== 443 && port < 1024) throw new StreamError('The stream port is not allowed')
 
   const ip = await resolvePublicAddress(url.hostname, { lookup, isAllowedAddress })
   // HTTP/1.0 so the server sends the audio as it is, never in chunked encoding.
@@ -103,13 +115,14 @@ async function openStream(address, { lookup = (host) => dns.lookup(host, { all: 
     `Host: ${url.host}`,
     `User-Agent: ${USER_AGENT}`,
     'Accept: */*',
-    'Icy-MetaData: 0',
+    `Icy-MetaData: ${icyMetadata ? 1 : 0}`,
     'Connection: close',
     '', '',
   ].join('\r\n')
 
   return new Promise((resolve, reject) => {
-    const socket = net.connect({ host: ip, port })
+    // The TLS name is the original host, while the socket goes to the checked IP.
+    const socket = connect({ host: ip, port, servername: url.hostname, tls: secure })
     let head = Buffer.alloc(0)
 
     function fail(message) {
@@ -126,7 +139,7 @@ async function openStream(address, { lookup = (host) => dns.lookup(host, { all: 
     socket.setTimeout(CONNECT_TIMEOUT_MS, () => fail('The station did not answer in time'))
     socket.once('error', (err) => fail(`Connection failed (${err.code || err.message})`))
     socket.once('close', () => fail('The station closed the connection'))
-    socket.once('connect', () => socket.write(request))
+    socket.once(secure ? 'secureConnect' : 'connect', () => socket.write(request))
 
     socket.on('data', function onData(chunk) {
       head = Buffer.concat([head, chunk])
@@ -157,7 +170,7 @@ async function openStream(address, { lookup = (host) => dns.lookup(host, { all: 
       const rest = head.subarray(end + 4)
       if (rest.length) socket.unshift(rest)
       signal?.removeEventListener('abort', onAbort)
-      resolve({ contentType, body: socket })
+      resolve({ contentType, body: socket, headers: parsed.headers })
     })
   })
 }
