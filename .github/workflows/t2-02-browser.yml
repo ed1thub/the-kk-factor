@@ -31,3 +31,4 @@ jobs:
             sleep 1
           done
           NODE_PATH=/tmp/radio-browser/node_modules node e2e/radio.cjs
+          NODE_PATH=/tmp/radio-browser/node_modules node e2e/account.cjs

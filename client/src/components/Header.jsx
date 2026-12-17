@@ -1,31 +1,15 @@
 import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import AccountMenu from "./AccountMenu";
 import Menu from "./Menu";
 import WeatherWidget from "./WeatherWidget";
 import { categories } from "../data/categories";
 import { useAuth } from "../context/AuthContext";
 
 export default function Header() {
-  const { user, loading, logout, sessionError } = useAuth();
-  const navigate = useNavigate();
-  const [logoutError, setLogoutError] = useState("");
-  const [loggingOut, setLoggingOut] = useState(false);
+  const { user, loading, sessionError } = useAuth();
 
   const [today] = useState(() => new Date());
-
-  async function handleLogout() {
-    setLogoutError("");
-    setLoggingOut(true);
-
-    try {
-      await logout();
-      navigate("/", { replace: true });
-    } catch {
-      setLogoutError("Unable to log out. Please try again.");
-    } finally {
-      setLoggingOut(false);
-    }
-  }
 
   return (
     <>
@@ -39,31 +23,26 @@ export default function Header() {
         </span>
 
         <div className="account-controls">
-          {loading ? (
-            <span role="status">Checking session...</span>
-          ) : user ? (
-            <>
-              <span className="account-name">Welcome, {user.name}</span>
-              {["admin", "editor"].includes(user.role) && <Link to="/admin">CMS</Link>}
+          {/* Radio entry point: quiet text with a live dot; "Live" only on small screens (CSS). */}
+          <NavLink className="listen-live" to="/radio" aria-label="Listen live">
+            <span className="live-dot" aria-hidden="true" />
+            <span className="listen-long">Listen live</span>
+            <span className="listen-short">Live</span>
+          </NavLink>
 
-              <button
-                type="button"
-                className="account-logout"
-                onClick={handleLogout}
-                disabled={loggingOut}
-              >
-                {loggingOut ? "Logging out..." : "Log out"}
-              </button>
-            </>
+          {loading ? (
+            <span className="account-checking" role="status">Checking session...</span>
+          ) : user ? (
+            <AccountMenu />
           ) : (
             <Link to="/login">Log in</Link>
           )}
         </div>
       </div>
 
-      {(logoutError || sessionError) && (
+      {sessionError && (
         <p className="account-error" role="alert">
-          {logoutError || sessionError}
+          {sessionError}
         </p>
       )}
 
@@ -100,8 +79,6 @@ export default function Header() {
             {category.name}
           </NavLink>
         ))}
-
-        <NavLink to="/radio">Radio</NavLink>
       </nav>
     </>
   );
