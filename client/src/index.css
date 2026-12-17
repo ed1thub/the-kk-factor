@@ -254,7 +254,10 @@ article:hover .article-image img {
 
 .radio-status {
   color: var(--accent);
-  font-size: 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: .12em;
 }
@@ -1276,7 +1279,61 @@ input:focus-visible {
 
 /* Home radio panel link (Home.jsx). */
 .listen-live {
+  font-size: 12px;
   text-decoration: none;
+}
+
+/* Home mini player: logo, name and status, round button; "All stations" underneath. */
+.radio-mini {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.radio-mini-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  font-size: 24px;
+}
+
+.radio-mini-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.radio-mini-text strong,
+.radio-mini-text p {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-mini-text p {
+  margin-top: 3px;
+  color: #d4d4d4;
+  font-size: 12px;
+}
+
+.radio-mini-text p span {
+  display: inline-block;
+  animation: radio-fade 300ms var(--ease-out);
+}
+
+.radio-mini-toggle {
+  width: 48px;
+  height: 48px;
+}
+
+.radio-mini-all {
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .radio-room {

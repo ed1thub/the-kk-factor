@@ -65,7 +65,12 @@ function mockApi(page, state) {
         if (n === 6) { state.slowAsked = true; await new Promise(r => setTimeout(r, 500)); }
         return route.fulfill({ json: { title: titles[n] } });
       }
-      if (url.pathname === "/api/radio/stations/featured") return route.fulfill({ json: { items: featured } });
+      if (url.pathname === "/api/radio/stations/featured") return route.fulfill({ json: { items: state.noFeatured ? [] : featured } });
+      // One story, so the home page renders its boxes (and the radio panel) at all.
+      if (url.pathname === "/api/articles") return route.fulfill({ json: { articles: [] } });
+      if (url.pathname === "/api/external-news") {
+        return route.fulfill({ json: { items: [{ id: "g1", title: "Test headline", category: "world", publishedAt: "2026-12-18T00:00:00Z", imageUrl: null }] } });
+      }
       if (url.pathname === "/api/radio/stations") {
         state.searches.push(url.search);
         if (state.directoryDown) return route.fulfill({ status: 503, json: { error: "The radio directory is not available right now" } });
@@ -80,7 +85,7 @@ function mockApi(page, state) {
   ]);
 }
 
-const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDown: false, slowAsked: false });
+const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDown: false, slowAsked: false, noFeatured: false });
 
 (async () => {
   const browser = await chromium.launch();
@@ -206,8 +211,46 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     await calmBar.getByText("This browser cannot play this station yet.").waitFor();
     await calmBar.getByRole("button", { name: "Try another station" }).waitFor();
 
+    // Home mini player: hero station, Play shows the title, "All stations" goes to /radio.
+    const home = await browser.newPage({ viewport: { width: 360, height: 800 } });
+    const homeState = newState();
+    await mockApi(home, homeState);
+    await home.goto(BASE);
+    const panel = home.locator(".radio-panel");
+    await panel.getByText("LIVE RADIO", { exact: true }).waitFor();
+    await panel.getByText("Featured Jazz", { exact: true }).waitFor();
+    assert.equal(await panel.getByText("Featured HLS").count(), 0, "the hero skips an HLS-only first pick");
+    await panel.getByRole("button", { name: "Play Featured Jazz" }).click();
+    await panel.getByText("Now playing: Fleetwood Mac - Dreams").waitFor();
+    await panel.getByRole("button", { name: "Pause Featured Jazz" }).waitFor();
+    await panel.getByRole("button", { name: "Pause Featured Jazz" }).click();
+    await panel.getByRole("button", { name: "Play Featured Jazz" }).waitFor();
+    assert.ok(await home.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "home has no sideways scroll at 360 px");
+    await panel.getByRole("link", { name: "All stations" }).click();
+    await home.waitForURL(`${BASE}/radio`);
+    await home.close();
+
+    // No featured stations: the old text and a "Listen live" link to /radio.
+    const bare = await browser.newPage({ viewport: { width: 360, height: 800 } });
+    const bareState = newState();
+    bareState.noFeatured = true;
+    await mockApi(bare, bareState);
+    await bare.goto(BASE);
+    await bare.locator(".radio-panel").getByRole("heading", { name: "Listen to the world." }).waitFor();
+    assert.equal(await bare.locator(".radio-panel").getByRole("link", { name: "Listen live" }).getAttribute("href"), "/radio");
+    await bare.close();
+
     // Optional screenshots for the evidence (not part of the checks).
     if (process.env.RADIO_SHOTS) {
+      for (const width of [360, 1280]) {
+        const shot = await browser.newPage({ viewport: { width, height: 900 } });
+        await mockApi(shot, newState());
+        await shot.goto(BASE);
+        await shot.locator(".radio-panel").getByRole("button", { name: "Play Featured Jazz" }).click();
+        await shot.locator(".radio-panel").getByText("Now playing: Fleetwood Mac - Dreams").waitFor();
+        await shot.locator(".radio-panel").screenshot({ path: path.join(process.env.RADIO_SHOTS, `t2.02-home-${width}.png`) });
+        await shot.close();
+      }
       for (const width of [360, 768, 1280]) {
         const shot = await browser.newPage({ viewport: { width, height: 900 } });
         await mockApi(shot, newState());
@@ -221,6 +264,6 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
       }
     }
 
-    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, regions, hero pick, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
+    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, home mini player (hero, play, title, All stations, no featured), regions, hero pick, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
