@@ -1,12 +1,57 @@
 import { apiFetch, apiGet } from './api.js'
 
+export const REGIONS = [
+  { key: 'au', label: 'Australia', country: 'AU' },
+  { key: 'us', label: 'US', country: 'US' },
+  { key: 'world', label: 'World', country: null },
+]
+
+export const GENRES = ['Pop', 'News', 'Jazz', 'Rock', 'Talk', 'Classical']
+
 // Query string for GET /api/radio/stations; empty filters are left out.
-export function stationQuery({ q, tag }) {
+export function stationQuery({ q, tag, country, limit }) {
   const params = new URLSearchParams()
   if (q?.trim()) params.set('q', q.trim())
   if (tag) params.set('tag', tag)
+  if (country) params.set('country', country)
+  if (limit) params.set('limit', String(limit))
   const query = params.toString()
   return query ? `?${query}` : ''
+}
+
+// World asks for 50 and drops AU and US stations, so it is not mostly home-country stations.
+export async function loadRegion(region, { q, tag } = {}) {
+  if (region.country) {
+    return (await apiGet(`/api/radio/stations${stationQuery({ q, tag, country: region.country, limit: 30 })}`)).items
+  }
+  const items = (await apiGet(`/api/radio/stations${stationQuery({ q, tag, limit: 50 })}`)).items
+  return items.filter((s) => s.countryCode !== 'AU' && s.countryCode !== 'US').slice(0, 30)
+}
+
+// The song title the server reads from the stream. Any failure means "no title", never an error.
+export async function getNowPlaying(id) {
+  try {
+    return (await apiGet(`/api/radio/stations/${encodeURIComponent(id)}/now-playing`)).title ?? null
+  } catch {
+    return null
+  }
+}
+
+// Hero: the first non-HLS station, or the first station if all are HLS. Then two side, then the rest.
+export function pickHero(featured) {
+  const hero = featured.find((s) => !s.hls) ?? featured[0]
+  const others = featured.filter((s) => s !== hero)
+  return { hero, side: others.slice(0, 2), rest: others.slice(2) }
+}
+
+// Dark colours that give AA contrast (4.5:1 or better) against white text.
+const TILE_COLOURS = ['#1d4ed8', '#7c3aed', '#be185d', '#0f766e', '#15803d', '#b45309', '#b91c1c', '#334155']
+
+// Same name, same colour every time, so a station tile does not change between renders.
+export function tileColour(name) {
+  let hash = 0
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+  return TILE_COLOURS[hash % TILE_COLOURS.length]
 }
 
 // Addresses to try in order: the https stream, then the HTTPS proxy (T2.03) when there is one.

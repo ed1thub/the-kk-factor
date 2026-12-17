@@ -1,7 +1,19 @@
 // Run with `npm test -w client`.
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { stationQuery, streamSources, stationMeta, searchStations, countClick } from './radio.js'
+import {
+  stationQuery,
+  streamSources,
+  stationMeta,
+  searchStations,
+  countClick,
+  REGIONS,
+  GENRES,
+  loadRegion,
+  getNowPlaying,
+  pickHero,
+  tileColour,
+} from './radio.js'
 
 const realFetch = globalThis.fetch
 afterEach(() => {
@@ -25,6 +37,97 @@ test('stationQuery sends only the filters that are set, trimmed', () => {
   assert.equal(stationQuery({}), '')
   assert.equal(stationQuery({ q: '  ', tag: '' }), '')
   assert.equal(stationQuery({ q: ' abc jazz ', tag: 'news' }), '?q=abc+jazz&tag=news')
+  assert.equal(stationQuery({ q: 'jazz', tag: 'news', country: 'AU', limit: 30 }), '?q=jazz&tag=news&country=AU&limit=30')
+  assert.equal(stationQuery({ country: 'AU', limit: undefined }), '?country=AU')
+})
+
+test('REGIONS and GENRES list the radio page choices', () => {
+  assert.deepEqual(REGIONS, [
+    { key: 'au', label: 'Australia', country: 'AU' },
+    { key: 'us', label: 'US', country: 'US' },
+    { key: 'world', label: 'World', country: null },
+  ])
+  assert.deepEqual(GENRES, ['Pop', 'News', 'Jazz', 'Rock', 'Talk', 'Classical'])
+})
+
+test('loadRegion asks for the country with a limit of 30', async () => {
+  let asked
+  globalThis.fetch = async (url) => {
+    asked = url
+    return { ok: true, status: 200, json: async () => ({ items: [station] }) }
+  }
+  assert.deepEqual(await loadRegion(REGIONS[0], { tag: 'jazz' }), [station])
+  assert.equal(asked, '/api/radio/stations?tag=jazz&country=AU&limit=30')
+})
+
+test('loadRegion for World drops AU and US stations and keeps 30', async () => {
+  const items = [
+    ...Array.from({ length: 15 }, (_, i) => ({ ...station, id: `au-${i}`, countryCode: i % 2 ? 'AU' : 'US' })),
+    ...Array.from({ length: 25 }, (_, i) => ({ ...station, id: `w-${i}`, countryCode: 'DE' })),
+  ]
+  let asked
+  globalThis.fetch = async (url) => {
+    asked = url
+    return { ok: true, status: 200, json: async () => ({ items }) }
+  }
+  const result = await loadRegion(REGIONS[2], {})
+  assert.equal(asked, '/api/radio/stations?limit=50')
+  assert.equal(result.length, 25)
+  assert.ok(result.every((s) => s.countryCode !== 'AU' && s.countryCode !== 'US'))
+
+  const many = Array.from({ length: 40 }, (_, i) => ({ ...station, id: `m-${i}`, countryCode: 'DE' }))
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ items: many }) })
+  assert.equal((await loadRegion(REGIONS[2], { q: 'rock' })).length, 30)
+})
+
+test('getNowPlaying returns the title, or null on any failure', async () => {
+  let asked
+  globalThis.fetch = async (url) => {
+    asked = url
+    return { ok: true, status: 200, json: async () => ({ title: 'A - B' }) }
+  }
+  assert.equal(await getNowPlaying(station.id), 'A - B')
+  assert.equal(asked, `/api/radio/stations/${station.id}/now-playing`)
+
+  for (const status of [404, 429, 503]) {
+    globalThis.fetch = async () => ({ ok: false, status, json: async () => ({}) })
+    assert.equal(await getNowPlaying(station.id), null)
+  }
+  globalThis.fetch = async () => {
+    throw new Error('offline')
+  }
+  assert.equal(await getNowPlaying(station.id), null)
+})
+
+test('pickHero takes the first non-HLS station as hero, then two for the side', () => {
+  const st = (id, hls = false) => ({ ...station, id, hls })
+  const picked = pickHero([st('A', true), st('B'), st('C', true), st('D'), st('E')])
+  assert.equal(picked.hero.id, 'B')
+  assert.deepEqual(picked.side.map((s) => s.id), ['A', 'C'])
+  assert.deepEqual(picked.rest.map((s) => s.id), ['D', 'E'])
+
+  const allHls = pickHero([st('1', true), st('2', true), st('3', true)])
+  assert.equal(allHls.hero.id, '1')
+  assert.deepEqual(allHls.side.map((s) => s.id), ['2', '3'])
+  assert.deepEqual(allHls.rest, [])
+})
+
+test('tileColour is stable, comes from 8 colours and passes AA with white text', () => {
+  assert.equal(tileColour('Gold 104.3'), tileColour('Gold 104.3'))
+
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    const lin = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+  }
+  const colours = new Set()
+  for (let i = 0; i < 500; i++) {
+    const colour = tileColour(`Station ${i}`)
+    assert.match(colour, /^#[0-9a-f]{6}$/)
+    assert.ok((1.05) / (luminance(colour) + 0.05) >= 4.5, `${colour} fails AA`)
+    colours.add(colour)
+  }
+  assert.equal(colours.size, 8)
 })
 
 test('streamSources tries the https stream first, then the proxy', () => {
