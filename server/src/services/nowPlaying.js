@@ -13,6 +13,7 @@ const MAX_TITLE_LENGTH = 200
 
 class NowPlayingBusyError extends Error {}
 
+// shortcut: titles and addresses are never pruned; bounded by the controller's known-station check.
 const titles = new Map() // id -> { at, title }; a null title is cached too
 const addresses = new Map() // id -> { at, address }
 const inFlight = new Map() // id -> pending promise, so parallel callers share one read
@@ -36,7 +37,7 @@ function parseStreamTitle(buffer) {
   const text = decode(buffer).replace(/\0+/g, '')
   // The value ends at the first "';" that is followed by another Key=' or by the end, so a title
   // may itself contain quotes and semicolons.
-  const match = /StreamTitle='([\s\S]*?)'(?:;\s*(?=[A-Za-z]+=')|;?\s*$)/.exec(text)
+  const match = /StreamTitle='([\s\S]*?)'(?:;\s*(?=[A-Za-z_][\w-]*=')|;?\s*$)/.exec(text)
   return match ? cleanTitle(match[1]) : null
 }
 
@@ -82,6 +83,8 @@ function readIcyTitle(body, metaint, { timeoutMs = 6000, maxBytes = 131072 } = {
     body.on('end', () => done(null))
     body.on('close', () => done(null))
     body.on('error', () => done(null))
+    // openStream leaves the socket paused, and a 'data' listener alone does not resume that.
+    body.resume()
   })
 }
 

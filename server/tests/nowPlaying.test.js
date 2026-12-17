@@ -28,6 +28,9 @@ describe('parseStreamTitle', () => {
   it('decodes invalid UTF-8 as latin1', () => {
     expect(parseStreamTitle(Buffer.concat([Buffer.from("StreamTitle='Caf"), Buffer.from([0xe9]), Buffer.from("';")]))).toBe('Café')
   })
+  it('accepts ad metadata keys with underscores and digits', () => {
+    expect(parseStreamTitle(Buffer.from("StreamTitle='Song';adw_ad='true';durationMilliseconds='1234';"))).toBe('Song')
+  })
   it('returns null without a StreamTitle', () => {
     expect(parseStreamTitle(Buffer.from("StreamUrl='x';"))).toBeNull()
   })
@@ -66,6 +69,13 @@ describe('readIcyTitle', () => {
     expect(title).toBe('Song A')
     expect(body.destroyed).toBe(true)
   })
+  it('reads a stream that was paused first, as openStream leaves it', async () => {
+    const body = new PassThrough()
+    body.pause()
+    const result = readIcyTitle(body, 4)
+    body.write(Buffer.concat([Buffer.from('abcd'), block("StreamTitle='Song A';")]))
+    expect(await result).toBe('Song A')
+  })
   it('returns null for an empty metadata block', async () => {
     const { title, body } = await run((b) => b.write(Buffer.from('abcd\0')))
     expect(title).toBeNull()
@@ -97,6 +107,7 @@ describe('getNowPlaying', () => {
 
   const stream = (headers, ...chunks) => {
     const body = new PassThrough()
+    body.pause() // openStream hands the body over paused
     for (const chunk of chunks) body.write(chunk)
     return { contentType: 'audio/mpeg', body, headers }
   }
@@ -163,6 +174,8 @@ describe('getNowPlaying', () => {
     const held = []
     openStream.mockImplementation(() => new Promise((resolve, reject) => held.push(reject)))
     const reads = Array.from({ length: MAX_READS }, (_, i) => getNowPlaying(`96062a7b-0601-11e8-ae97-52543be04c8${i}`))
+    await new Promise((resolve) => setImmediate(resolve)) // let every read reach openStream
+    expect(held).toHaveLength(MAX_READS)
     await expect(getNowPlaying('96062a7b-0601-11e8-ae97-52543be04caa')).rejects.toBeInstanceOf(NowPlayingBusyError)
     for (const reject of held) reject(new streamProxy.StreamError('stop'))
     await Promise.all(reads)
