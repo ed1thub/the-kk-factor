@@ -1,4 +1,5 @@
 const net = require('node:net')
+const tls = require('node:tls')
 const { PassThrough } = require('node:stream')
 const request = require('supertest')
 
@@ -96,8 +97,79 @@ describe('Stream client (T2.03)', () => {
     await expect(streamProxy.openStream(`http://radio.example.com:${port}/`, allowLocal)).rejects.toThrow(streamProxy.StreamError)
   })
 
+  test('accepts https addresses and connects with TLS to the checked IP', async () => {
+    server = await fakeStation('HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\n\r\n', 'A')
+    const { port } = server.address()
+    const seen = []
+    const connect = (options) => {
+      seen.push(options)
+      // A plain socket standing in for TLS: announce the handshake as done once connected.
+      const socket = net.connect({ host: '127.0.0.1', port })
+      socket.once('connect', () => socket.emit('secureConnect'))
+      return socket
+    }
+    const { contentType, body } = await streamProxy.openStream(`https://radio.example.com:${port}/live`, { ...allowLocal, connect })
+    expect(contentType).toBe('audio/mpeg')
+    expect(seen).toEqual([{ host: '127.0.0.1', port, servername: 'radio.example.com', tls: true }])
+    body.destroy()
+  })
+
+  test('turns a DNS failure into a StreamError, so callers answer 502 or no title, not 500', async () => {
+    const lookup = async () => { throw Object.assign(new Error('getaddrinfo ENOTFOUND radio.example.com'), { code: 'ENOTFOUND' }) }
+    await expect(streamProxy.openStream('http://radio.example.com/live', { lookup })).rejects.toThrow(streamProxy.StreamError)
+    await expect(streamProxy.openStream('http://radio.example.com/live', { lookup })).rejects.toThrow(/could not be resolved/)
+  })
+
+  test('the default https connect uses the real TLS client with certificate checks on', async () => {
+    const connectSpy = jest.spyOn(tls, 'connect').mockImplementation(() => {
+      const socket = new net.Socket()
+      process.nextTick(() => socket.destroy(new Error('x')))
+      return socket
+    })
+    try {
+      await expect(streamProxy.openStream('https://radio.example.com:8443/live', allowLocal)).rejects.toThrow(streamProxy.StreamError)
+      const options = connectSpy.mock.calls[0][0]
+      expect(options).toMatchObject({ host: '127.0.0.1', port: 8443, servername: 'radio.example.com' })
+      expect(options).not.toHaveProperty('rejectUnauthorized')
+    } finally {
+      connectSpy.mockRestore() // also when an assertion fails, so later tests get the real TLS client
+    }
+  })
+
+  test('uses port 443 for https with no port', async () => {
+    const seen = []
+    const connect = (options) => {
+      seen.push(options)
+      const socket = new net.Socket()
+      process.nextTick(() => socket.destroy(new Error('refused')))
+      return socket
+    }
+    // The socket fails at once, so opening fails; only the connect options matter.
+    await expect(streamProxy.openStream('https://radio.example.com/live', { ...allowLocal, connect })).rejects.toThrow(streamProxy.StreamError)
+    expect(seen[0].port).toBe(443)
+  })
+
+  test('asks for ICY metadata only when told to', async () => {
+    server = await fakeStation('HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\n\r\n')
+    const { port } = server.address()
+    const first = await streamProxy.openStream(`http://radio.example.com:${port}/`, allowLocal)
+    first.body.destroy()
+    expect(server.lastRequest).toContain('Icy-MetaData: 0\r\n')
+
+    const second = await streamProxy.openStream(`http://radio.example.com:${port}/`, { ...allowLocal, icyMetadata: true })
+    second.body.destroy()
+    expect(server.lastRequest).toContain('Icy-MetaData: 1\r\n')
+  })
+
+  test('returns the parsed headers', async () => {
+    server = await fakeStation('ICY 200 OK\r\ncontent-type: audio/mpeg\r\nicy-metaint: 16000\r\n\r\n')
+    const { port } = server.address()
+    const { headers, body } = await streamProxy.openStream(`http://radio.example.com:${port}/`, allowLocal)
+    body.destroy()
+    expect(headers['icy-metaint']).toBe('16000')
+  })
+
   test.each([
-    ['https (played directly, never proxied)', 'https://radio.example.com/live'],
     ['credentials in the address', 'http://user:pass@radio.example.com/live'],
     ['another scheme', 'ftp://radio.example.com/live'],
     ['an invalid address', 'not a url'],

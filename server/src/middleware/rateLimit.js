@@ -64,6 +64,7 @@ const registerLimit = rateLimit({ windowMs: 60 * MINUTE, max: 20 })
 // own count, so searching for stations does not use up a reader's Guardian or stream requests.
 const radioSearchLimit = rateLimit({ windowMs: MINUTE, max: 30 })
 const streamStartLimit = rateLimit({ windowMs: MINUTE, max: 30 })
+const nowPlayingLimit = rateLimit({ windowMs: MINUTE, max: 30 })
 const guardianArticleLimit = rateLimit({ windowMs: MINUTE, max: 30 })
 
 module.exports = {
@@ -74,5 +75,6 @@ module.exports = {
   registerLimit,
   radioSearchLimit,
   streamStartLimit,
+  nowPlayingLimit,
   guardianArticleLimit,
 }

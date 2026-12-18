@@ -1,6 +1,7 @@
 const Station = require('../models/Station')
 const radioBrowser = require('../services/radioBrowserClient')
 const streamProxy = require('../services/streamProxy')
+const nowPlaying = require('../services/nowPlaying')
 
 const { toStationResponse } = Station
 const UNAVAILABLE = { error: 'The radio directory is not available right now' }
@@ -247,6 +248,26 @@ async function addFeaturedStation(req, res) {
   return res.status(201).json(toStationResponse(station))
 }
 
+// GET /api/radio/stations/:id/now-playing (T2.02)
+// The known-station check comes first: nowPlaying caches by station ID and trusts this check.
+async function stationNowPlaying(req, res) {
+  const id = res.locals.stationId
+  if (!(await isKnownStation(id))) {
+    return res.status(404).json({ error: 'Not found' })
+  }
+  try {
+    const { title } = await nowPlaying.getNowPlaying(id)
+    res.set('Cache-Control', 'public, max-age=15')
+    return res.json({ title })
+  } catch (err) {
+    if (err instanceof nowPlaying.NowPlayingBusyError) {
+      res.set('Retry-After', '15')
+      return res.status(503).json({ error: 'Too many titles are being read. Please try again shortly.' })
+    }
+    throw err
+  }
+}
+
 // DELETE /api/admin/radio/stations/:id (T2.01), Admin only.
 async function removeFeaturedStation(req, res) {
   const removed = await Station.findOneAndDelete({ radioBrowserUuid: res.locals.stationId })
@@ -263,6 +284,7 @@ module.exports = {
   addFeaturedStation,
   removeFeaturedStation,
   streamStation,
+  stationNowPlaying,
   resetClickLog,
   resetStreamCount,
   activeStreamCount,
