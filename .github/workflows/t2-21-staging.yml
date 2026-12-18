@@ -1,0 +1,103 @@
+name: T2.21 staging accessibility evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/t2-21-staging.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  public-staging-scan:
+    # Evidence collection for the security tester's PR only; not a recurring load test.
+    if: github.head_ref == 'docs/T2.19-security-test-preparation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15'
+      - name: Install pinned browser and accessibility tooling
+        run: |
+          npm install --prefix /tmp/t221 --no-save --package-lock=false --ignore-scripts playwright@1.58.2 axe-core@4.14.1
+          /tmp/t221/node_modules/.bin/playwright install --with-deps chromium
+      - name: Record public staging regression and axe results
+        env:
+          NODE_PATH: /tmp/t221/node_modules
+        run: |
+          node <<'NODE'
+          const { chromium } = require('playwright');
+          const axe = require('axe-core');
+          const assert = require('node:assert/strict');
+          const base = 'https://blue-plant-05f65f500.4.azurestaticapps.net';
+          const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'];
+          const report = (record) => console.log('T2.21 ' + JSON.stringify(record));
+          const summarise = (results) => results.map(rule => ({
+            id: rule.id, impact: rule.impact, nodes: rule.nodes.length
+          }));
+          async function run() {
+            const browser = await chromium.launch({ headless: true });
+            try {
+              for (const width of [360, 1280]) {
+                const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+                // No staged writes or login; suppress automatic mutation requests made by the public client.
+                await context.route(base + '/api/**', route =>
+                  ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+                    ? route.continue()
+                    : route.fulfill({ status: 401, json: { error: 'Signed-out regression session' } }));
+                const page = await context.newPage();
+                if (width === 360) {
+                  const health = await context.request.get(base + '/api/health', { timeout: 20000 });
+                  assert.equal(health.status(), 200);
+                  const data = await health.json();
+                  assert.match(data.commit, /^[a-f0-9]{7,40}$/);
+                  assert.equal(data.database, 'connected');
+                  report({ kind: 'health', commit: data.commit, database: data.database });
+                }
+                for (const target of [
+                  { name: 'Home', path: '/', heading: 'LATEST NEWS' },
+                  { name: 'Business', path: '/category/business', heading: 'Business' },
+                  { name: 'CMS (signed out)', path: '/admin', heading: 'Login required' }
+                ]) {
+                  const response = await page.goto(base + target.path, { waitUntil: 'domcontentloaded', timeout: 20000 });
+                  assert.equal(response.status(), 200);
+                  await page.getByRole('heading', { level: 1, name: target.heading, exact: true }).waitFor({ timeout: 25000 });
+                  await page.evaluate(() => document.fonts.ready);
+                  // Run axe in the browser DevTools execution context without changing the site's CSP.
+                  await page.evaluate(axe.source);
+                  const results = await page.evaluate(async tags => {
+                    const result = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
+                    return {
+                      version: result.testEngine.version,
+                      passed: result.passes.length,
+                      violations: result.violations.map(x => ({id:x.id,impact:x.impact,nodes:x.nodes.length})),
+                      incomplete: result.incomplete.map(x => ({id:x.id,impact:x.impact,nodes:x.nodes.length}))
+                    };
+                  }, tags);
+                  const layout = await page.evaluate(() => ({
+                    viewport: innerWidth, width: document.documentElement.scrollWidth,
+                    lang: document.documentElement.lang
+                  }));
+                  report({kind:'page', page:target.name, width, layout, ...results});
+                  if (target.path === '/') {
+                    for (const section of ['radio', 'music']) {
+                      const state = await page.locator('#' + section).count()
+                        ? ((await page.locator('#' + section).innerText()).toLowerCase().includes('coming soon')
+                          ? 'placeholder; interaction blocked' : 'present; requires functional player check')
+                        : 'missing; interaction blocked';
+                      report({kind:'section',section,width,state});
+                    }
+                  }
+                }
+                await context.close();
+              }
+              report({kind:'complete', scope:'public desktop/mobile pages only; axe counts are findings, not an acceptance decision'});
+            } finally {
+              await browser.close();
+            }
+          }
+          run().catch(error => {
+            console.error('T2.21 scan could not complete:', error.name);
+            process.exitCode = 1;
+          });
+          NODE
