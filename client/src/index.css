@@ -50,7 +50,7 @@ a {
   gap: 4px 14px;
   padding: 6px 0;
   border-bottom: 1px solid var(--ink);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: .1em;
   text-transform: uppercase;
@@ -247,6 +247,7 @@ article:hover .article-image img {
 }
 
 .radio-console {
+  min-height: 160px; /* the player's height, so the panel does not grow when the station loads */
   padding: 17px;
   background: #080808;
   border-bottom: 4px solid var(--accent);
@@ -254,7 +255,10 @@ article:hover .article-image img {
 
 .radio-status {
   color: var(--accent);
-  font-size: 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: .12em;
 }
@@ -272,15 +276,17 @@ article:hover .article-image img {
   line-height: 1.5;
 }
 
-.coming-soon {
+/* Home radio panel button when no featured station is set (RadioMiniPlayer.jsx). */
+.radio-mini-cta {
   display: block;
   margin-top: 18px;
   padding: 12px;
   background: var(--accent);
   color: black;
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
+  text-decoration: none;
 }
 
 .programme {
@@ -408,7 +414,7 @@ article:hover .article-image img {
   }
 
   .utility-bar {
-    font-size: 9px;
+    gap: 4px 8px;
   }
 }
 
@@ -660,6 +666,262 @@ input:focus-visible {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
+}
+
+/* HEADER TOP LINE (T2.02): "Listen live" and the avatar account menu. */
+
+.listen-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.listen-live.active {
+  font-weight: 700;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e0261b;
+  box-shadow: 0 0 0 3px rgba(224, 38, 27, .15);
+}
+
+.listen-short {
+  display: none;
+}
+
+.account {
+  position: relative;
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font: 600 11px var(--sans);
+  letter-spacing: .02em;
+  /* A thin ring on the paper colour, so the dark circle sits lightly on the line. */
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px rgba(23, 23, 23, .18);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.account-avatar:active {
+  transform: scale(.97);
+}
+
+.account-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30; /* above the sticky category bar (20) */
+  width: min(264px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid rgba(0, 0, 0, .06);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .86);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 16px 40px -8px rgba(0, 0, 0, .18);
+  color: var(--ink);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  transform-origin: top right;
+  /* Runs each time the panel is shown, because hidden -> shown restarts the animation. */
+  animation: account-in 180ms var(--ease-out);
+}
+
+@keyframes account-in {
+  from {
+    opacity: 0;
+    transform: scale(.96);
+  }
+}
+
+.account-id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 12px;
+}
+
+.account-avatar-large {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  font-size: 14px;
+  box-shadow: none;
+  cursor: default;
+}
+
+.account-who {
+  min-width: 0;
+}
+
+/* A long name or email is cut with an ellipsis instead of widening the panel. */
+.account-who strong,
+.account-who span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-who strong {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+.account-who span {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account-rule {
+  height: 1px;
+  margin: 2px 8px;
+  border: 0;
+  background: rgba(0, 0, 0, .06);
+}
+
+.account-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: 500 13.5px var(--sans);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-item:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.account-item svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.account-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.account-item:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .account-item:hover {
+    background: rgba(0, 0, 0, .045);
+  }
+}
+
+.account-panel .account-error {
+  margin: 4px 10px 6px;
+}
+
+@media (max-width: 650px) {
+  .listen-long,
+  .today-weekday {
+    display: none;
+  }
+
+  .listen-short {
+    display: inline;
+  }
+
+  /* Tighter spacing so weather, date, Live and LOG IN share one line at 360 px.
+     Prefixed with .utility-bar to win over the weather and auth.css rules that come later. */
+  .utility-bar .today,
+  .utility-bar .listen-live,
+  .utility-bar .weather-place {
+    font-size: 11px;
+  }
+
+  .utility-bar .account-controls,
+  .utility-bar .weather-reading {
+    gap: 6px;
+  }
+
+  .utility-bar .listen-live {
+    gap: 5px;
+  }
+
+  .utility-bar .weather-degrees {
+    font-size: 16px;
+  }
+
+  /* A long place name ("Port Macquarie") is cut short, so the line never wraps at 360 px. */
+  .utility-bar .weather-place {
+    display: inline-block;
+    max-width: 10ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+
+  /* No room for the words on one line: screen readers still hear them, the line stays put. */
+  .account-checking {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-avatar {
+    transition: none;
+  }
+
+  .account-avatar:active {
+    transform: none;
+  }
+
+  .account-panel {
+    animation-name: account-fade;
+  }
+}
+
+@keyframes account-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 .today-weekday,
@@ -1095,7 +1357,8 @@ input:focus-visible {
 .home-australia { grid-area: australia; }
 .home-world { grid-area: world; }
 .home-cats { grid-area: cats; }
-.home-panels { grid-area: panels; display: grid; gap: 20px; }
+/* minmax(0, 1fr): a long now-playing title must not widen the column. */
+.home-panels { grid-area: panels; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 
 .home-grid > * { min-width: 0; }
 
