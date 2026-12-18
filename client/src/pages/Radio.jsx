@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import NowPlayingBar from "../components/NowPlayingBar";
 import StationTile, { Equaliser, StationArt } from "../components/StationTile";
-import { GENRES, REGIONS, getFeaturedStations, loadRegion, pickHero, tagLine, tileColour } from "../lib/radio";
+import { GENRES, REGIONS, getFeaturedStations, loadRegion, pickHero, tagLine, tileColour, warmUp } from "../lib/radio";
 import { useRadioPlayer } from "../lib/useRadioPlayer";
 
 const LIST_TITLES = { au: "Popular in Australia", us: "Popular in the US", world: "Popular around the world" };
@@ -14,6 +14,8 @@ function FeaturedCard({ station, hero, playing, connecting, onPlay }) {
       className={hero ? "radio-hero" : "radio-side"}
       aria-label={station.name}
       aria-pressed={playing || connecting}
+      onPointerEnter={() => warmUp(station)}
+      onFocus={() => warmUp(station)}
       onClick={() => onPlay(station)}
       style={{ "--tile": tileColour(station.name) }}
     >
@@ -54,6 +56,9 @@ export default function Radio() {
 
   useEffect(() => {
     getFeaturedStations().then(setFeatured, () => setFeatured([]));
+    // Load the other regions in the background, so the server has them cached when a reader switches.
+    const warm = setTimeout(() => REGIONS.slice(1).forEach((r) => loadRegion(r).catch(() => {})), 1500);
+    return () => clearTimeout(warm);
   }, []);
 
   useEffect(() => {
@@ -106,7 +111,7 @@ export default function Radio() {
 
   // First grid tile that is not the failed station, or the hero when there are no other tiles.
   function tryAnother() {
-    const others = [...document.querySelectorAll(".station-tile")].filter((el) => el.getAttribute("aria-label") !== player.station?.name);
+    const others = [...document.querySelectorAll(".station-tile")].filter((el) => el.dataset.stationId !== player.station?.id);
     (others[0] ?? document.querySelector(".radio-hero"))?.focus();
   }
 
@@ -115,10 +120,14 @@ export default function Radio() {
   const cardProps = (station) => ({ station, playing: isPlaying(station), connecting: isConnecting(station), onPlay: press });
 
   const { hero, side, rest } = pickHero(featured);
+  useEffect(() => {
+    if (hero) warmUp(hero);
+  }, [hero]);
   // Featured stations come first and are not repeated if the directory also returns them.
   const featuredIds = new Set(featured.map((s) => s.id));
-  const tiles = [...rest, ...(stations ?? []).filter((s) => !featuredIds.has(s.id))];
   const filtered = filters.q || filters.tag;
+  // Search and genre results show only matching stations, not the unfiltered featured ones.
+  const tiles = [...(filtered ? [] : rest), ...(stations ?? []).filter((s) => !featuredIds.has(s.id))];
 
   // The bar sits outside the dark area, whose clip-path would otherwise clip it.
   return (
@@ -192,7 +201,7 @@ export default function Radio() {
             The radio directory is not available right now. The featured stations still play.
           </p>
         )}
-        {stations?.length === 0 && !directoryDown && (
+        {stations !== null && tiles.length === 0 && !directoryDown && (
           <p className="radio-note">No stations found. Try another name or genre.</p>
         )}
 

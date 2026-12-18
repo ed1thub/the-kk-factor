@@ -12,3 +12,9 @@ test("initials handles one word, blank and missing names", () => {
   assert.equal(initials("  "), "?");
   assert.equal(initials(undefined), "?");
 });
+
+test("initials keeps accented and combined letters whole", () => {
+  // "e" followed by a separate combining accent, as some keyboards type it.
+  assert.equal(initials("e\u0301lodie Durand"), "ÉD");
+  assert.equal(initials("नमस्ते दुनिया"), "नदु"); // "दु" is one letter: consonant and vowel sign
+});

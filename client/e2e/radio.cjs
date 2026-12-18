@@ -177,10 +177,13 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     await page.getByRole("searchbox", { name: "Search stations by name" }).fill("nothing");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByText("No stations found. Try another name or genre.").waitFor();
-    assert.deepEqual(state.searches, [
+    // Sorted: the background load of the US and World lists (1.5 s after the page opens) can land
+    // anywhere in this sequence, so only the set of requests is fixed, not their order.
+    assert.deepEqual([...state.searches].sort(), [
+      "?country=US&limit=30", "?limit=50", // background load
       "?country=AU&limit=30", "?country=US&limit=30", "?limit=50", "?country=AU&limit=30",
       "?tag=jazz&country=AU&limit=30", "?q=nothing&tag=jazz&country=AU&limit=30",
-    ]);
+    ].sort());
 
     // Directory down: a note, and the featured stations are still there.
     state.directoryDown = true;
@@ -230,6 +233,25 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     await home.waitForURL(`${BASE}/radio`);
     await home.close();
 
+    // At 1280 px a long title must not widen the home panel column (the grid used to grow with it).
+    const wide = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await mockApi(wide, newState());
+    const shortTitle = titles[1];
+    titles[1] = "In Times Like These by Vaughn Monroe - Classic Vinyl on walmradio.com ".repeat(3);
+    try {
+      await wide.goto(BASE);
+      const widePanel = wide.locator(".home-panels");
+      await widePanel.getByRole("button", { name: /^Play / }).waitFor();
+      const before = (await widePanel.boundingBox()).width;
+      await widePanel.getByRole("button", { name: /^Play / }).click();
+      await widePanel.getByText(/^Now playing: In Times Like These/).waitFor();
+      assert.equal((await widePanel.boundingBox()).width, before, "home panel keeps its width while playing");
+      assert.ok(await wide.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "home has no sideways scroll at 1280 px");
+    } finally {
+      titles[1] = shortTitle;
+      await wide.close();
+    }
+
     // No featured stations: the old text and a "Listen live" link to /radio.
     const bare = await browser.newPage({ viewport: { width: 360, height: 800 } });
     const bareState = newState();
@@ -264,6 +286,6 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
       }
     }
 
-    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, home mini player (hero, play, title, All stations, no featured), regions, hero pick, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
+    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, home mini player (hero, play, title, All stations, no featured, same width with a long title), regions, hero pick, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

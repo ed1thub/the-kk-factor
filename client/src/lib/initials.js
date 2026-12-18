@@ -1,7 +1,13 @@
 // Avatar initials: first letters of the first two words, upper case; "?" when there is no name.
-// Array.from keeps a letter made of two UTF-16 units whole.
+// NFC joins a letter and its separate accent, and the segmenter keeps a letter made of several
+// code points (an accented or combined character) whole.
+const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
 export function initials(name) {
-  const words = String(name ?? "").trim().split(/\s+/).filter(Boolean);
+  const words = String(name ?? "").normalize("NFC").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return "?";
-  return words.slice(0, 2).map((word) => Array.from(word)[0].toUpperCase()).join("");
+  return words
+    .slice(0, 2)
+    .map((word) => letters.segment(word)[Symbol.iterator]().next().value.segment.toUpperCase())
+    .join("");
 }

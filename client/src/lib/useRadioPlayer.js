@@ -52,17 +52,22 @@ export function useRadioPlayer() {
     sourcesRef.current = streamSources(next)
     setState('connecting')
     setMessage('')
-    playNext()
+    startPoll() // ask for the title while the stream buffers, so it shows as playback starts
+    playNext() // after the poll starts: a station with no address fails here and stops it again
   }
 
   function startPoll() {
     if (pollRef.current) return // "playing" fires again after a buffering stall
     const id = stationRef.current
+    let failures = 0
     const ask = () =>
       getNowPlaying(id).then((text) => {
-        // A late answer for a station that is no longer current is dropped, and a failed
-        // check (undefined) keeps the last title instead of flickering to "Live".
-        if (text !== undefined && stationRef.current === id && pollRef.current) setTitle(text)
+        // A late answer for a station that is no longer current is dropped. One failed check
+        // (undefined) keeps the last title instead of flickering to "Live"; two in a row clear it.
+        if (stationRef.current !== id || !pollRef.current) return
+        failures = text === undefined ? failures + 1 : 0
+        if (text !== undefined) setTitle(text)
+        else if (failures >= 2) setTitle(null)
       })
     pollRef.current = setInterval(ask, POLL_MS)
     ask()

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getFeaturedStations, pickHero, tagLine } from "../lib/radio";
+import { getFeaturedStations, pickHero, tagLine, warmUp } from "../lib/radio";
 import { useRadioPlayer } from "../lib/useRadioPlayer";
 import { StationArt } from "./StationTile";
 
@@ -9,7 +9,7 @@ function statusLine({ state, message, title }, station) {
   if (state === "connecting") return "Connecting...";
   if (state === "paused") return "Paused";
   if (state === "playing") return title ? `Now playing: ${title}` : "Live";
-  return tagLine(station);
+  return tagLine(station) || "Live radio";
 }
 
 // The dark home panel (T2.02): the first playable featured station with a Play button.
@@ -29,6 +29,10 @@ export default function RadioMiniPlayer() {
   }, []);
 
   const hero = featured ? pickHero(featured).hero : undefined;
+  // The panel has one station, so its connection is opened as soon as it is known.
+  useEffect(() => {
+    if (hero) warmUp(hero);
+  }, [hero]);
   const live = state === "playing" || state === "connecting";
   const onToggle = live ? pause : state === "paused" ? resume : () => play(hero);
 
@@ -67,7 +71,7 @@ export default function RadioMiniPlayer() {
           <>
             <h3>Listen to the world.</h3>
             <p>Discover public radio stations from around the world.</p>
-            <Link className="coming-soon listen-live" to="/radio">Listen live</Link>
+            <Link className="radio-mini-cta" to="/radio">Listen live</Link>
           </>
         )
       )}

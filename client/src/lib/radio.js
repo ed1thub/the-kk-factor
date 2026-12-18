@@ -1,3 +1,4 @@
+import { preconnect } from 'react-dom'
 import { apiFetch, apiGet } from './api.js'
 
 export const REGIONS = [
@@ -87,5 +88,14 @@ export async function countClick(id) {
     await apiFetch(`/api/radio/stations/${id}/click`, { method: 'POST' })
   } catch {
     // Ignored on purpose.
+  }
+}
+
+// Opens the connection to a stream's server early (on hover or focus), so Play starts sooner.
+export function warmUp(station) {
+  try {
+    if (station.streamUrl) preconnect(new URL(station.streamUrl).origin)
+  } catch {
+    // A malformed address only loses the head start.
   }
 }

@@ -199,3 +199,9 @@ test('countClick posts once and never throws', async () => {
   await countClick(station.id)
   assert.deepEqual(calls, [[`/api/radio/stations/${station.id}/click`, 'POST']])
 })
+
+test("warmUp ignores stations without a usable address", async () => {
+  const { warmUp } = await import("./radio.js");
+  assert.doesNotThrow(() => warmUp({}));
+  assert.doesNotThrow(() => warmUp({ streamUrl: "not a url" }));
+});
