@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import ArticleCard from "../components/ArticleCard";
 import HeadlineList from "../components/HeadlineList";
 import TopStories from "../components/TopStories";
+import RadioMiniPlayer from "../components/RadioMiniPlayer";
 import LoadingState from "../components/LoadingState";
 import { loadHome } from "../lib/feed";
 
@@ -105,12 +106,7 @@ export default function Home() {
           <section className="radio-panel" id="radio">
             <h2>Live Radio</h2>
 
-            <div className="radio-console">
-              <p className="radio-status">PUBLIC RADIO</p>
-              <h3>Listen to the world.</h3>
-              <p>Discover public radio stations from around the world.</p>
-              <span className="coming-soon">COMING SOON</span>
-            </div>
+            <RadioMiniPlayer />
           </section>
 
           <section className="music-panel" id="music">
