@@ -220,6 +220,22 @@ describe('Radio Browser client: servers and requests', () => {
     expect(host(5)).toBe(host(4)) // the host that rescued search c is now the one tried first
   })
 
+  test('moves on when a server sends headers but its body times out, and does not prefer it', async () => {
+    const stalled = { ok: true, status: 200, json: async () => { throw Object.assign(new Error('aborted'), { name: 'TimeoutError' }) } }
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(stalled)
+      .mockResolvedValueOnce(jsonResponse([rawStation()]))
+      .mockResolvedValueOnce(jsonResponse([rawStation()]))
+    const client = makeClient(fetchImpl)
+    const host = (i) => new URL(fetchImpl.mock.calls[i][0]).hostname
+
+    expect(await client.searchStations({ q: 'a', limit: 20, offset: 0 })).toHaveLength(1)
+    expect(host(1)).not.toBe(host(0))
+    await client.searchStations({ q: 'b', limit: 20, offset: 0 })
+    expect(host(2)).toBe(host(1)) // the server that answered in full, not the stalled one
+  })
+
   test('throws RadioBrowserError when every server fails', async () => {
     const fetchImpl = jest.fn().mockRejectedValue(new TypeError('fetch failed'))
     await expect(makeClient(fetchImpl).searchStations({ limit: 20, offset: 0 })).rejects.toBeInstanceOf(

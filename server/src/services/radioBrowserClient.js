@@ -189,15 +189,24 @@ function createClient({ fetchImpl = (...args) => fetch(...args), resolveSrv = (n
         if (lastGoodHost === host) lastGoodHost = null
         continue
       }
-      lastGoodHost = host
       if (!response.ok) {
         throw new RadioBrowserError(`${path} returned HTTP ${response.status}`)
       }
+      let body
       try {
-        return await response.json()
-      } catch {
+        body = await response.json()
+      } catch (err) {
+        // The 4 s limit also covers the body: a server that sends headers and then stalls is
+        // treated like one that is down, so the next server gets a turn.
+        if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+          lastProblem = `${host}: slow body`
+          if (lastGoodHost === host) lastGoodHost = null
+          continue
+        }
         throw new RadioBrowserError(`${path} did not return valid JSON`)
       }
+      lastGoodHost = host // only a server that sent a whole answer is tried first next time
+      return body
     }
 
     // When every server failed, look the list up again on the next request.
