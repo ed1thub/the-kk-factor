@@ -88,7 +88,7 @@ export default function Home() {
           <h2 className="box-label" id="by-category">Latest by category</h2>
           <div className="cats-grid">
             {byCategory.map((cat) => (
-              <section key={cat.slug} className="cat-block" aria-label={cat.name}>
+              <div key={cat.slug} className="cat-block">
                 <h3>
                   <Link to={`/category/${cat.slug}`}>{cat.name}</Link>
                 </h3>
@@ -97,7 +97,7 @@ export default function Home() {
                 ) : (
                   <p className="box-note">{cat.name} news is unavailable right now.</p>
                 )}
-              </section>
+              </div>
             ))}
           </div>
         </section>

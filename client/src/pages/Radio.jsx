@@ -12,7 +12,6 @@ function FeaturedCard({ station, hero, playing, connecting, onPlay }) {
     <button
       type="button"
       className={hero ? "radio-hero" : "radio-side"}
-      aria-label={station.name}
       aria-pressed={playing || connecting}
       onPointerEnter={() => warmUp(station)}
       onFocus={() => warmUp(station)}
@@ -28,7 +27,7 @@ function FeaturedCard({ station, hero, playing, connecting, onPlay }) {
       <StationArt station={station} className="radio-card-art" />
       <span className="radio-card-text">
         <strong>{station.name}</strong>
-        <small>{[tagLine(station), station.countryCode].filter(Boolean).join(" · ")}</small>
+        <small>{[...new Set([tagLine(station), station.countryCode])].filter(Boolean).join(" · ")}</small>
       </span>
       {hero && (
         <span className="radio-hero-play" aria-hidden="true">
