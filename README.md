@@ -216,8 +216,10 @@ The implementation is covered by unit tests and real MongoDB
 replica-set integration tests. All 54 CMS integration tests
 passed in CI before PR #84 was merged.
 
-Staging verification of article creation, publication,
-unpublication and deletion remains to be recorded.
+Article creation, preview, publication, unpublication and
+permanent deletion were verified on HTTPS staging on
+18 December 2026. See the
+[CMS staging verification evidence](docs/test-evidence/sprint-2/t2.10-cms-staging.md).
 
 ### Private media storage (T2.12)
 
