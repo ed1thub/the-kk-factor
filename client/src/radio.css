@@ -1,0 +1,770 @@
+/* Radio (T2.02): the dark radio page, the home mini player and the now-playing bar.
+   Imported after index.css, so these rules keep their place in the cascade. */
+
+/* Home mini player: logo, name and status, round button; "All stations" underneath. */
+.radio-mini {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.radio-mini-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  font-size: 24px;
+}
+
+.radio-mini-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.radio-mini-text strong,
+.radio-mini-text p {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-mini-text p {
+  margin-top: 3px;
+  color: #d4d4d4;
+  font-size: 12px;
+}
+
+.radio-mini-text p span {
+  display: inline-block;
+  animation: radio-fade 300ms var(--ease-out);
+}
+
+.radio-mini-toggle {
+  width: 48px;
+  height: 48px;
+}
+
+.radio-mini-all {
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.radio-room {
+  --room: #0b0b0b;
+  --room-text: #f5f5f5;
+  --room-muted: #a3a3a3; /* 7.9:1 on the room background */
+  padding: 36px 0 140px;
+  background: var(--room);
+  color: var(--room-text);
+  /* Bleeds the dark background to the window edges without moving the content or adding sideways scroll. */
+  box-shadow: 0 0 0 100vmax var(--room);
+  clip-path: inset(0 -100vmax);
+}
+
+.radio-room :focus-visible,
+.now-playing :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.radio-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 24px;
+}
+
+.radio-eyebrow {
+  margin: 0 0 8px;
+  color: var(--room-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+
+.radio-room h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(36px, 6vw, 60px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.radio-search {
+  display: flex;
+  flex: 0 1 340px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.radio-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 16px;
+  border: 1px solid #3a3a3a;
+  border-radius: 999px;
+  background: #161616;
+  color: var(--room-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.radio-search input::placeholder {
+  color: #8f8f8f;
+}
+
+.radio-search button,
+.now-playing-retry {
+  flex: none;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--room-text);
+  color: #0b0b0b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+/* Segmented control: the indicator slides under the pressed segment. */
+.radio-regions {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 330px);
+  margin-bottom: 18px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #1f1f1f;
+}
+
+.radio-regions button {
+  position: relative;
+  z-index: 1;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--room-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.radio-regions button[aria-pressed="true"] {
+  color: white;
+}
+
+.radio-regions-indicator {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: 8px;
+  background: #3a3a3a;
+  transform: translateX(calc(var(--region, 0) * 100%));
+  transition: transform 280ms var(--ease-in-out);
+}
+
+.radio-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-bottom: 28px;
+}
+
+.radio-genres button {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--room-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: underline 2px transparent;
+  text-underline-offset: 7px;
+}
+
+.radio-genres button[aria-pressed="true"] {
+  color: white;
+  text-decoration-color: var(--accent);
+}
+
+/* Featured: a large hero card and up to two smaller cards beside it. */
+.radio-featured {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 34px;
+}
+
+.radio-hero,
+.radio-side {
+  position: relative;
+  display: flex;
+  width: 100%;
+  border: 0;
+  border-radius: 16px;
+  color: white;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 160ms var(--ease-out);
+}
+
+.radio-hero {
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 230px;
+  padding: 22px;
+  /* Darkens towards the bottom, where the text sits, so white text keeps its contrast. */
+  background: radial-gradient(130% 100% at 15% 0%, var(--tile) 0%, #0d0d0d 80%);
+}
+
+.radio-hero-tag {
+  position: absolute;
+  top: 18px;
+  left: 22px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+
+.radio-card-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  font-size: 26px;
+}
+
+.radio-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.radio-card-text strong {
+  overflow-wrap: anywhere;
+}
+
+.radio-hero .radio-card-text {
+  padding-right: 60px;
+}
+
+.radio-hero .radio-card-text strong {
+  font-family: var(--serif);
+  font-size: clamp(26px, 3.4vw, 36px);
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.radio-card-text small {
+  color: rgb(255 255 255 / 80%);
+  font-size: 13px;
+}
+
+.radio-hero-play {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: white;
+  color: #0b0b0b;
+}
+
+.radio-hero-play svg {
+  fill: currentColor;
+}
+
+.radio-hero-play .equaliser {
+  position: static;
+}
+
+.radio-hero-play .equaliser span {
+  background: #0b0b0b;
+}
+
+.radio-side-list {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 14px;
+}
+
+.radio-side {
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: linear-gradient(135deg, var(--tile), #111 85%);
+}
+
+.radio-side .radio-card-art {
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
+}
+
+.radio-side .radio-card-text strong {
+  font-size: 16px;
+}
+
+/* Full white: the side gradient starts at the tile colour, where 80% white falls below AA. */
+.radio-side .radio-card-text small {
+  color: white;
+}
+
+.radio-hero[aria-pressed="true"],
+.radio-side[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.radio-list-title {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.radio-note {
+  margin: 0 0 18px;
+  color: var(--room-muted);
+  font-size: 14px;
+}
+
+/* Tile grid. --i (0 to 11) staggers the fade when the region or filters change. */
+.radio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 24px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.radio-grid li {
+  min-width: 0;
+  animation: radio-tile-in 360ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+.station-tile {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.station-tile-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #1c1c1c;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 40%);
+  transition: transform 220ms var(--ease-out);
+}
+
+.station-tile[aria-pressed="true"] .station-tile-art {
+  box-shadow: 0 0 0 2px var(--accent), 0 8px 20px rgb(0 0 0 / 40%);
+}
+
+.station-tile-art .station-art {
+  width: 100%;
+  height: 100%;
+  font-size: 44px;
+}
+
+.station-tile strong,
+.station-tile small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.station-tile strong {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.station-tile small {
+  margin-top: 2px;
+  color: var(--room-muted);
+  font-size: 12px;
+}
+
+.station-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  background: #1c1c1c;
+  color: white;
+  font-family: var(--serif);
+  font-size: 24px;
+  overflow: hidden;
+}
+
+.station-art img {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+}
+
+/* Favicons are drawn for light browser tabs, so logos sit on a light square: dark logos stay visible. */
+.station-art-logo {
+  background: #f4f4f4;
+}
+
+/* No usable logo on a big tile: the station name, set like a cover, on its colour. */
+.station-art-name {
+  display: -webkit-box;
+  overflow: hidden;
+  padding: 0 12%;
+  font-size: clamp(16px, 2vw, 22px);
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.radio-skeleton {
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: #1a1a1a;
+  animation: radio-pulse 1.4s ease-in-out infinite;
+}
+
+.station-connecting {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 45%);
+  animation: radio-pulse 1.2s ease-in-out infinite;
+}
+
+/* Three bars; the base heights are what reduced motion shows. */
+.equaliser {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 16px;
+}
+
+.equaliser span {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: white;
+  transform: scaleY(.5);
+  transform-origin: bottom;
+  animation: radio-eq 900ms ease-in-out infinite;
+}
+
+.equaliser span:nth-child(2) {
+  transform: scaleY(1);
+  animation-delay: -300ms;
+}
+
+.equaliser span:nth-child(3) {
+  transform: scaleY(.7);
+  animation-delay: -600ms;
+}
+
+.live-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff3b30;
+  animation: radio-live 1.8s ease-in-out infinite;
+}
+
+/* Floating, frosted now-playing bar. [hidden] keeps it in the page so it can slide out. */
+.now-playing {
+  position: fixed;
+  right: 12px;
+  bottom: 16px;
+  left: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 16px;
+  /* .85, not .72: over the paper footer a lighter bar left the yellow link below AA. */
+  background: rgba(28, 28, 28, .85);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+  color: #f5f5f5;
+  transition: transform 300ms var(--ease-out), opacity 300ms var(--ease-out), display 300ms allow-discrete;
+}
+
+.now-playing[hidden] {
+  display: none;
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+/* Room under the footer, so the open bar never covers the footer links at the end of the page. */
+body:has(.now-playing:not([hidden])) {
+  padding-bottom: 112px; /* a two-line title at 360 px makes the bar about 103 px */
+}
+
+@starting-style {
+  .now-playing {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.now-playing-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 20px;
+}
+
+.now-playing-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.now-playing-text p {
+  margin: 0;
+}
+
+.now-playing-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.now-playing-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now-playing-line {
+  font-size: 13px;
+}
+
+.now-playing-line span {
+  display: inline-block;
+  animation: radio-fade 300ms var(--ease-out);
+}
+
+.now-playing-meta {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  color: #d4d4d4;
+  font-size: 12px;
+}
+
+.now-playing-meta span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now-playing-meta a {
+  flex: none;
+  color: var(--accent);
+}
+
+.now-playing-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  color: #0b0b0b;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.now-playing-toggle svg {
+  fill: currentColor;
+}
+
+.radio-search button:active,
+.radio-regions button:active,
+.radio-genres button:active,
+.radio-hero:active,
+.radio-side:active,
+.station-tile:active,
+.now-playing-toggle:active,
+.now-playing-retry:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .radio-genres button:hover {
+    color: white;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .station-tile:hover .station-tile-art {
+    transform: translateY(-3px);
+  }
+}
+
+@media (max-width: 650px) {
+  .radio-room {
+    padding-top: 24px;
+  }
+
+  .radio-search {
+    flex-basis: 100%;
+  }
+
+  .radio-featured {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radio-hero {
+    min-height: 190px;
+  }
+
+  .radio-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+
+  .now-playing {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+  }
+
+  .now-playing-retry {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+}
+
+@keyframes radio-tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes radio-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes radio-pulse {
+  50% {
+    opacity: .55;
+  }
+}
+
+@keyframes radio-eq {
+  0%,
+  100% {
+    transform: scaleY(.3);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes radio-live {
+  50% {
+    opacity: .45;
+    transform: scale(.8);
+  }
+}
+
+/* Reduced motion: fades only; no sliding, lifting, pulsing or equaliser movement. */
+@media (prefers-reduced-motion: reduce) {
+  .now-playing {
+    transition: opacity 300ms ease, display 300ms allow-discrete;
+  }
+
+  .now-playing[hidden] {
+    transform: none;
+  }
+
+  @starting-style {
+    .now-playing {
+      transform: none;
+    }
+  }
+
+  .radio-grid li {
+    animation-name: radio-fade;
+  }
+
+  .radio-regions-indicator {
+    transition: none;
+  }
+
+  .live-dot,
+  .equaliser span,
+  .station-connecting,
+  .radio-skeleton {
+    animation: none;
+  }
+
+  .radio-search button:active,
+  .radio-regions button:active,
+  .radio-genres button:active,
+  .radio-hero:active,
+  .radio-side:active,
+  .station-tile:active,
+  .now-playing-toggle:active,
+  .now-playing-retry:active {
+    transform: none;
+  }
+}
