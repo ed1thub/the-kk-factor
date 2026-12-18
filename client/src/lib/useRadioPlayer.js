@@ -52,8 +52,10 @@ export function useRadioPlayer() {
     sourcesRef.current = streamSources(next)
     setState('connecting')
     setMessage('')
-    startPoll() // ask for the title while the stream buffers, so it shows as playback starts
-    playNext() // after the poll starts: a station with no address fails here and stops it again
+    // Ask for the title while the stream buffers, so it shows as playback starts; not for a
+    // station with no address, which fails at once.
+    if (sourcesRef.current.length) startPoll()
+    playNext()
   }
 
   function startPoll() {

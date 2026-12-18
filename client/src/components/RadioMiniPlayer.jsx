@@ -29,10 +29,7 @@ export default function RadioMiniPlayer() {
   }, []);
 
   const hero = featured ? pickHero(featured).hero : undefined;
-  // The panel has one station, so its connection is opened as soon as it is known.
-  useEffect(() => {
-    if (hero) warmUp(hero);
-  }, [hero]);
+
   const live = state === "playing" || state === "connecting";
   const onToggle = live ? pause : state === "paused" ? resume : () => play(hero);
 
@@ -56,6 +53,8 @@ export default function RadioMiniPlayer() {
             <button
               type="button"
               className="now-playing-toggle radio-mini-toggle"
+              onPointerEnter={() => warmUp(hero)}
+              onFocus={() => warmUp(hero)}
               aria-label={`${live ? "Pause" : "Play"} ${hero.name}`}
               onClick={onToggle}
             >

@@ -18,3 +18,15 @@ test("initials keeps accented and combined letters whole", () => {
   assert.equal(initials("e\u0301lodie Durand"), "ÉD");
   assert.equal(initials("नमस्ते दुनिया"), "नदु"); // "दु" is one letter: consonant and vowel sign
 });
+
+test("initials still works in a browser without Intl.Segmenter", async () => {
+  const saved = Intl.Segmenter;
+  delete Intl.Segmenter;
+  try {
+    // A fresh copy of the module, loaded while Intl.Segmenter is missing.
+    const { initials: plain } = await import("./initials.js?no-segmenter");
+    assert.equal(plain("Élodie Durand"), "ÉD");
+  } finally {
+    Intl.Segmenter = saved;
+  }
+});

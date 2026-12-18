@@ -8,14 +8,18 @@ export function StationArt({ station, className = "", named = false }) {
   const [broken, setBroken] = useState(false);
   const lettered = !station.favicon || broken;
 
-  // A logo smaller than the space it fills would show blurred, so it counts as missing.
+  // A logo that would be drawn larger than its own pixels shows blurred, so it counts as missing.
+  // object-fit: contain scales by the tighter side, so a tall logo in a square box is judged by height.
+  // No size (hidden, or an SVG without one): kept.
   function checkSize({ currentTarget: img }) {
-    if (img.clientWidth && img.naturalWidth < img.clientWidth) setBroken(true);
+    const { naturalWidth: w, naturalHeight: h, clientWidth: boxW, clientHeight: boxH } = img;
+    if (!w || !h || !boxW || !boxH) return;
+    if (Math.min(boxW / w, boxH / h) > 1) setBroken(true);
   }
 
   return (
     <span
-      className={`station-art ${lettered ? "station-art-lettered" : "station-art-logo"} ${className}`}
+      className={`station-art ${lettered ? "" : "station-art-logo"} ${className}`}
       style={lettered ? { background: tileColour(station.name) } : undefined}
       aria-hidden="true"
     >

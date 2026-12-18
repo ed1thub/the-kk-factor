@@ -30,6 +30,13 @@ const featured = [
   { ...station(10, "Featured HLS", { hls: true }), featuredOrder: 1 },
   { ...station(1, "Featured Jazz"), featuredOrder: 2 },
 ];
+// Five featured: hero, two side cards and two more that open the grid.
+const manyFeatured = [
+  ...featured,
+  { ...station(30, "Featured Three"), featuredOrder: 3 },
+  { ...station(31, "Featured Four"), featuredOrder: 4 },
+  { ...station(32, "Featured Five"), featuredOrder: 5 },
+];
 const popular = [
   // A homepage that is not http(s) must never become a link.
   station(2, "Popular News", { tags: ["news"], homepage: "javascript:alert(1)" }),
@@ -65,7 +72,7 @@ function mockApi(page, state) {
         if (n === 6) { state.slowAsked = true; await new Promise(r => setTimeout(r, 500)); }
         return route.fulfill({ json: { title: titles[n] } });
       }
-      if (url.pathname === "/api/radio/stations/featured") return route.fulfill({ json: { items: state.noFeatured ? [] : featured } });
+      if (url.pathname === "/api/radio/stations/featured") return route.fulfill({ json: { items: state.noFeatured ? [] : state.manyFeatured ? manyFeatured : featured } });
       // One story, so the home page renders its boxes (and the radio panel) at all.
       if (url.pathname === "/api/articles") return route.fulfill({ json: { articles: [] } });
       if (url.pathname === "/api/external-news") {
@@ -74,7 +81,8 @@ function mockApi(page, state) {
       if (url.pathname === "/api/radio/stations") {
         state.searches.push(url.search);
         if (state.directoryDown) return route.fulfill({ status: 503, json: { error: "The radio directory is not available right now" } });
-        const items = url.searchParams.get("q") === "nothing" ? [] : url.searchParams.get("country") ? popular : world;
+        const q = url.searchParams.get("q");
+        const items = q === "nothing" ? [] : q === "Featured Five" ? [manyFeatured[4]] : url.searchParams.get("country") ? popular : world;
         return route.fulfill({ json: { source: { name: "Radio Browser", url: "https://www.radio-browser.info" }, items } });
       }
       if (url.pathname.endsWith("/click")) { state.clicks.push(request.method() + " " + url.pathname); return route.fulfill({ status: 204 }); }
@@ -85,7 +93,7 @@ function mockApi(page, state) {
   ]);
 }
 
-const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDown: false, slowAsked: false, noFeatured: false });
+const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDown: false, slowAsked: false, noFeatured: false, manyFeatured: false });
 
 (async () => {
   const browser = await chromium.launch();
@@ -177,13 +185,11 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     await page.getByRole("searchbox", { name: "Search stations by name" }).fill("nothing");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByText("No stations found. Try another name or genre.").waitFor();
-    // Sorted: the background load of the US and World lists (1.5 s after the page opens) can land
-    // anywhere in this sequence, so only the set of requests is fixed, not their order.
-    assert.deepEqual([...state.searches].sort(), [
-      "?country=US&limit=30", "?limit=50", // background load
+    // One request per region visit: a region loaded on hover is not asked for again on click.
+    assert.deepEqual(state.searches, [
       "?country=AU&limit=30", "?country=US&limit=30", "?limit=50", "?country=AU&limit=30",
       "?tag=jazz&country=AU&limit=30", "?q=nothing&tag=jazz&country=AU&limit=30",
-    ].sort());
+    ]);
 
     // Directory down: a note, and the featured stations are still there.
     state.directoryDown = true;
@@ -232,6 +238,21 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     await panel.getByRole("link", { name: "All stations" }).click();
     await home.waitForURL(`${BASE}/radio`);
     await home.close();
+
+    // A featured station past the side cards still shows when a search finds it (it used to be hidden).
+    const many = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const manyState = newState();
+    manyState.manyFeatured = true;
+    await mockApi(many, manyState);
+    await many.goto(`${BASE}/radio`);
+    await many.locator(".radio-grid").getByRole("button", { name: "Featured Five", exact: true }).waitFor();
+    await many.getByRole("searchbox", { name: "Search stations by name" }).fill("Featured Five");
+    await many.getByRole("button", { name: "Search", exact: true }).click();
+    await many.getByRole("heading", { name: "Results in Australia" }).waitFor();
+    await many.locator(".radio-grid").getByRole("button", { name: "Featured Five", exact: true }).waitFor();
+    assert.equal(await many.locator(".radio-grid").getByRole("button", { name: "Featured Four", exact: true }).count(), 0);
+    assert.equal(await many.getByText("No stations found. Try another name or genre.").count(), 0);
+    await many.close();
 
     // At 1280 px a long title must not widen the home panel column (the grid used to grow with it).
     const wide = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -286,6 +307,6 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
       }
     }
 
-    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, home mini player (hero, play, title, All stations, no featured, same width with a long title), regions, hero pick, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
+    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, home mini player (hero, play, title, All stations, no featured, same width with a long title), regions, hero pick, featured station found by search, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import NowPlayingBar from "../components/NowPlayingBar";
 import StationTile, { Equaliser, StationArt } from "../components/StationTile";
 import { GENRES, REGIONS, getFeaturedStations, loadRegion, pickHero, tagLine, tileColour, warmUp } from "../lib/radio";
@@ -56,14 +56,25 @@ export default function Radio() {
 
   useEffect(() => {
     getFeaturedStations().then(setFeatured, () => setFeatured([]));
-    // Load the other regions in the background, so the server has them cached when a reader switches.
-    const warm = setTimeout(() => REGIONS.slice(1).forEach((r) => loadRegion(r).catch(() => {})), 1500);
-    return () => clearTimeout(warm);
   }, []);
+
+  // Pointing at or tabbing to a region loads it ahead of the click (once per region), so the server
+  // has it cached by the time the reader switches. Only on intent: each load counts toward the
+  // shared search limit, and readers behind one address share it.
+  const warmed = useRef(new Map()); // region key -> pending list, used once by the next switch
+  function warmRegion(next) {
+    if (next.key === region.key || warmed.current.has(next.key)) return;
+    const pending = loadRegion(next);
+    pending.catch(() => warmed.current.delete(next.key));
+    warmed.current.set(next.key, pending);
+  }
 
   useEffect(() => {
     let active = true;
-    loadRegion(region, filters)
+    // A region loaded on hover is used once, then dropped, so a later visit asks again.
+    const early = !filters.q && !filters.tag && warmed.current.get(region.key);
+    warmed.current.delete(region.key);
+    (early || loadRegion(region, filters))
       .then((items) => {
         if (!active) return;
         setStations(items);
@@ -120,14 +131,11 @@ export default function Radio() {
   const cardProps = (station) => ({ station, playing: isPlaying(station), connecting: isConnecting(station), onPlay: press });
 
   const { hero, side, rest } = pickHero(featured);
-  useEffect(() => {
-    if (hero) warmUp(hero);
-  }, [hero]);
-  // Featured stations come first and are not repeated if the directory also returns them.
-  const featuredIds = new Set(featured.map((s) => s.id));
   const filtered = filters.q || filters.tag;
-  // Search and genre results show only matching stations, not the unfiltered featured ones.
-  const tiles = [...(filtered ? [] : rest), ...(stations ?? []).filter((s) => !featuredIds.has(s.id))];
+  // Stations already on screen are not repeated in the grid. Search and genre results leave out the
+  // unfiltered featured tiles, but a featured station that matches still shows as a result.
+  const shown = new Set([hero, ...side, ...(filtered ? [] : rest)].filter(Boolean).map((s) => s.id));
+  const tiles = [...(filtered ? [] : rest), ...(stations ?? []).filter((s) => !shown.has(s.id))];
 
   // The bar sits outside the dark area, whose clip-path would otherwise clip it.
   return (
@@ -159,7 +167,14 @@ export default function Radio() {
       >
         <span className="radio-regions-indicator" aria-hidden="true" />
         {REGIONS.map((item) => (
-          <button key={item.key} type="button" aria-pressed={item.key === region.key} onClick={() => changeRegion(item)}>
+          <button
+            key={item.key}
+            type="button"
+            aria-pressed={item.key === region.key}
+            onPointerEnter={() => warmRegion(item)}
+            onFocus={() => warmRegion(item)}
+            onClick={() => changeRegion(item)}
+          >
             {item.label}
           </button>
         ))}
