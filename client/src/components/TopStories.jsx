@@ -88,7 +88,7 @@ export default function TopStories({ items }) {
             Stories not on show are inert: hidden from screen readers and the keyboard. */}
         <div className="top-stories-text">
           {items.map((story, i) => (
-            <article
+            <div
               key={story.key}
               className={i === current ? fade : "top-story top-story-hidden"}
               inert={i !== current}
@@ -102,7 +102,7 @@ export default function TopStories({ items }) {
               </Link>
               <p className="story-summary">{story.summary}</p>
               {story.byline && <p className="byline">By {story.byline}</p>}
-            </article>
+            </div>
           ))}
         </div>
       </div>

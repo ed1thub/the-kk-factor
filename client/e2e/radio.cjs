@@ -56,6 +56,10 @@ const world = [
 // Now-playing answers per station; Slow A answers late so a quick switch can be tested.
 const titles = { 1: "Fleetwood Mac - Dreams", 2: null, 6: "Old Song A", 7: "New Song B" };
 
+// A station button by its name. The button's accessible name is its visible text (name and tag line).
+const stationButton = (page, name, scope = page) =>
+  scope.getByRole("button").filter({ has: page.locator("strong").getByText(name, { exact: true }) });
+
 function mockApi(page, state) {
   const wav = { contentType: "audio/wav", body: silentWav() };
   return Promise.all([
@@ -101,7 +105,7 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
     const state = newState();
     await mockApi(page, state);
-    const tile = (name) => page.getByRole("button", { name, exact: true });
+    const tile = (name) => stationButton(page, name);
     const bar = page.locator(".now-playing");
 
     // The page is reachable at /radio, Australia first.
@@ -114,7 +118,7 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     assert.deepEqual(state.searches, ["?country=AU&limit=30"]);
 
     // Hero: the first featured station that is not HLS; the HLS one is still shown.
-    assert.equal(await page.locator(".radio-hero").getAttribute("aria-label"), "Featured Jazz");
+    assert.equal(await page.locator(".radio-hero strong").textContent(), "Featured Jazz");
     await tile("Featured HLS").waitFor();
 
     // Pressing the hero plays it straight away; the bar shows the title and the details line.
@@ -157,7 +161,7 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     await bar.getByText("This station is not available right now.").waitFor();
     await bar.getByRole("button", { name: "Try another station" }).click();
     await page.waitForFunction(() => document.activeElement === document.querySelector(".station-tile"));
-    assert.notEqual(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Dead FM");
+    assert.notEqual(await page.evaluate(() => document.activeElement.querySelector("strong")?.textContent), "Dead FM");
 
     // HLS: Safari plays it natively; a browser without HLS says so instead of failing silently.
     const nativeHls = await page.evaluate(() => document.createElement("audio").canPlayType("application/vnd.apple.mpegurl"));
@@ -209,14 +213,14 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
       HTMLMediaElement.prototype.canPlayType = function (type) { return /mpegurl/i.test(type) ? "" : real.call(this, type); };
     });
     await calm.goto(`${BASE}/radio`);
-    await calm.getByRole("button", { name: "Featured Jazz", exact: true }).click();
+    await stationButton(calm, "Featured Jazz").click();
     const calmBar = calm.locator(".now-playing");
     await calmBar.getByText("Now playing: Fleetwood Mac - Dreams").waitFor();
     assert.ok(await calmBar.isVisible());
     const motion = await calmBar.evaluate(el => ({ property: getComputedStyle(el).transitionProperty, transform: getComputedStyle(el).transform }));
     assert.ok(!/transform|all/.test(motion.property), `bar transition: ${motion.property}`);
     assert.equal(motion.transform, "none");
-    await calm.getByRole("button", { name: "HLS FM", exact: true }).click();
+    await stationButton(calm, "HLS FM").click();
     await calmBar.getByText("This browser cannot play this station yet.").waitFor();
     await calmBar.getByRole("button", { name: "Try another station" }).waitFor();
 
@@ -245,12 +249,12 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
     manyState.manyFeatured = true;
     await mockApi(many, manyState);
     await many.goto(`${BASE}/radio`);
-    await many.locator(".radio-grid").getByRole("button", { name: "Featured Five", exact: true }).waitFor();
+    await stationButton(many, "Featured Five", many.locator(".radio-grid")).waitFor();
     await many.getByRole("searchbox", { name: "Search stations by name" }).fill("Featured Five");
     await many.getByRole("button", { name: "Search", exact: true }).click();
     await many.getByRole("heading", { name: "Results in Australia" }).waitFor();
-    await many.locator(".radio-grid").getByRole("button", { name: "Featured Five", exact: true }).waitFor();
-    assert.equal(await many.locator(".radio-grid").getByRole("button", { name: "Featured Four", exact: true }).count(), 0);
+    await stationButton(many, "Featured Five", many.locator(".radio-grid")).waitFor();
+    assert.equal(await stationButton(many, "Featured Four", many.locator(".radio-grid")).count(), 0);
     assert.equal(await many.getByText("No stations found. Try another name or genre.").count(), 0);
     await many.close();
 
@@ -298,8 +302,8 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
         const shot = await browser.newPage({ viewport: { width, height: 900 } });
         await mockApi(shot, newState());
         await shot.goto(`${BASE}/radio`);
-        await shot.getByRole("button", { name: "Popular News", exact: true }).waitFor();
-        await shot.getByRole("button", { name: "Featured Jazz", exact: true }).click();
+        await stationButton(shot, "Popular News").waitFor();
+        await stationButton(shot, "Featured Jazz").click();
         await shot.locator(".now-playing").getByText("Now playing: Fleetwood Mac - Dreams").waitFor();
         await shot.waitForTimeout(700);
         await shot.screenshot({ path: path.join(process.env.RADIO_SHOTS, `t2.02-radio-${width}.png`), fullPage: true });

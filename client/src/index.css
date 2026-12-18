@@ -358,6 +358,8 @@ article:hover .article-image img {
 }
 
 .site-credits a {
+  display: inline-block;
+  padding-block: 5px; /* 24 px tall tap target (WCAG 2.5.8) */
   text-underline-offset: 2px;
 }
 

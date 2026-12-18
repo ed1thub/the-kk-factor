@@ -48,7 +48,6 @@ export default function StationTile({ station, playing, connecting, onPlay }) {
     <button
       type="button"
       className="station-tile"
-      aria-label={station.name}
       aria-pressed={playing || connecting}
       data-station-id={station.id}
       onPointerEnter={() => warmUp(station)}
