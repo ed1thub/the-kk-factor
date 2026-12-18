@@ -59,8 +59,7 @@ export default function WeatherWidget() {
 
   return (
     <div className="weather" title={condition} data-loading={reading?.location !== location || undefined}>
-      {/* A new key restarts the fade, so a changed reading eases in instead of snapping. */}
-      <span key={`${place} ${degrees} ${condition}`} className="weather-reading">
+      <span className="weather-reading">
         <WeatherIcon icon={icon} />
         <span className="visually-hidden">{condition}</span>
         <span className="weather-degrees">{degrees}</span>
