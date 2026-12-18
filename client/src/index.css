@@ -678,16 +678,8 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  animation: weather-in 300ms var(--ease-out);
-  transition: opacity 200ms var(--ease-out);
-}
-
-.weather[data-loading] .weather-reading {
-  opacity: .5;
-}
-
-@keyframes weather-in {
-  from { opacity: 0; }
+  /* Keep text at full contrast during loading and when a reading updates.
+     A fade or dimmed reading can temporarily fail WCAG colour contrast. */
 }
 
 /* Two digits wide from the start, so the date does not move when the reading arrives. */
