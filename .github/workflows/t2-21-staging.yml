@@ -70,7 +70,14 @@ jobs:
                     return {
                       version: result.testEngine.version,
                       passed: result.passes.length,
-                      violations: result.violations.map(x => ({id:x.id,impact:x.impact,nodes:x.nodes.length})),
+                      violations: result.violations.map(x => ({
+                        id:x.id,impact:x.impact,nodes:x.nodes.length,
+                        // Structural selectors, not markup, text, URLs, or attribute values.
+                        targets:x.nodes.map(n => n.target.map(t =>
+                          String(t).replace(/\[[^\]]+\]/g, '[attribute]')
+                            .replace(/https?:\/\/\S+/g, '[url]')
+                            .replace(/[A-Za-z0-9_-]{32,}/g, '[long-id]').slice(0, 140)))
+                      })),
                       incomplete: result.incomplete.map(x => ({id:x.id,impact:x.impact,nodes:x.nodes.length}))
                     };
                   }, tags);
