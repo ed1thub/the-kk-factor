@@ -94,4 +94,47 @@ integration('Music reference concurrency (T2.05)', () => {
       expect(await Playlist.countDocuments({ tracks: track._id })).toBe(0)
     }
   }, 60000)
+
+  test('T2.19 track audio update racing media deletion preserves a valid reference', async () => {
+    const cookie = auth()
+    for (let i = 0; i < 5; i += 1) {
+      const original = await media()
+      const replacement = await media()
+      const track = await Track.create({ title: 'Test', artist: 'Test', audio: original._id, licence, addedBy: owner })
+      const update = request(app).patch('/api/tracks/' + track.id).set('Cookie', cookie).set('Origin', origin).send({ audio: String(replacement._id) })
+      const [updated, deletion] = await Promise.allSettled([update, prepareMediaDeletion(replacement._id)])
+      expect(updated.status).toBe('fulfilled')
+      const stored = await Track.findById(track._id).lean()
+      const target = await Media.findById(replacement._id).select('+deletionState').lean()
+      const outcome = [updated.value.status, deletion.status, deletion.reason?.status ?? null, target.deletionState, String(stored.audio)]
+      expect([
+        [200, 'rejected', 409, 'active', String(replacement._id)],
+        [400, 'fulfilled', null, 'deleting', String(original._id)],
+      ]).toContainEqual(outcome)
+      expect(await Media.exists({ _id: stored.audio, deletionState: 'active' })).not.toBeNull()
+    }
+  }, 60000)
+
+  test('T2.19 playlist update racing track deletion leaves no dangling track', async () => {
+    const adminCookie = auth()
+    for (let i = 0; i < 5; i += 1) {
+      const audio = await media()
+      const track = await Track.create({ title: 'Test', artist: 'Test', audio: audio._id, licence, addedBy: owner })
+      const reader = new mongoose.Types.ObjectId()
+      const readerSid = new mongoose.Types.ObjectId()
+      const playlist = await Playlist.create({ name: 'Race update', owner: reader, tracks: [] })
+      User.findById.mockImplementation(async id => String(id) === String(reader) ? { _id: reader, role: 'reader' } : { _id: owner, role: 'admin' })
+      const readerCookie = 'accessToken=' + generateAccessToken(String(reader), String(readerSid))
+      const update = request(app).patch('/api/playlists/' + playlist.id).set('Cookie', readerCookie).set('Origin', origin).send({ tracks: [track.id] })
+      const remove = request(app).delete('/api/tracks/' + track.id).set('Cookie', adminCookie).set('Origin', origin)
+      const [updated, deleted] = await Promise.all([update, remove])
+      expect([200, 400]).toContain(updated.status)
+      expect(deleted.status).toBe(204)
+      expect(await Track.exists({ _id: track._id })).toBeNull()
+      const stored = await Playlist.findById(playlist._id).lean()
+      expect(String(stored.owner)).toBe(String(reader))
+      expect(stored.tracks).toHaveLength(0)
+      expect(await Playlist.countDocuments({ tracks: track._id })).toBe(0)
+    }
+  }, 60000)
 })
