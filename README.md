@@ -62,7 +62,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.23 real news and reading, and the T2.05 demo seed preparation |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, and the T2.05 demo seed preparation |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 | [docs/wireframes/sprint-2.html](docs/wireframes/sprint-2.html) | Low-fidelity clickable wireframes of the radio, music player, home page, Business market panel and CMS screens (T2.18). Download the file and open it in a browser |
 
@@ -230,12 +230,13 @@ Core API for authorised Admins and Editors; storage defaults to disabled until c
 | POST | `/api/media` | Multipart upload (`file`, optional `kind` and `altText`); requires allowlisted Origin; returns 201 |
 | GET | `/api/media?kind=&search=&page=&limit=` | Active media list, literal filename search, default 10 per page (maximum 50) |
 | GET | `/api/media/{id}` | Media metadata and a fresh read-only signed URL |
+| DELETE | `/api/media/{id}` | Permanent deletion (T2.13); requires allowlisted Origin; 409 while an article or track uses the file |
 
 - Images: JPEG, PNG and WebP, 5 MiB limit. Audio: MP3, 20 MiB parser ceiling (use files below the ceiling until exact boundary acceptance is verified). MIME type, binary signature and extension must match.
 - Files live in a private container; MongoDB stores metadata. Clients store Media IDs, not SAS URLs. Public published-article responses use signed `imageUrl` or null if no active image can be signed. Signed responses use `Cache-Control: no-store`.
 - Azure SAS URLs are HTTPS-only, read-only and valid for 15 minutes from generation. The runtime managed identity obtains a delegation key cached per server process; concurrent requests share key retrieval. Local Azurite uses its development key.
 - Configure `AZURE_STORAGE_MODE`, `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_CONTAINER` in the existing local `server/.env` or App Service settings. See [local media setup and tests](server/docs/media-setup.md) and [staging configuration](docs/staging.md). Applied and checked on staging on 13/12/2026 ([T2.12 staging evidence](docs/test-evidence/sprint-2/t2.12-media-staging.md)).
-- Internal `mediaRemoval.js` is included but no DELETE route is exposed until both CMS and Track transactional reference protection is integrated and verified. Media library UI and CMS write workflows are separate tasks.
+- The CMS media library (`/admin/media`, T2.13) lists, searches and deletes files. Browser check: `client/e2e/media.cjs`. It has no upload form yet; uploads use the API.
 
 ### External news (T2.22)
 

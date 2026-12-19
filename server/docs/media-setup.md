@@ -4,7 +4,7 @@ The KK Factor | BN304 Industry Based Project 2 | Sprint 2
 
 ## Scope
 
-This branch provides authenticated upload, listing and retrieval of private image and audio files, temporary read-only shared access signature (SAS) URLs, and signed images in public published-article responses. The deletion and reference protection services are internal only; no media DELETE endpoint is exposed. CMS and Track reference creation must use the shared transaction guard before deletion is enabled.
+This branch provides authenticated upload, listing and retrieval of private image and audio files, temporary read-only shared access signature (SAS) URLs, and signed images in public published-article responses. `DELETE /api/media/:id` was added in T2.13, after CMS articles (T2.10) and tracks (T2.05) started using the shared transaction guard.
 
 ## Local development (Windows PowerShell)
 
@@ -45,13 +45,14 @@ Keep your existing development database and signing secrets. `AZURE_STORAGE_MODE
 
 ## API usage
 
-All three operations require an active Admin or Editor session. A Reader receives 403; missing or invalid authentication receives 401. Upload additionally requires an allowlisted Origin. The frontend should use its existing authenticated API client (with cookies included) and browser-generated multipart boundary.
+All four operations require an active Admin or Editor session. A Reader receives 403; missing or invalid authentication receives 401. Upload and deletion additionally require an allowlisted Origin. The frontend should use its existing authenticated API client (with cookies included) and browser-generated multipart boundary.
 
 | Method | Path | Success | Purpose |
 | --- | --- | --- | --- |
 | POST | `/api/media` | 201 | Upload a single file |
 | GET | `/api/media?kind=image&page=1&limit=10` | 200 | List active media |
 | GET | `/api/media/:id` | 200 | Retrieve metadata and a fresh signed URL |
+| DELETE | `/api/media/:id` | 204 | Permanently delete an unused file (409 while an article or track uses it) |
 
 Upload fields: `file` (required), `kind` (optional, must match detected kind), `altText` (optional, trimmed, maximum 500 characters). JPEG, PNG and WebP images have a 5 MiB policy limit; MP3 audio has a 20 MiB policy limit. Use files below these limits; exact multipart boundary behaviour at 20 MiB has not been separately established. Filename, declared MIME type and binary signature must agree. This is format validation, not malware scanning.
 
@@ -104,11 +105,11 @@ AZURE_STORAGE_CONTAINER=media
 
 - Ensure the app can reach Blob Storage and browsers can reach the generated HTTPS SAS URLs; verify any needed Blob Storage CORS rules for the frontend's actual media requests. Do not enable anonymous access to solve a browser configuration problem.
 - Confirm Admin/Editor upload, Reader rejection, private anonymous blob rejection, signed reads, audio range requests, expiry and renewed URLs, public published article images, and safe handling of storage errors. Check that request-size limits in the deployment path accommodate the upload policy.
-- Confirm the staging MongoDB deployment supports transactions before integrating reference-changing writes. Do not activate deletion yet.
+- Confirm the staging MongoDB deployment supports transactions before integrating reference-changing writes.
 - Record redacted evidence and CI/peer/security review outcomes. Never copy private environment values, signing secrets, session cookies or SAS query strings into the repository.
 
 ## Reference safety and remaining dependencies
 
 The shared guard in `server/src/services/mediaReferences.js` must be used for new image/audio references. `withMediaReference(mediaId, kind, operation)` acquires the shared write guard on the active Media document inside a MongoDB transaction; the operation must use the same session for its database write. Keep external side effects outside retryable transaction callbacks. Verify the helper interface against the branch source during integration.
 
-Media removal checks Article and Track references and uses a recoverable deletion state. Keep DELETE unregistered until both reference-creation paths are integrated, concurrency tests are passing and the team approves the release. Confirm reference lookup indexes, the staging transaction configuration, upload resource limits and real MP3 handling as part of review. This guide does not claim completion of T2.10, T2.05, T2.13 or cloud deployment.
+Media removal checks Article and Track references and uses a recoverable deletion state. The DELETE route (T2.13) relies on every writer of `Article.image` and `Track.audio` using the guard, so keep new writers on it. If Blob Storage fails during a deletion, the record stays in the `deleting` state and is hidden from the list; sending the same DELETE again finishes it. `Article.image` and `Track.audio` have no index, so each deletion scans both collections; add indexes if they grow large. Confirm the staging transaction configuration, upload resource limits and real MP3 handling as part of review. This guide does not claim completion of T2.10, T2.05 or cloud deployment.

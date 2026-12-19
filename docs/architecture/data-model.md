@@ -31,7 +31,7 @@ Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
 | Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
-| Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Implemented (`Media.js`); deletion route disabled; verified on staging 13/12/2026 |
+| Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Implemented (`Media.js`); upload and listing verified on staging 13/12/2026; deletion route added in T2.13 |
 | Station | Featured radio stations picked by an Admin | O2, FR-03, Q7 | T2.01 (S2) | Implemented (`Station.js`) |
 | Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Implemented (`Track.js`, PR #79); no tracks imported yet |
 | Playlist | A Reader's playlists | O3, FR-04, Q5 | T2.05 (S2) | Implemented (`Playlist.js`, PR #79) |
@@ -451,13 +451,13 @@ Because MongoDB does not check references, the API applies these rules:
 | --- | --- |
 | A category has articles | It cannot be deleted |
 | An article is unpublished | Saved entries stay but are hidden from the Reader's list until it is published again; a live story that links to it keeps the link |
-| A media file is used by an article or track | Internal deletion preparation refuses removal while any Article or Track references it, including unpublished articles. The media DELETE route is disabled until both reference-writing paths are verified |
+| A media file is used by an article or track | It cannot be deleted: `DELETE /api/media/:id` (Admin or Editor, T2.13) returns 409 while any Article or Track references it, including unpublished articles |
 | A track is deleted | It is removed from every playlist that contains it |
 | A station is used by a scheduled radio show | It cannot be removed from the featured list until the slot is changed or removed |
 | A live story is closed | No new updates can be posted to it; its updates stay readable |
 | A user logs out | Their refresh session is revoked (T1.09) |
 
-**Media reference integrity (T2.12).** `mediaReferences.js` provides `withMediaReference(mediaId, kind, operation)` and `acquireMediaReference(mediaId, kind, session)`. Reference creation and deletion preparation increment the same Media document's `referenceVersion` in a transaction; all dependent writes must use the same session. A replica set or other transaction-capable MongoDB deployment is required. `mediaRemoval.js` handles blob deletion and metadata cleanup with a recoverable `deleting` state, but is not exposed by an API route. CMS and Track integration and reference lookup indexes must be verified before enabling deletion; the shared guard alone does not protect writes that bypass it.
+**Media reference integrity (T2.12).** `mediaReferences.js` provides `withMediaReference(mediaId, kind, operation)` and `acquireMediaReference(mediaId, kind, session)`. Reference creation and deletion preparation increment the same Media document's `referenceVersion` in a transaction; all dependent writes must use the same session. A replica set or other transaction-capable MongoDB deployment is required. `mediaRemoval.js` handles blob deletion and metadata cleanup with a recoverable `deleting` state, behind `DELETE /api/media/:id` (T2.13). Article and Track writes use the guard; it does not protect writes that bypass it. Reference lookups have no index yet and scan both collections.
 
 No story in the plan deletes user accounts. If one is added, its rules are agreed and added here first.
 
@@ -466,7 +466,7 @@ No story in the plan deletes user accounts. If one is added, its rules are agree
 | Point | Settled by |
 | --- | --- |
 | Which Radio Browser fields to keep for featured stations | Spike T1.16 suggests adding `favicon`, `codec`, `hls` and `lastcheckok`; decided in T2.01 |
-| Media deletion activation and reference lookup indexes | After CMS and Track transaction integration is verified (T2.10/T2.05/T2.12/T2.13) |
+| Indexes on `Article.image` and `Track.audio` for media deletion checks | When either collection grows large (deletion itself was enabled in T2.13) |
 | Whether keyword search uses a text index (as planned) or Atlas Search | T2.14 |
 | Whether overlap checks also apply between a radio show and a live coverage slot, or only within one kind (this model assumes within one kind) | Confirm with the client before T3.07 |
 | Which sprint builds saved articles | The client, when prioritising the Product Backlog |

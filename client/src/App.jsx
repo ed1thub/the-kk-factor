@@ -12,6 +12,7 @@ import Category from "./pages/Category";
 import Article from "./pages/Article";
 import ExternalArticle from "./pages/ExternalArticle";
 import BreakingNews from "./pages/BreakingNews";
+import MediaLibrary from "./pages/MediaLibrary";
 import Radio from "./pages/Radio";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -50,7 +51,7 @@ export default function App() {
             <Route index element={<AdminDashboard />} />
             <Route path="articles" element={<AdminPlaceholder title="Articles" />} />
             <Route path="edit" element={<AdminPlaceholder title="New article" />} />
-            <Route path="media" element={<AdminPlaceholder title="Media library" />} />
+            <Route path="media" element={<MediaLibrary />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
 
