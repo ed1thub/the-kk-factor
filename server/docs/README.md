@@ -41,10 +41,11 @@ portal (T1.22), extended as Sprint 2 endpoints are implemented.
 | POST /api/media | T2.12 | Implemented (Admin/Editor) |
 | GET /api/media | T2.12 | Implemented (Admin/Editor) |
 | GET /api/media/{id} | T2.12 | Implemented (Admin/Editor) |
+| DELETE /api/media/{id} | T2.13 | Implemented (Admin/Editor); 409 while an article or track uses the file |
 
 ## Media (T2.12)
 
-See [media-setup.md](./media-setup.md) for local Azurite, upload validation, signed URL expiry, staging configuration and integration testing. Storage defaults to disabled. Uploads require an allowlisted Origin and all three operations require an active Admin/Editor session. No media DELETE route is registered; CMS and Track transactional reference checks must be verified before it is enabled. Azure deployment verification is pending.
+See [media-setup.md](./media-setup.md) for local Azurite, upload validation, signed URL expiry, staging configuration and integration testing. Storage defaults to disabled. Uploads and deletions require an allowlisted Origin and all four operations require an active Admin/Editor session. Deletion (T2.13) refuses files used by an article or track. Azure deployment verification is pending.
 
 ## Authentication and security (T1.09)
 

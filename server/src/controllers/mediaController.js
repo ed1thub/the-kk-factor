@@ -1,5 +1,6 @@
 const Media = require('../models/Media')
 const storage = require('../services/blobStorage')
+const removal = require('../services/mediaRemoval')
 
 const {
   activeMediaFilter,
@@ -194,9 +195,27 @@ async function getMedia(req, res) {
   return res.json(response)
 }
 
+// DELETE /api/media/:id (T2.13).
+async function deleteMedia(req, res) {
+  res.set('Cache-Control', 'no-store')
+
+  await removal.removeMedia(req.params.id)
+
+  // Same audit trail as article deletion. Never log file names or signed URLs.
+  console.info(JSON.stringify({
+    event: 'cms.media.deleted',
+    userId: String(req.user._id),
+    mediaId: req.params.id,
+    at: new Date().toISOString(),
+  }))
+
+  return res.status(204).end()
+}
+
 module.exports = {
   createMedia,
   listMedia,
   getMedia,
+  deleteMedia,
   toMediaResponse,
 }

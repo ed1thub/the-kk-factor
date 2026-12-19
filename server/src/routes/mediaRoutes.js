@@ -16,6 +16,7 @@ const {
   createMedia,
   listMedia,
   getMedia,
+  deleteMedia,
 } = require('../controllers/mediaController')
 
 const router = Router()
@@ -48,6 +49,14 @@ router.post(
   uploadMedia,
   validateMedia,
   createMedia,
+)
+
+// DELETE /api/media/:id
+router.delete(
+  '/:id',
+  validateOrigin,
+  validateMediaId,
+  deleteMedia,
 )
 
 module.exports = router
