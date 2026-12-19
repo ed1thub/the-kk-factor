@@ -3,7 +3,7 @@ import { StationArt } from "./StationTile";
 
 function statusLine({ state, message, title }) {
   if (state === "failed") return message;
-  if (state === "connecting") return "Connecting...";
+  if (state === "connecting") return message || "Connecting...";
   if (state === "paused") return "Paused";
   return title ? `Now playing: ${title}` : "Live";
 }

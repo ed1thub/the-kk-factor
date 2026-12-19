@@ -6,7 +6,7 @@ import { StationArt } from "./StationTile";
 
 function statusLine({ state, message, title }, station) {
   if (state === "failed") return message;
-  if (state === "connecting") return "Connecting...";
+  if (state === "connecting") return message || "Connecting...";
   if (state === "paused") return "Paused";
   if (state === "playing") return title ? `Now playing: ${title}` : "Live";
   return tagLine(station) || "Live radio";
@@ -46,7 +46,7 @@ export default function RadioMiniPlayer() {
             <StationArt station={hero} className="radio-mini-art" />
             <div className="radio-mini-text">
               <strong>{hero.name}</strong>
-              <p role="status">
+              <p role="status" className={state === "playing" ? undefined : "radio-mini-message"}>
                 <span key={statusLine(player, hero)}>{statusLine(player, hero)}</span>
               </p>
             </div>

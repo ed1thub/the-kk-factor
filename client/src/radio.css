@@ -36,6 +36,11 @@
   font-size: 12px;
 }
 
+/* A long title may be cut, but an error or reconnect message must be readable in the narrow home column. */
+.radio-mini-text .radio-mini-message {
+  white-space: normal;
+}
+
 .radio-mini-text p span {
   display: inline-block;
   animation: radio-fade 300ms var(--ease-out);
@@ -127,7 +132,7 @@
   padding: 10px 18px;
   border: 0;
   border-radius: 999px;
-  background: var(--room-text);
+  background: #f5f5f5; /* not --room-text: the now-playing bar is outside .radio-room */
   color: #0b0b0b;
   font: inherit;
   font-size: 13px;

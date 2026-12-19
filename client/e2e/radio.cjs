@@ -7,9 +7,10 @@ const path = require("node:path");
 
 const BASE = "http://localhost:4173";
 
-// One second of silent 8 kHz mono WAV, so the <audio> element really plays.
-function silentWav() {
-  const data = Buffer.alloc(8000, 128);
+// Silent 8 kHz mono WAV, so the <audio> element really plays. A live stream never ends, so the normal
+// one outlasts the checks; a one-second one stands for a stream that drops.
+function silentWav(seconds = 120) {
+  const data = Buffer.alloc(8000 * seconds, 128);
   const head = Buffer.alloc(44);
   head.write("RIFF", 0); head.writeUInt32LE(36 + data.length, 4); head.write("WAVE", 8);
   head.write("fmt ", 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
@@ -46,6 +47,9 @@ const popular = [
   station(5, "HLS FM", { hls: true }),
   station(6, "Slow A"),
   station(7, "Quick B"),
+  station(8, "Flaky FM"), // every connection drops after a second
+  station(9, "Drops Once"), // the first connection drops, the next one holds
+  station(11, "Silent FM", { proxyStreamUrl: "/api/radio/stream/11" }), // accepts, then sends nothing
 ];
 const world = [
   station(20, "Aussie World", { countryCode: "AU" }),
@@ -62,9 +66,16 @@ const stationButton = (page, name, scope = page) =>
 
 function mockApi(page, state) {
   const wav = { contentType: "audio/wav", body: silentWav() };
+  const dropped = { contentType: "audio/wav", body: silentWav(1) };
   return Promise.all([
-    page.route("https://stream.test/**", route =>
-      route.request().url().endsWith("/3") ? route.fulfill({ status: 404 }) : route.fulfill(wav)),
+    page.route("https://stream.test/**", route => {
+      const n = Number(new URL(route.request().url()).pathname.slice(1));
+      const first = !state.streams.includes(n);
+      state.streams.push(n);
+      if (n === 3) return route.fulfill({ status: 404 });
+      if (n === 11) return undefined; // never answered
+      return route.fulfill(n === 8 || (n === 9 && first) ? dropped : wav);
+    }),
     page.route("**/api/**", async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -90,14 +101,14 @@ function mockApi(page, state) {
         return route.fulfill({ json: { source: { name: "Radio Browser", url: "https://www.radio-browser.info" }, items } });
       }
       if (url.pathname.endsWith("/click")) { state.clicks.push(request.method() + " " + url.pathname); return route.fulfill({ status: 204 }); }
-      if (url.pathname === "/api/radio/stream/3") return route.fulfill(wav);
+      if (["/api/radio/stream/3", "/api/radio/stream/11"].includes(url.pathname)) return route.fulfill(wav);
       if (url.pathname === "/api/radio/stream/4") return route.fulfill({ status: 503, json: { error: "x" } });
       return route.fulfill(url.pathname.includes("/auth/") ? { status: 401, json: { error: "Unauthorized" } } : { json: [] });
     }),
   ]);
 }
 
-const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDown: false, slowAsked: false, noFeatured: false, manyFeatured: false });
+const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [], directoryDown: false, slowAsked: false, noFeatured: false, manyFeatured: false });
 
 (async () => {
   const browser = await chromium.launch();
@@ -158,10 +169,51 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
 
     // Every address fails: a clear message, then "Try another station" moves focus to the first tile.
     await tile("Dead FM").click();
-    await bar.getByText("This station is not available right now.").waitFor();
-    await bar.getByRole("button", { name: "Try another station" }).click();
+    for (const n of [1, 2, 3]) await bar.getByText(`Connection lost. Reconnecting, attempt ${n} of 3...`).waitFor();
+    await bar.getByText("Station unavailable after 3 attempts.").waitFor();
+    const another = bar.getByRole("button", { name: "Try another station" });
+    assert.equal(await another.evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(245, 245, 245)", "dark text needs its light button");
+    await another.click();
     await page.waitForFunction(() => document.activeElement === document.querySelector(".station-tile"));
     assert.notEqual(await page.evaluate(() => document.activeElement.querySelector("strong")?.textContent), "Dead FM");
+
+    // Reconnect (T2.04). A dropped stream comes back by itself, without another click or title poll.
+    const count = (list, n) => list.filter((item) => item === n).length;
+    const clicksBefore = state.clicks.length;
+    await tile("Drops Once").click();
+    await bar.getByText("Connection lost. Reconnecting, attempt 1 of 3...").waitFor();
+    await bar.getByText("Live", { exact: true }).waitFor();
+    assert.equal(count(state.streams, 9), 2);
+    assert.equal(count(state.nowPlaying, 9), 1, "a reconnect does not restart the title poll");
+    assert.equal(state.clicks.length, clicksBefore + 1, "a reconnect does not count another click");
+
+    // After 30 s of steady play (clock moved on) a new drop gets three new attempts, so "1" again, not "2".
+    await page.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 30_000;
+      document.querySelector("audio").dispatchEvent(new Event("ended"));
+    });
+    await bar.getByText("Connection lost. Reconnecting, attempt 1 of 3...").waitFor();
+    await bar.getByText("Live", { exact: true }).waitFor();
+
+    // Pause during a reconnect cancels it.
+    await tile("Flaky FM").click();
+    await bar.getByText("Connection lost. Reconnecting, attempt 1 of 3...").waitFor();
+    await bar.getByRole("button", { name: "Pause Flaky FM" }).click();
+    const opened = count(state.streams, 8);
+    await page.waitForTimeout(1500);
+    await bar.getByText("Paused", { exact: true }).waitFor();
+    assert.equal(count(state.streams, 8), opened, "a paused station does not reconnect");
+
+    // A stream that plays for a moment and drops every time stops after three attempts, not never.
+    state.streams.length = 0;
+    await bar.getByRole("button", { name: "Play Flaky FM" }).click();
+    await bar.getByText("Station unavailable after 3 attempts.").waitFor();
+    assert.equal(count(state.streams, 8), 4, "the first connection and three attempts");
+
+    // A stream that opens and sends nothing is given up after 10 s; the proxy address plays.
+    await tile("Silent FM").click();
+    await bar.getByText("Live", { exact: true }).waitFor();
 
     // HLS: Safari plays it natively; a browser without HLS says so instead of failing silently.
     const nativeHls = await page.evaluate(() => document.createElement("audio").canPlayType("application/vnd.apple.mpegurl"));
@@ -311,6 +363,6 @@ const newState = () => ({ searches: [], clicks: [], nowPlaying: [], directoryDow
       }
     }
 
-    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, home mini player (hero, play, title, All stations, no featured, same width with a long title), regions, hero pick, featured station found by search, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
+    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, home mini player (hero, play, title, All stations, no featured, same width with a long title), regions, hero pick, featured station found by search, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, reconnect (drop, three attempts, pause, silent stream), failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
