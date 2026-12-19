@@ -1,16 +1,12 @@
 name: T2.21 staging accessibility evidence
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/t2-21-staging.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   public-staging-scan:
-    # Evidence collection for the security tester's PR only; not a recurring load test.
-    if: github.head_ref == 'docs/T2.19-security-test-preparation'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -147,7 +143,6 @@ jobs:
 
   public-media-probe:
     # One existing, licensed demo; no uploads, deletions, credentials or signed URLs in output.
-    if: github.head_ref == 'docs/T2.19-security-test-preparation'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
