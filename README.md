@@ -36,7 +36,7 @@ From the project proposal:
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
 - Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build, an `npm audit` dependency scan, a Gitleaks secret scan and CodeQL static analysis on every pull request; merges to `main` deploy to Azure staging)
 
-Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio API and stream proxy are in place (T2.01, T2.03); the radio page and player (T2.02, T2.04, T2.06) and Socket.IO (Sprint 3) are added later. This README is updated as each one lands.
+Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio page and player (T2.01 to T2.04) and the music player (T2.06) are in place; Socket.IO (Sprint 3) is added later. This README is updated as each one lands.
 
 ## Repository structure
 
