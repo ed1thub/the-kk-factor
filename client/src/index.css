@@ -329,11 +329,6 @@ article:hover .article-image img {
   font-weight: 400;
 }
 
-.music-panel > p:not(.eyebrow) {
-  font-size: 13px;
-  line-height: 1.6;
-}
-
 /* FOOTER */
 
 .site-footer {
