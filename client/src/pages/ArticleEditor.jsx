@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
 import MediaUpload from "../components/MediaUpload";
 import RichTextEditor from "../components/RichTextEditor";
+import Toast from "../components/Toast";
 import { useAuth } from "../context/AuthContext";
 import { articleBodyHtml } from "../lib/articleHtml";
 import { changedFields, CONTENT_LIMIT, EMPTY_FORM, getArticle, saveArticle, setPublished, toForm } from "../lib/articles";
@@ -41,6 +42,7 @@ export default function ArticleEditor() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [toast, setToast] = useState(null);
   const [previewing, setPreviewing] = useState(false);
   const created = useRef(null);
   const feedback = useRef(null);
@@ -111,7 +113,9 @@ export default function ArticleEditor() {
     setNotice("");
     setError("");
     try {
-      setNotice(await action());
+      const text = await action();
+      setNotice(text);
+      setToast({ text, id: Date.now() });
     } catch (failure) {
       setError(failure.message);
     }
@@ -142,7 +146,7 @@ export default function ArticleEditor() {
       }
       // A draft saved here stays saved if publishing then fails, so a retry never makes a second one.
       const current = dirty || !article ? await save() : article;
-      if (!publish) return "Saved.";
+      if (!publish) return current.status === "draft" ? "Saved as draft." : "Changes saved.";
       setArticle(await setPublished(current.id, true));
       return "Published.";
     });
@@ -241,6 +245,7 @@ export default function ArticleEditor() {
           </article>
         </section>
       )}
+      {toast && <Toast key={toast.id} onDone={() => setToast(null)}>{toast.text}</Toast>}
       {blocker.state === "blocked" && <LeaveDialog blocker={blocker} />}
     </section>
   );
