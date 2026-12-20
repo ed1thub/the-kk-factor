@@ -109,13 +109,6 @@ export default function Home() {
             <RadioMiniPlayer />
           </section>
 
-          <section className="music-panel" id="music">
-            <p className="eyebrow">THE LISTENING ROOM</p>
-            <h2>Music, curated.</h2>
-            <p>Press play on music alongside the stories of the day.</p>
-            <Link className="radio-mini-cta" to="/music">Open player</Link>
-          </section>
-
           <section className="music-panel" id="markets">
             <h2>Markets</h2>
             <span className="byline">COMING SOON</span>

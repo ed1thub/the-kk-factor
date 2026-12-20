@@ -371,7 +371,8 @@ const checks = {
     await page.getByRole("button", { name: "Play Test FM" }).click();
     await page.getByRole("button", { name: "Pause Test FM" }).waitFor();
     assert.deepEqual(await playing(), ["stream.test"]);
-    await page.getByRole("link", { name: "Open player" }).click();
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Music", exact: true }).click();
     const p = parts(page);
     await p.button("Play").click();
     await p.says("Playing");
@@ -479,7 +480,7 @@ const checks = {
       await page.close();
 
       const home = await open(browser, newState(), { width, route: "/", reducedMotion: "reduce" });
-      await home.getByRole("link", { name: "Open player" }).waitFor();
+      await home.getByRole("heading", { name: "Markets" }).waitFor();
       await home.waitForFunction(() => getComputedStyle(document.querySelector(".home-grid")).opacity === "1");
       await scan(home, `home at ${width}`);
       assert.ok(await home.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `home: no sideways scroll at ${width}`);
