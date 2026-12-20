@@ -1,0 +1,215 @@
+name: T2.21 staging accessibility evidence
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-staging-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15'
+      - name: Install pinned browser and accessibility tooling
+        run: |
+          npm install --prefix /tmp/t221 --no-save --package-lock=false --ignore-scripts playwright@1.58.2 axe-core@4.14.1
+          /tmp/t221/node_modules/.bin/playwright install --with-deps chromium
+      - name: Record public staging regression and axe results
+        env:
+          NODE_PATH: /tmp/t221/node_modules
+        run: |
+          node <<'NODE'
+          const { chromium } = require('playwright');
+          const axe = require('axe-core');
+          const assert = require('node:assert/strict');
+          const base = 'https://blue-plant-05f65f500.4.azurestaticapps.net';
+          const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'];
+          const report = (record) => console.log('T2.21 ' + JSON.stringify(record));
+          const summarise = (results) => results.map(rule => ({
+            id: rule.id, impact: rule.impact, nodes: rule.nodes.length
+          }));
+          async function run() {
+            const browser = await chromium.launch({ headless: true });
+            try {
+              for (const width of [360, 1280]) {
+                const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+                // No staged writes or login; suppress automatic mutation requests made by the public client.
+                await context.route(base + '/api/**', route =>
+                  ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())
+                    ? route.continue()
+                    : route.fulfill({ status: 401, json: { error: 'Signed-out regression session' } }));
+                const page = await context.newPage();
+                if (width === 360) {
+                  const health = await context.request.get(base + '/api/health', { timeout: 20000 });
+                  assert.equal(health.status(), 200);
+                  const data = await health.json();
+                  assert.match(data.commit, /^[a-f0-9]{7,40}$/);
+                  assert.equal(data.database, 'connected');
+                  report({ kind: 'health', commit: data.commit, database: data.database });
+                }
+                for (const target of [
+                  { name: 'Home', path: '/', heading: 'LATEST NEWS' },
+                  { name: 'Business', path: '/category/business', heading: 'Business' },
+                  { name: 'CMS (signed out)', path: '/admin', heading: 'Login required' },
+                  { name: 'Radio', path: '/radio', heading: 'Listen to the world.' }
+                ]) {
+                  const response = await page.goto(base + target.path, { waitUntil: 'domcontentloaded', timeout: 20000 });
+                  assert.equal(response.status(), 200);
+                  await page.getByRole('heading', { level: 1, name: target.heading, exact: true }).waitFor({ timeout: 25000 });
+                  if (target.path === '/radio') {
+                    await page.getByRole('searchbox', { name: 'Search stations by name' }).waitFor({ timeout: 10000 });
+                    await page.locator('.radio-grid[role="status"]').waitFor({ state: 'hidden', timeout: 15000 });
+                    const australia = page.getByRole('group', { name: 'Region' }).getByRole('button', { name: 'Australia', exact: true });
+                    assert.equal(await australia.getAttribute('aria-pressed'), 'true');
+                    report({ kind: 'radio-directory', width,
+                      featured: await page.locator('.radio-hero').count(),
+                      stations: await page.locator('.station-tile').count(),
+                      defaultAustralia: true,
+                      directoryError: await page.locator('.radio-note[role="alert"]').count() > 0
+                    });
+                  }
+                  await page.evaluate(() => document.fonts.ready);
+                  // Run axe in the browser DevTools execution context without changing the site's CSP.
+                  await page.evaluate(axe.source);
+                  const results = await page.evaluate(async tags => {
+                    const result = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
+                    return {
+                      version: result.testEngine.version,
+                      passed: result.passes.length,
+                      violations: result.violations.map(x => ({
+                        id:x.id,impact:x.impact,nodes:x.nodes.length,
+                        // Structural selectors, not markup, text, URLs, or attribute values.
+                        targets:x.nodes.map(n => n.target.map(t =>
+                          String(t).replace(/\[[^\]]+\]/g, '[attribute]')
+                            .replace(/https?:\/\/\S+/g, '[url]')
+                            .replace(/[A-Za-z0-9_-]{32,}/g, '[long-id]').slice(0, 140)))
+                      })),
+                      incomplete: result.incomplete.map(x => ({id:x.id,impact:x.impact,nodes:x.nodes.length}))
+                    };
+                  }, tags);
+                  const layout = await page.evaluate(() => ({
+                    viewport: innerWidth, width: document.documentElement.scrollWidth,
+                    lang: document.documentElement.lang
+                  }));
+                  report({kind:'page', page:target.name, width, layout, ...results});
+                  if (target.path === '/radio' && width === 1280) {
+                    // One short playback attempt only. POST click telemetry is intercepted above.
+                    // No stream address, song title, or third-party response body is recorded.
+                    const hero = page.locator('.radio-hero');
+                    if (await hero.count() === 1) {
+                      let state = 'not confirmed within 12 seconds';
+                      try {
+                        await hero.click({ timeout: 5000 });
+                        await page.waitForFunction(() => [...document.querySelectorAll('audio')]
+                          .some(a => !a.paused && a.currentTime > 0.1), null, { timeout: 12000 });
+                        state = 'audio advanced';
+                        const pause = page.locator('.now-playing').getByRole('button', { name: /^Pause / });
+                        if (await pause.count() === 1) {
+                          await pause.click({ timeout: 5000 });
+                          state = await page.evaluate(() => [...document.querySelectorAll('audio')].every(a => a.paused))
+                            ? 'audio advanced and pause verified' : 'audio advanced; pause not confirmed';
+                        }
+                      } catch (error) {
+                        report({ kind: 'radio-playback-observation', errorName: error.name });
+                      }
+                      report({ kind: 'radio-playback', width, state });
+                    } else report({ kind: 'radio-playback', width, state: 'blocked: no featured playable station' });
+                  }
+                  if (target.path === '/') {
+                    for (const section of ['radio', 'music']) {
+                      const state = await page.locator('#' + section).count()
+                        ? ((await page.locator('#' + section).innerText()).toLowerCase().includes('coming soon')
+                          ? 'placeholder; interaction blocked' : 'present; requires functional player check')
+                        : 'missing; interaction blocked';
+                      report({kind:'section',section,width,state});
+                    }
+                  }
+                }
+                await context.close();
+              }
+              report({kind:'complete', scope:'public desktop/mobile pages only; axe counts are findings, not an acceptance decision'});
+            } finally {
+              await browser.close();
+            }
+          }
+          run().catch(error => {
+            console.error('T2.21 scan could not complete:', error.name);
+            process.exitCode = 1;
+          });
+          NODE
+
+  public-media-probe:
+    # One existing, licensed demo; no uploads, deletions, credentials or signed URLs in output.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.15'
+      - name: Verify deployed private media and limited public response fields
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const base = 'https://blue-plant-05f65f500.4.azurestaticapps.net';
+          const report = record => console.log('T2.19 staging ' + JSON.stringify(record));
+          const request = (url, opts = {}) => fetch(url, {
+            ...opts, redirect: 'error', signal: AbortSignal.timeout(20000)
+          });
+          async function run() {
+            const response = await request(base + '/api/tracks');
+            report({check:'public catalogue', status:response.status});
+            assert.equal(response.status, 200);
+            const tracks = await response.json();
+            assert(Array.isArray(tracks));
+            const allowed = ['artist','audio','audioUrl','durationSeconds','id','licence','title'].sort();
+            const licenceAllowed = ['attribution','name','sourceUrl'].sort();
+            const shape = tracks.every(t =>
+              JSON.stringify(Object.keys(t).sort()) === JSON.stringify(allowed) &&
+              JSON.stringify(Object.keys(t.licence || {}).sort()) === JSON.stringify(licenceAllowed));
+            report({check:'public track field allow-list', passed:shape, count:tracks.length});
+            assert(shape);
+            const track = tracks.find(t => t.title === 'Carefree' && t.artist === 'Kevin MacLeod');
+            if (!track?.audioUrl) {
+              report({check:'signed demo read', status:'blocked: seeded public demo missing or no URL'});
+              return;
+            }
+            const signed = new URL(track.audioUrl);
+            const validHost = signed.protocol === 'https:' &&
+              signed.hostname === 'stkkfactorstg32326.blob.core.windows.net' &&
+              signed.pathname.startsWith('/media/') && !signed.username && !signed.password && !signed.port;
+            assert(validHost);
+            const scoped = signed.searchParams.get('sp') === 'r' &&
+              signed.searchParams.get('spr') === 'https' &&
+              signed.searchParams.has('skoid') && signed.searchParams.has('sktid');
+            const sig = signed.searchParams.get('sig');
+            assert(sig && scoped);
+            const remaining = new Date(signed.searchParams.get('se')).getTime() - Date.now();
+            assert(remaining > 0 && remaining < 16 * 60 * 1000);
+            report({check:'SAS scope', readOnlyHttps:true, userDelegation:true, expiryWithin16Minutes:true});
+            const unsigned = new URL(signed);
+            unsigned.search = '';
+            const altered = new URL(signed);
+            altered.searchParams.set('sig', (sig[0] === 'A' ? 'B' : 'A') + sig.slice(1));
+            for (const [name, url, allowedStatus] of [
+              ['valid 1 KiB range', signed, [206]],
+              ['unsigned range', unsigned, [401, 403, 409]],
+              ['altered signature range', altered, [403]]
+            ]) {
+              const result = await request(url, {headers:{Range:'bytes=0-1023'}});
+              const size = result.status === 206 ? (await result.arrayBuffer()).byteLength : null;
+              if (result.status !== 206) await result.body?.cancel();
+              report({check:name, status:result.status, bytes:size});
+              assert(allowedStatus.includes(result.status));
+              if (result.status === 206) assert.equal(size, 1024);
+            }
+            report({check:'complete', scope:'existing demo read only; exact expiry boundary and deployed upload cleanup not exercised'});
+          }
+          run().catch(error => {
+            // Do not print request URLs, response contents or stack traces.
+            console.error('T2.19 deployed media probe did not pass:', error.name);
+            process.exitCode = 1;
+          });
+          NODE

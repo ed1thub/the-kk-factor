@@ -2725,3 +2725,53 @@ test('Publication rejects invalid transitions and supports republication through
     await Article.deleteOne({ _id: article._id })
   }
 })
+
+
+test('T2.19 cross-editor audit and stored content through public API', async () => {
+  const secondEditor = new mongoose.Types.ObjectId()
+  await User.collection.insertOne({
+    _id: secondEditor,
+    name: 'Second test editor',
+    email: 'second-editor@example.invalid',
+    passwordHash: 'unused-test-fixture',
+    role: 'editor',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  let articleId
+  try {
+    tokens.secondEditor = await createSession(secondEditor)
+    const created = await authenticatedWrite('post', basePath, 'editor')
+      .send(validDraftBody())
+    assert.equal(created.status, 201)
+    articleId = created.body.id
+    const path = `${basePath}/${articleId}`
+    const edited = await authenticatedWrite('patch', path, 'secondEditor')
+      .send({ content: '<p onclick="testMarker()">Safe <strong>content</strong></p><script>testMarker()</script>' })
+    assert.equal(edited.status, 200)
+    const expected = '<p>Safe <strong>content</strong></p>'
+    const stored = await Article.findById(articleId).lean()
+    assert.equal(stored.content, expected)
+    assert.equal(String(stored.author), String(users.editor))
+    assert.equal(String(stored.lastEditedBy), String(secondEditor))
+    assert.equal(stored.editHistory.length, 2)
+    assert.equal(stored.editHistory[1].action, 'edited')
+    assert.equal(String(stored.editHistory[1].user), String(secondEditor))
+    assert.ok(Number.isFinite(stored.editHistory[1].at.getTime()))
+    const preview = await authenticatedGet(`${path}/preview`, 'secondEditor')
+    assert.equal(preview.status, 200)
+    assert.equal(preview.body.content, expected)
+    const published = await authenticatedWrite('post', `${path}/publish`, 'secondEditor')
+    assert.equal(published.status, 200)
+    const visible = await request(app).get(`${publicPath}/${articleId}`)
+    assert.equal(visible.status, 200)
+    assert.equal(visible.body.content, expected)
+    assert.equal(Object.hasOwn(visible.body, 'editHistory'), false)
+    assert.equal(Object.hasOwn(visible.body, 'lastEditedBy'), false)
+  } finally {
+    if (articleId) await Article.deleteOne({ _id: articleId })
+    await RefreshSession.deleteMany({ userId: secondEditor })
+    await User.deleteOne({ _id: secondEditor })
+    delete tokens.secondEditor
+  }
+})
