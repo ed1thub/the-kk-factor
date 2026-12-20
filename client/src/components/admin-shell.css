@@ -31,6 +31,13 @@
 .cms-media-pages { display: flex; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .cms-media button:active:not(:disabled, [aria-disabled="true"]) { transform: none; } }
 
+/* Upload form on the media page and in the article editor (T2.26) */
+.cms-upload { display: grid; gap: 8px; max-width: 700px; padding: 12px; border: 1px solid #999; }
+.cms-media .cms-upload { margin-bottom: 16px; }
+.cms-upload p { margin: 0; }
+.cms-upload label { display: grid; gap: 6px; }
+.cms-media .cms-upload input, .cms-upload input { width: 100%; min-width: 0; max-width: none; min-height: 44px; padding: 8px 12px; border: 1px solid #767676; border-radius: 0; background: white; color: inherit; font: inherit; }
+
 /* Articles and article editor (T2.11) */
 .cms-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cms-actions button, .cms-search button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--ink); background: white; color: var(--ink); font: inherit; cursor: pointer; }

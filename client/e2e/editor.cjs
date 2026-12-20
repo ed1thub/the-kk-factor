@@ -38,6 +38,11 @@ async function open(browser, width, api, route) {
     if (pathname.endsWith("/auth/me")) return handler.fulfill({ json: { user: { name: "Test user", role: api.role ?? "editor" } } });
     if (pathname.endsWith("/auth/refresh")) return handler.fulfill({ status: 401, json: { error: "Unauthorized" } });
     if (pathname === "/api/categories") return handler.fulfill({ json: [CATEGORY] });
+    if (pathname === "/api/media" && method === "POST") {
+      await api.hold;
+      if (api.uploadStatus) return handler.fulfill({ status: api.uploadStatus, json: { error: "Refused" } });
+      return handler.fulfill({ status: 201, json: { id: "c".repeat(24), originalName: "new-cover.png", url: PNG } });
+    }
     if (pathname === "/api/media") return handler.fulfill({ json: { media: [{ id: "a".repeat(24), originalName: "city.png", url: PNG }], pagination: {} } });
     if (!pathname.startsWith("/api/admin/articles")) return handler.fulfill({ json: { articles: [], items: [] } });
     if (method === "GET") {
@@ -153,6 +158,59 @@ async function scan(page, label) {
       await scan(page, `preview at ${width}`);
       await fits();
       await shot("preview");
+
+      // Upload a cover without leaving the article (T2.26). A chosen image cannot be forgotten by
+      // saving too early, a failed upload does not stop saving, and Enter uploads instead of saving.
+      const picker = page.getByLabel("Image file");
+      const blocked = () => picker.evaluate((input) => input.validationMessage);
+      const cover = page.getByLabel("Cover image");
+      const writes = api.writes.length;
+      await picker.setInputFiles({ name: "new-cover.png", mimeType: "image/png", buffer: Buffer.from(PNG.split(",")[1], "base64") });
+      await button("Save changes").click();
+      assert.equal(await blocked(), "Press Upload to add this file first.");
+      assert.equal(api.writes.length, writes);
+      api.uploadStatus = 503;
+      await button("Upload").click();
+      await page.getByText("The file could not be uploaded.").waitFor();
+      assert.equal(await blocked(), "");
+      await scan(page, `failed upload at ${width}`);
+      api.uploadStatus = 0;
+      let release;
+      api.hold = new Promise((resolve) => { release = resolve; });
+      await page.getByLabel("Alt text").fill("New cover");
+      await page.keyboard.press("Enter");
+      await page.getByText("Uploading...").waitFor();
+      await button("Save changes").click();
+      assert.equal(await blocked(), "Wait for the upload to finish.");
+      assert.equal(api.writes.length, writes);
+      release();
+      await page.getByText("new-cover.png uploaded and set as the cover image.").waitFor();
+      assert.equal(await cover.inputValue(), "c".repeat(24));
+      await says("Unsaved changes");
+      await preview.locator("img").waitFor();
+      await scan(page, `uploaded cover at ${width}`);
+      await shot("upload");
+      await fits();
+      await button("Save changes").click();
+      await says("Saved.");
+      assert.deepEqual(api.writes.at(-1).body, { image: "c".repeat(24) });
+
+      // An upload that finishes after moving to another article does not change that article.
+      api.hold = new Promise((resolve) => { release = resolve; });
+      await picker.setInputFiles({ name: "late.png", mimeType: "image/png", buffer: Buffer.from(PNG.split(",")[1], "base64") });
+      await button("Upload").click();
+      await page.getByText("Uploading...").waitFor();
+      await page.getByRole("navigation", { name: "CMS" }).getByRole("link", { name: "New article" }).click();
+      await page.getByRole("heading", { name: "New article" }).waitFor();
+      await cover.waitFor();
+      const answered = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/media"));
+      release();
+      await answered;
+      await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+      assert.equal(await cover.inputValue(), "");
+      await page.goBack();
+      await page.getByRole("heading", { name: "Edit article" }).waitFor();
+      await page.getByLabel("Title").waitFor();
 
       // Leaving with unsaved text asks first: menu link, then Back.
       await page.getByLabel("Title").fill("Third title");

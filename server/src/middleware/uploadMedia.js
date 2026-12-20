@@ -5,6 +5,9 @@ const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 const upload = multer({
   storage: multer.memoryStorage(),
 
+  // Browsers send file names as UTF-8. The default (latin1) garbles names such as café.png.
+  defParamCharset: 'utf8',
+
   limits: {
     fileSize: MAX_UPLOAD_BYTES,
     files: 1,

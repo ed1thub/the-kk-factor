@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
+import MediaUpload from "../components/MediaUpload";
 import RichTextEditor from "../components/RichTextEditor";
 import { useAuth } from "../context/AuthContext";
 import { articleBodyHtml } from "../lib/articleHtml";
@@ -99,6 +100,11 @@ export default function ArticleEditor() {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
+  function coverUploaded(item) {
+    setImages((current) => [item, ...current]);
+    set("image", item.id);
+  }
+
   async function run(action) {
     if (busy) return;
     setBusy(true);
@@ -196,6 +202,7 @@ export default function ArticleEditor() {
               {images.map((image) => <option key={image.id} value={image.id}>{image.originalName}</option>)}
             </select>
           </label>
+          <MediaUpload imagesOnly onUploaded={coverUploaded} />
           <label className="cms-check">
             <input type="checkbox" checked={form.isBreaking} onChange={(event) => set("isBreaking", event.target.checked)} />
             Breaking news

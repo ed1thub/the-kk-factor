@@ -295,6 +295,18 @@ describe('Multipart upload middleware (T2.12)', () => {
     expect(response.body.body.kind).toBe('image')
   })
 
+  test('keeps file names that are not plain English letters', async () => {
+    const response = await request(app)
+      .post('/upload-test')
+      .attach('file', pngBuffer, {
+        filename: 'café 東京.png',
+        contentType: 'image/png',
+      })
+
+    expect(response.status).toBe(200)
+    expect(response.body.filename).toBe('café 東京.png')
+  })
+
   test('rejects non-multipart requests', async () => {
     const response = await request(app)
       .post('/upload-test')

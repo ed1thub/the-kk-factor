@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deleteMedia, formatSize, listMedia } from "./media.js";
+import { deleteMedia, formatSize, listMedia, uploadMedia } from "./media.js";
 
 function fakeFetch(status, body) {
   const calls = [];
@@ -35,6 +35,37 @@ test("deleteMedia explains why a file was not deleted", async () => {
   await assert.rejects(deleteMedia("abc"), /try again/);
   globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
   await assert.rejects(deleteMedia("abc"), /try again/);
+});
+
+test("uploadMedia sends the file and alt text, and returns the stored item", async () => {
+  const calls = fakeFetch(201, { id: "abc" });
+  const file = new File(["x"], "City.PNG", { type: "image/png" });
+  assert.deepEqual(await uploadMedia(file, "A city", true), { id: "abc" });
+  assert.equal(calls[0].url, "/api/media");
+  assert.equal(calls[0].options.method, "POST");
+  assert.equal(calls[0].options.body.get("altText"), "A city");
+  assert.equal(calls[0].options.body.get("file").name, "City.PNG");
+});
+
+test("uploadMedia refuses a wrong, empty or too large file without sending it", async () => {
+  const calls = fakeFetch(201, {});
+  const file = (name, size) => ({ name, size });
+  await assert.rejects(uploadMedia(file("a.gif", 1), "", false), /or an MP3 file/);
+  await assert.rejects(uploadMedia(file("a.mp3", 1), "", true), /WebP image\.$/);
+  await assert.rejects(uploadMedia(file("a.png", 0), "", true), /empty/);
+  await assert.rejects(uploadMedia(file("a.png", 5 * 1024 * 1024 + 1), "", true), /limit is 5 MB/);
+  await assert.rejects(uploadMedia(file("a.mp3", 20 * 1024 * 1024 + 1), "", false), /limit is 20 MB/);
+  assert.equal(calls.length, 0);
+});
+
+test("uploadMedia explains why the API refused a file", async () => {
+  const file = new File(["x"], "a.png");
+  for (const [status, message] of [[400, /not accepted/], [403, /not allowed/], [413, /too large/], [415, /does not match/], [503, /try again/]]) {
+    fakeFetch(status, {});
+    await assert.rejects(uploadMedia(file, "", false), message);
+  }
+  globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+  await assert.rejects(uploadMedia(file, "", false), /try again/);
 });
 
 test("formatSize shows KB below 1 MB and MB above", () => {

@@ -38,6 +38,15 @@ async function open(browser, width, api) {
       api.files = api.files.filter((file) => file.id !== id);
       return route.fulfill({ status: 204 });
     }
+    if (route.request().method() === "POST") {
+      const sent = route.request().postDataBuffer().toString("latin1");
+      api.uploads.push(sent);
+      await api.hold;
+      if (api.uploadStatus) return route.fulfill({ status: api.uploadStatus, json: { error: "Refused" } });
+      const item = { ...makeFiles()[0], id: "f".repeat(24), originalName: /filename="([^"]+)"/.exec(sent)[1] };
+      api.files = [item, ...api.files];
+      return route.fulfill({ status: 201, json: item });
+    }
     const search = url.searchParams.get("search").toLowerCase();
     const number = Number(url.searchParams.get("page"));
     const found = api.files.filter((file) => file.originalName.toLowerCase().includes(search));
@@ -63,9 +72,9 @@ async function scan(page, label) {
   const browser = await chromium.launch({ headless: true });
   try {
     for (const width of [360, 768, 1280]) {
-      const api = { files: makeFiles(), deletes: [] };
+      const api = { files: makeFiles(), deletes: [], uploads: [] };
       const page = await open(browser, width, api);
-      const status = page.locator(".cms-media [role=status]");
+      const status = page.locator(".cms-media > [role=status]");
       const says = (text) => status.filter({ hasText: text }).waitFor();
       const card = (name) => page.getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
       const focused = () => page.evaluate(() => document.activeElement.textContent);
@@ -117,6 +126,48 @@ async function scan(page, label) {
       await scan(page, `no match at ${width}`);
       await page.getByRole("button", { name: "Show all files" }).click();
       await says("12 files");
+
+      // Upload (T2.26): nothing chosen, wrong type, refused by the API, then a retry with the same file.
+      const form = page.getByRole("group", { name: "Upload a file" });
+      const picker = form.getByLabel("File", { exact: true });
+      const uploadButton = form.getByRole("button", { name: "Upload" });
+      const formSays = (text) => form.getByText(text).waitFor();
+      const image = { name: "new-photo.png", mimeType: "image/png", buffer: Buffer.from(PNG.split(",")[1], "base64") };
+      await uploadButton.click();
+      await formSays("Choose a file first.");
+      await picker.setInputFiles({ ...image, name: "page.svg" });
+      await uploadButton.click();
+      await formSays("Choose a JPG, PNG or WebP image, or an MP3 file.");
+      assert.equal(api.uploads.length, 0);
+      await scan(page, `refused upload at ${width}`);
+      await picker.setInputFiles(image);
+      await form.getByLabel("Alt text").fill("A new photo");
+      api.uploadStatus = 415;
+      await uploadButton.click();
+      await formSays("does not match its file type");
+      api.uploadStatus = 0;
+      // A search is open and the button is pressed twice: one upload, and the new file is shown.
+      await page.getByRole("searchbox").fill("interview");
+      await page.getByRole("searchbox").press("Enter");
+      await says('1 file matching "interview"');
+      let release;
+      api.hold = new Promise((resolve) => { release = resolve; });
+      await uploadButton.focus();
+      await page.keyboard.press("Enter");
+      await formSays("Uploading...");
+      await page.keyboard.press("Enter");
+      release();
+      await formSays("new-photo.png uploaded.");
+      assert.equal(api.uploads.length, 2);
+      assert.match(api.uploads[1], /name="altText"\r\n\r\nA new photo\r\n/);
+      await says("13 files, page 1 of 2");
+      await card("new-photo.png").waitFor();
+      assert.equal(await page.getByRole("searchbox").inputValue(), "");
+      assert.equal(await picker.inputValue(), "");
+      assert.equal(await focused(), "Upload", "focus stays on the button");
+      await scan(page, `uploaded at ${width}`);
+      await fits();
+      if (process.env.MEDIA_SHOTS) await page.screenshot({ path: path.join(process.env.MEDIA_SHOTS, `media-upload-${width}.png`) });
 
       // Deleting the last file of the last page goes back one page.
       api.files = makeFiles();
