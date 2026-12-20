@@ -112,8 +112,8 @@ export default function Home() {
           <section className="music-panel" id="music">
             <p className="eyebrow">THE LISTENING ROOM</p>
             <h2>Music, curated.</h2>
-            <p>Discover music and playlists alongside the stories of the day.</p>
-            <span className="byline">COMING SOON</span>
+            <p>Press play on music alongside the stories of the day.</p>
+            <Link className="radio-mini-cta" to="/music">Open player</Link>
           </section>
 
           <section className="music-panel" id="markets">

@@ -32,3 +32,4 @@ jobs:
           done
           NODE_PATH=/tmp/cms-browser/node_modules node e2e/admin.cjs
           NODE_PATH=/tmp/cms-browser/node_modules node e2e/editor.cjs
+          NODE_PATH=/tmp/cms-browser/node_modules node e2e/music.cjs

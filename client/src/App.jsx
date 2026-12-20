@@ -17,6 +17,7 @@ import BreakingNews from "./pages/BreakingNews";
 import MediaLibrary from "./pages/MediaLibrary";
 import ArticleList from "./pages/ArticleList";
 import Radio from "./pages/Radio";
+import Music from "./pages/Music";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import { AdminDashboard } from "./components/AdminShell";
@@ -51,6 +52,7 @@ function AppRoutes() {
           />
 
           <Route path="radio" element={<Radio />} />
+          <Route path="music" element={<Music />} />
 
           <Route path="admin">
             <Route index element={<AdminDashboard />} />

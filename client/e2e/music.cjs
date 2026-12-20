@@ -1,0 +1,501 @@
+// T2.06 music player checks in Chromium against a mocked API and mocked audio files.
+// Run from client/: npm run build -w client, then npx vite preview --port 4173 --strictPort,
+// then node e2e/music.cjs (Playwright and axe-core installed). MUSIC_SHOTS=<folder> also saves screenshots.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const BASE = "http://localhost:4173";
+
+// Silent 8 kHz mono WAV, so the <audio> element really plays and seeks.
+function silentWav(seconds) {
+  const data = Buffer.alloc(8000 * seconds, 128);
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0); head.writeUInt32LE(36 + data.length, 4); head.write("WAVE", 8);
+  head.write("fmt ", 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(8000, 24); head.writeUInt32LE(8000, 28); head.writeUInt16LE(1, 32); head.writeUInt16LE(8, 34);
+  head.write("data", 36); head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]);
+}
+
+const seconds = { 1: 60, 2: 90, 3: 2 };
+const files = Object.fromEntries(Object.entries(seconds).map(([n, length]) => [n, silentWav(length)]));
+const names = { 1: "First Song", 2: "Second Song", 3: "Short Song" };
+const id = (n) => String(n).padStart(24, "0");
+
+// Like the real API, every answer signs new URLs. state.oldest is the oldest signature that still works.
+const tracks = (state) => state.list.map((n) => ({
+  id: id(n), title: names[n], artist: "Test Artist", durationSeconds: seconds[n], audio: id(n),
+  licence: { name: "CC BY 4.0", sourceUrl: "https://licence.test/song", attribution: `${names[n]} by Test Artist.` },
+  audioUrl: state.noUrl ? null : `https://audio.test/${n}?sig=${state.asked}`,
+}));
+const newState = () => ({ list: [1, 2, 3], asked: 0, oldest: 0, noUrl: false, down: false, hold: null });
+
+async function open(browser, state, { width = 1280, route = "/music", ...options } = {}) {
+  const page = await browser.newPage({ viewport: { width, height: 900 }, ...options });
+  page.errors = [];
+  page.on("pageerror", (error) => page.errors.push(error.message));
+  await page.route("https://audio.test/**", (request) => {
+    const url = new URL(request.request().url());
+    if (Number(url.searchParams.get("sig")) < state.oldest) return request.fulfill({ status: 403 });
+    const file = files[url.pathname.slice(1)];
+    const from = Number(/bytes=(\d+)/.exec(request.request().headers().range ?? "")?.[1] ?? 0);
+    return request.fulfill({
+      status: 206, body: file.subarray(from),
+      headers: { "Content-Type": "audio/wav", "Accept-Ranges": "bytes", "Content-Range": `bytes ${from}-${file.length - 1}/${file.length}` },
+    });
+  });
+  await page.route("https://stream.test/**", (request) => request.fulfill({ contentType: "audio/wav", body: files[2] }));
+  await page.route("**/api/**", async (request) => {
+    const { pathname } = new URL(request.request().url());
+    if (pathname === "/api/tracks") {
+      if (state.down) return request.fulfill({ status: 503, json: { error: "x" } });
+      state.asked += 1;
+      await state.hold;
+      return request.fulfill({ json: tracks(state) });
+    }
+    if (pathname === "/api/articles") return request.fulfill({ json: { articles: [] } });
+    if (pathname === "/api/external-news") {
+      return request.fulfill({ json: { items: [{ id: "g1", title: "Test headline", category: "world", publishedAt: "2026-12-18T00:00:00Z", imageUrl: null }] } });
+    }
+    if (pathname === "/api/radio/stations/featured") {
+      return request.fulfill({ json: { items: [{ id: "00000000-0000-4000-8000-000000000001", name: "Test FM", streamUrl: "https://stream.test/1", proxyStreamUrl: null, homepage: null, favicon: null, countryCode: "AU", tags: ["jazz"], hls: false }] } });
+    }
+    if (pathname === "/api/weather") return request.fulfill({ status: 503, json: { error: "x" } });
+    return request.fulfill({ status: pathname.includes("/auth/") ? 401 : 200, json: [] });
+  });
+  await page.goto(BASE + route);
+  return page;
+}
+
+const axeSource = fs.readFileSync(require.resolve("axe-core"), "utf8");
+async function scan(page, label) {
+  await page.evaluate(axeSource);
+  const found = await page.evaluate(async () => (await window.axe.run(document, {
+    runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
+  })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(", ")}`));
+  assert.deepEqual(found, [], label);
+}
+
+// Short names for the parts of the player.
+function parts(page) {
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  return {
+    button,
+    seek: page.getByRole("slider", { name: "Seek" }),
+    volume: page.getByRole("slider", { name: "Volume" }),
+    says: (text) => page.locator(".music-status").filter({ hasText: text }).waitFor(),
+    title: (n) => page.locator(".music-player h2").filter({ hasText: names[n] }).waitFor(),
+    pick: (n) => page.locator(".music-pick").filter({ hasText: names[n] }),
+    queue: () => page.locator(".music-pick strong").allTextContents(),
+    audio: (read) => page.evaluate(`(() => { const a = document.querySelector("audio"); return ${read}; })()`),
+    until: (test) => page.waitForFunction(`(() => { const a = document.querySelector("audio"); return ${test}; })()`),
+  };
+}
+
+const checks = {
+  async "mouse controls"(browser) {
+    const state = newState();
+    const page = await open(browser, state);
+    const p = parts(page);
+    await p.says("Ready to play");
+    assert.deepEqual(await page.locator(".music-times span").allTextContents(), ["0:00", "1:00"]);
+    assert.ok(await p.seek.isDisabled(), "nothing to seek before the first play");
+    const credit = page.locator(".site-credits span", { hasText: "Music by Kevin MacLeod" });
+    assert.deepEqual(await credit.getByRole("link").evaluateAll((links) => links.map((link) => link.href)), ["https://incompetech.com/", "https://creativecommons.org/licenses/by/4.0/"]);
+
+    await p.button("Play").click();
+    await p.says("Playing");
+    await p.seek.fill("42");
+    await p.until("a.currentTime >= 42");
+    assert.match(await p.seek.getAttribute("aria-valuetext"), /^0:4\d of 1:00$/);
+    await p.button("Pause").click();
+    await p.says("Paused");
+    assert.ok(await p.audio("a.paused"));
+
+    // Previous after 3 s starts the same track again; within 3 s it goes back, wrapping to the last one.
+    await p.button("Previous track").click();
+    await p.until("a.currentTime === 0");
+    await p.title(1);
+    await p.button("Next track").click();
+    await p.title(2);
+    await p.says("Playing");
+    assert.equal(await p.pick(2).getAttribute("aria-current"), "true");
+    assert.equal(await page.locator(".music-pick[aria-current]").count(), 1);
+    await p.button("Previous track").click();
+    await p.title(1);
+    await p.button("Previous track").click();
+    await p.title(3);
+
+    await p.pick(1).click();
+    await p.says("Playing");
+    await p.volume.fill("30");
+    assert.equal(await p.audio("a.volume"), 0.3);
+    await p.button("Mute").click();
+    assert.ok(await p.audio("a.muted"));
+    assert.equal(await p.button("Mute").getAttribute("aria-pressed"), "true");
+    assert.equal(await p.volume.inputValue(), "0");
+    await p.button("Mute").click();
+    assert.equal(await p.audio("a.muted"), false);
+    assert.equal(await p.volume.inputValue(), "30", "unmute brings the old volume back");
+    await p.volume.fill("0");
+    await p.button("Mute").click();
+    assert.equal(await p.volume.inputValue(), "70", "unmute from volume 0 is heard");
+
+    // Shuffle puts the current track first and keeps the rest; off restores the order.
+    await p.button("Shuffle").click();
+    assert.equal(await p.button("Shuffle").getAttribute("aria-pressed"), "true");
+    assert.equal((await p.queue())[0], names[1]);
+    assert.deepEqual((await p.queue()).sort(), Object.values(names).sort());
+    await p.button("Shuffle").click();
+    assert.deepEqual(await p.queue(), Object.values(names));
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  },
+
+  async "picking the playing track starts it again and can still seek"(browser) {
+    const page = await open(browser, newState());
+    const p = parts(page);
+    await p.button("Play").click();
+    await p.says("Playing");
+    await p.seek.fill("30");
+    await p.until("a.currentTime >= 30");
+    await p.pick(1).click();
+    await p.until("a.currentTime < 5 && a.readyState > 0 && !a.paused");
+    await p.says("Playing");
+    await p.seek.fill("20");
+    await p.until("a.currentTime >= 20");
+    await page.close();
+  },
+
+  async "fast track changes show no error"(browser) {
+    const page = await open(browser, newState());
+    const p = parts(page);
+    await p.button("Play").click();
+    await page.evaluate(() => {
+      const picks = document.querySelectorAll(".music-pick");
+      for (const n of [0, 1, 0, 2, 1]) picks[n].click();
+    });
+    await p.title(2);
+    await p.says("Playing");
+    assert.equal(await page.getByText("cannot be played").count(), 0);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  },
+
+  async "end of the queue and repeat"(browser) {
+    const state = newState();
+    const page = await open(browser, state);
+    const p = parts(page);
+    // Off: the last track ends and the player stops. Play starts that track again.
+    await p.pick(3).click();
+    await p.until("a.ended");
+    await p.says("Paused");
+    await p.button("Play").click();
+    await p.says("Playing");
+    // All: on to the first track.
+    await p.button("Repeat: off").click();
+    await p.button("Repeat: all").waitFor();
+    await p.title(1);
+    await p.says("Playing");
+    // One: the same track again, without loading it again.
+    await p.button("Repeat: all").click();
+    await p.button("Repeat: one").waitFor();
+    await p.pick(3).click();
+    await p.says("Playing");
+    await p.until("a.currentTime > 1.5");
+    await p.until("a.currentTime < 1 && !a.paused");
+    await p.title(3);
+    await p.button("Repeat: one").click();
+    await p.button("Repeat: off").waitFor();
+    // Off again, in the middle of the queue: on to the next track.
+    await p.pick(2).click();
+    await p.says("Playing");
+    await p.seek.fill("89");
+    await p.title(3);
+    await page.close();
+  },
+
+  async "remove from the queue"(browser) {
+    const page = await open(browser, newState());
+    const p = parts(page);
+    await p.button("Play").click();
+    await p.says("Playing");
+    await p.button("Remove Second Song from queue").click();
+    await p.title(1);
+    assert.deepEqual(await p.queue(), [names[1], names[3]]);
+    assert.equal(await page.evaluate(() => document.activeElement.querySelector("strong")?.textContent), names[3], "focus moves to the next track");
+    // The current one: the next track plays.
+    await p.button("Remove First Song from queue").click();
+    await p.title(3);
+    assert.ok(await p.button("Remove Short Song from queue").isDisabled(), "the last track stays");
+    await page.close();
+  },
+
+  async "expired audio link"(browser) {
+    const state = newState();
+    const page = await open(browser, state);
+    const p = parts(page);
+    // Expired before the first play: one new list, then it plays.
+    await p.button("Play").waitFor();
+    const before = state.asked;
+    state.oldest = state.asked + 1;
+    await p.button("Play").click();
+    await p.says("Playing");
+    assert.equal(state.asked, before + 1);
+    // Expired in the middle: carries on from the same second.
+    await p.seek.fill("40");
+    await p.until("a.currentTime >= 40");
+    state.oldest = state.asked + 1;
+    await p.audio("a.src = a.src, a.play().catch(() => {}), 0");
+    await p.until(`a.src.endsWith("sig=${before + 2}") && a.currentTime >= 40 && !a.paused`);
+    await p.says("Playing");
+    // Links that never work: one more try, then a clear message, and Play tries again.
+    state.oldest = Infinity;
+    const asked = state.asked;
+    await p.pick(2).click();
+    await page.getByText("This track cannot be played right now.").waitFor();
+    assert.equal(state.asked, asked + 1, "asks for fresh links once, not for ever");
+    state.oldest = 0;
+    await p.button("Play").click();
+    await p.says("Playing");
+    await p.title(2);
+    await page.close();
+  },
+
+  async "leaving while new links are on their way"(browser) {
+    const state = newState();
+    const page = await open(browser, state);
+    const p = parts(page);
+    await p.button("Play").waitFor();
+    let answer;
+    state.hold = new Promise((resolve) => { answer = resolve; });
+    state.oldest = state.asked + 1;
+    const asked = page.waitForRequest("**/api/tracks");
+    await p.button("Play").click();
+    await asked;
+    await page.getByRole("link", { name: "Listen live" }).click();
+    await page.getByRole("heading", { name: "Listen to the world." }).waitFor();
+    const answered = page.waitForResponse("**/api/tracks");
+    answer();
+    await (await answered).finished();
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
+    assert.deepEqual(page.errors, [], "the late answer is dropped");
+    await page.close();
+  },
+
+  async "no music"(browser) {
+    const down = newState();
+    down.down = true;
+    const page = await open(browser, down);
+    await page.getByRole("alert").filter({ hasText: "Music is not available right now." }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Play" }).count(), 0);
+    await scan(page, "API down");
+    await page.close();
+
+    const empty = newState();
+    empty.list = [];
+    const none = await open(browser, empty);
+    await none.getByText("There is no music to play yet.").waitFor();
+    await none.close();
+
+    // Storage off: the API lists the tracks with audioUrl null.
+    const noUrl = newState();
+    noUrl.noUrl = true;
+    const silent = await open(browser, noUrl);
+    await parts(silent).button("Play").click();
+    await silent.getByText("This track cannot be played right now.").waitFor();
+    await silent.close();
+  },
+
+  async "keyboard only"(browser) {
+    const page = await open(browser, newState());
+    const p = parts(page);
+    await p.button("Play").waitFor();
+    // Tab reaches a control by its name; fails if it cannot be reached.
+    const tabTo = async (target) => {
+      for (let i = 0; i < 60; i += 1) {
+        if (await target.evaluate((el) => el === document.activeElement)) return;
+        await page.keyboard.press("Tab");
+      }
+      assert.fail(`not reached with Tab: ${target}`);
+    };
+    await tabTo(p.button("Play"));
+    await page.keyboard.press("Space");
+    await p.says("Playing");
+    assert.notEqual(await p.button("Pause").evaluate((el) => getComputedStyle(el).outlineStyle), "none", "visible focus");
+    await tabTo(p.button("Next track"));
+    await page.keyboard.press("Enter");
+    await p.title(2);
+    await p.says("Playing");
+    await tabTo(p.button("Shuffle"));
+    await page.keyboard.press("Space");
+    assert.equal(await p.button("Shuffle").getAttribute("aria-pressed"), "true");
+    await page.keyboard.press("Space");
+    await tabTo(p.button("Repeat: off"));
+    await page.keyboard.press("Space");
+    await p.button("Repeat: all").waitFor();
+    await tabTo(p.button("Mute"));
+    await page.keyboard.press("Space");
+    assert.ok(await p.audio("a.muted"));
+    await page.keyboard.press("Space");
+    await tabTo(p.volume);
+    await page.keyboard.press("Home");
+    assert.equal(await p.audio("a.volume"), 0);
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await p.audio("a.volume"), 0.01);
+    await tabTo(p.pick(3));
+    await page.keyboard.press("Enter");
+    await p.title(3);
+    await tabTo(p.button("Remove Short Song from queue"));
+    await page.keyboard.press("Enter");
+    assert.equal((await p.queue()).length, 2);
+    await p.title(1); // the removed track was playing, so the next one in the queue starts
+    await p.says("Playing");
+    for (let i = 0; i < 40 && !(await p.seek.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("End");
+    await p.until("a.currentTime >= 59 || a.ended || a.src.includes('/2')");
+    await page.close();
+  },
+
+  async "radio and music never play together, and leaving stops the music"(browser) {
+    const page = await open(browser, newState(), { route: "/" });
+    await page.evaluate(() => {
+      // Keeps every audio element that ever played, so one left playing off the page is found.
+      window.played = new Set();
+      const real = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () { window.played.add(this); return real.call(this); };
+    });
+    const playing = () => page.evaluate(() => [...window.played].filter((a) => !a.paused).map((a) => new URL(a.src).host));
+    await page.getByRole("button", { name: "Play Test FM" }).click();
+    await page.getByRole("button", { name: "Pause Test FM" }).waitFor();
+    assert.deepEqual(await playing(), ["stream.test"]);
+    await page.getByRole("link", { name: "Open player" }).click();
+    const p = parts(page);
+    await p.button("Play").click();
+    await p.says("Playing");
+    assert.deepEqual(await playing(), ["audio.test"], "the radio stopped");
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Live Radio" }).click();
+    await page.getByRole("heading", { name: "Listen to the world." }).waitFor();
+    assert.deepEqual(await playing(), [], "the music stopped");
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Music", exact: true }).click();
+    await page.getByRole("heading", { name: "The listening room." }).waitFor();
+    await page.close();
+  },
+
+  async "a browser that ignores volume"(browser) {
+    const context = await browser.newContext();
+    // iPhone behaviour: the new volume can be read back at first and is undone a moment later.
+    await context.addInitScript(() => {
+      const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "volume");
+      Object.defineProperty(HTMLMediaElement.prototype, "volume", {
+        get() { return real.get.call(this); },
+        set(value) { real.set.call(this, value); setTimeout(() => real.set.call(this, 1)); },
+      });
+    });
+    const phone = await open(context, newState(), { width: 360 });
+    await phone.getByText("Use the buttons on your device to change the volume.").waitFor();
+    assert.equal(await parts(phone).volume.count(), 0);
+    await parts(phone).button("Mute").click();
+    assert.ok(await parts(phone).audio("a.muted"));
+    await context.close();
+  },
+
+  async "icon names pop up"(browser) {
+    const page = await open(browser, newState());
+    const p = parts(page);
+    await p.button("Play").waitFor();
+    const names = ["Shuffle", "Previous track", "Play", "Next track", "Repeat: off", "Mute"];
+    const shown = (name) => page.waitForFunction((text) => [...document.querySelectorAll(".music-tip")]
+      .filter((tip) => getComputedStyle(tip).opacity === "1").map((tip) => tip.textContent).join() === text, name);
+    for (const name of names) {
+      await p.button(name).hover();
+      await shown(name);
+    }
+    await p.button("Remove First Song from queue").hover();
+    await shown("Remove");
+    await page.mouse.move(0, 0);
+    await shown("");
+    // Keyboard focus shows the name too.
+    for (let i = 0; i < 60 && !(await p.button("Shuffle").evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+    await shown("Shuffle");
+    await page.close();
+  },
+
+  // Transform and opacity run off the main thread, which is what keeps motion at the screen's full rate.
+  async "only transform and opacity animate"(browser) {
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      const page = await open(browser, newState(), { reducedMotion });
+      const p = parts(page);
+      await p.button("Play").waitFor();
+      await page.evaluate(() => {
+        window.animated = new Set();
+        window.endless = new Set();
+        const look = () => {
+          for (const a of document.getAnimations()) {
+            if (!a.effect.target?.closest(".music-room")) continue;
+            for (const frame of a.effect.getKeyframes()) {
+              for (const key of Object.keys(frame)) if (!["offset", "computedOffset", "easing", "composite"].includes(key)) window.animated.add(key);
+            }
+            if (a.playState === "running" && a.effect.getTiming().iterations === Infinity) window.endless.add(a.animationName);
+          }
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await p.button("Play").click();
+      await p.says("Playing");
+      for (const name of ["Next track", "Shuffle", "Previous track", "Repeat: off", "Mute", "Remove Short Song from queue", "Pause"]) await p.button(name).click();
+      await p.says("Paused");
+      const seen = await page.evaluate(() => ({ animated: [...window.animated].sort(), endless: [...window.endless] }));
+      if (reducedMotion === "reduce") {
+        assert.deepEqual(seen, { animated: ["opacity"], endless: [] }, "reduced motion: nothing moves");
+      } else {
+        assert.deepEqual(seen.animated, ["opacity", "transform"]);
+        assert.ok(seen.endless.includes("music-turn"), "the record turns while music plays");
+      }
+      await page.close();
+    }
+  },
+
+  async "layouts and axe"(browser) {
+    for (const width of [360, 768, 1280]) {
+      const page = await open(browser, newState(), { width, reducedMotion: "reduce" });
+      const p = parts(page);
+      await p.button("Play").waitFor();
+      await scan(page, `/music before playing at ${width}`);
+      await p.button("Play").click();
+      await p.says("Playing");
+      await p.button("Shuffle").click();
+      await p.button("Repeat: off").click();
+      await p.button("Mute").click();
+      await page.mouse.move(0, 0);
+      await scan(page, `/music playing at ${width}`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scroll at ${width}`);
+      if (process.env.MUSIC_SHOTS) await page.screenshot({ path: path.join(process.env.MUSIC_SHOTS, `t2.06-music-${width}.png`), fullPage: true });
+      await page.close();
+
+      const home = await open(browser, newState(), { width, route: "/", reducedMotion: "reduce" });
+      await home.getByRole("link", { name: "Open player" }).waitFor();
+      await home.waitForFunction(() => getComputedStyle(document.querySelector(".home-grid")).opacity === "1");
+      await scan(home, `home at ${width}`);
+      assert.ok(await home.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `home: no sideways scroll at ${width}`);
+      if (process.env.MUSIC_SHOTS) await home.locator(".home-panels").screenshot({ path: path.join(process.env.MUSIC_SHOTS, `t2.06-home-${width}.png`) });
+      await home.close();
+    }
+  },
+};
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const [name, check] of Object.entries(checks)) {
+      await check(browser);
+      console.log(`ok: ${name}`);
+    }
+    console.log("Music browser checks passed");
+  } finally { await browser.close(); }
+})().catch((error) => { console.error(error); process.exitCode = 1; });
