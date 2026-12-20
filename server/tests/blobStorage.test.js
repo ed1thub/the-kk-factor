@@ -1,3 +1,6 @@
+const { randomUUID } = require('node:crypto')
+const { BlobServiceClient } = require('@azure/storage-blob')
+
 function storageFor(overrides = {}) {
   let storage
 
@@ -87,9 +90,19 @@ const describeAzurite = process.env.RUN_MEDIA_INTEGRATION === '1'
   : describe.skip
 
 describeAzurite('Azurite integration (T2.12)', () => {
+  // Own container, so the test also passes on an empty Azurite (T2.17).
+  const containerName = `blob-test-${randomUUID()}`
+  const container = BlobServiceClient
+    .fromConnectionString('UseDevelopmentStorage=true')
+    .getContainerClient(containerName)
+
+  beforeAll(() => container.create())
+  afterAll(() => container.deleteIfExists())
+
   test('uploads, reads and deletes a private blob', async () => {
     const storage = storageFor({
       azureStorageMode: 'azurite',
+      azureStorageContainer: containerName,
     })
   const buffer = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX2QAAAAASUVORK5CYII=',

@@ -83,8 +83,11 @@ try {
 } finally {
     Remove-Item Env:RUN_AUTH_INTEGRATION, Env:RUN_MEDIA_INTEGRATION, Env:RUN_MEDIA_API_INTEGRATION, Env:RUN_MEDIA_REFERENCE_INTEGRATION, Env:RUN_MEDIA_REMOVAL_INTEGRATION -ErrorAction SilentlyContinue
 }
+node --test server/integration/cmsMedia.integration.cjs
 npm run lint -w server
 ```
+
+Since T2.17 (20/12/2026), the CI job runs these suites too, with its own MongoDB and Azurite. Each suite makes its own storage container, so no `media` container has to exist first.
 
 Reported local verification on 12 December 2026 after the latest main merge and caching change: 494 Jest tests passed, 14 skipped, 0 failed (22 passing suites, four skipped); six mocked caching tests passed, and the separate storage suite passed all six tests with `RUN_MEDIA_INTEGRATION=1` (including a real Azurite test). Lint reported zero warnings and errors. Full post-caching integration and Azure staging verification remain pending. The earlier 11 December integration run passed 440 Jest tests, with one skipped Azurite test; that skip has now been identified.
 
