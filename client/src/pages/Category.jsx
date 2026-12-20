@@ -17,7 +17,6 @@ function CategoryContent({ slug }) {
   );
 
   const [articles, setArticles] = useState([]);
-  const [attribution, setAttribution] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -29,7 +28,6 @@ function CategoryContent({ slug }) {
       .then((data) => {
         if (!active) return;
         setArticles(data.items);
-        setAttribution(data.attribution);
       })
       .catch(() => {
         if (active) setError("Unable to load articles.");
@@ -70,14 +68,6 @@ function CategoryContent({ slug }) {
         <section aria-labelledby="article-list-heading">
           {/* Hidden heading keeps the h1 > h2 > h3 order for screen readers (axe "heading-order"). */}
           <h2 id="article-list-heading" className="visually-hidden">Articles</h2>
-
-          {attribution && (
-            <p className="feed-attribution">
-              <a href={attribution.url} rel="noopener noreferrer">
-                {attribution.attribution}
-              </a>
-            </p>
-          )}
 
           <div className="article-grid">
             {articles.map((article) => (

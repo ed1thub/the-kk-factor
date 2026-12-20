@@ -83,9 +83,9 @@ export default function Menu() {
 
             <p className="menu-label">LISTEN</p>
 
-            <a href="/#radio" onClick={closeMenu}>
+            <Link to="/radio" onClick={closeMenu}>
               Live Radio
-            </a>
+            </Link>
 
             <a href="/#music" onClick={closeMenu}>
               Music

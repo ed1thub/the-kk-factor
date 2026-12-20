@@ -3,6 +3,7 @@ import {
   Routes,
   Route,
   Link,
+  Navigate,
 } from "react-router-dom";
 
 import Layout from "./components/Layout";
@@ -11,8 +12,11 @@ import Category from "./pages/Category";
 import Article from "./pages/Article";
 import ExternalArticle from "./pages/ExternalArticle";
 import BreakingNews from "./pages/BreakingNews";
+import MediaLibrary from "./pages/MediaLibrary";
+import Radio from "./pages/Radio";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import { AdminDashboard, AdminPlaceholder } from "./components/AdminShell";
 
 export default function App() {
   return (
@@ -40,6 +44,16 @@ export default function App() {
             path="breaking-news"
             element={<BreakingNews />}
           />
+
+          <Route path="radio" element={<Radio />} />
+
+          <Route path="admin">
+            <Route index element={<AdminDashboard />} />
+            <Route path="articles" element={<AdminPlaceholder title="Articles" />} />
+            <Route path="edit" element={<AdminPlaceholder title="New article" />} />
+            <Route path="media" element={<MediaLibrary />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
+          </Route>
 
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />

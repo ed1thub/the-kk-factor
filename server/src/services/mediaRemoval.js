@@ -8,9 +8,8 @@ function removalError(status, message) {
   return error
 }
 
-// Internal service only.
-// Do not expose this through an API route until all
-// media reference writers use transactional protection.
+// Behind DELETE /api/media/:id (T2.13). Every writer of Article.image and
+// Track.audio must use mediaReferences.js, or a file in use could be deleted.
 async function removeMedia(mediaId) {
   let prepared
 

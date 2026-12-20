@@ -136,6 +136,19 @@ jobs:
           console.log('Checked', checked, 'client files for server-only values')
           NODE
 
+      # Last step: it reinstalls production dependencies only. Builds the same package as
+      # deploy.yml and loads the app from it, so a missing production dependency fails here
+      # (T2.10: #84 passed CI but crashed on staging with "Cannot find module 'jsdom'").
+      - name: Package API and check it loads
+        run: |
+          bash scripts/package-api.sh "$GITHUB_SHA"
+          cd api-package && node -e "require('./src/app')"
+        env:
+          NODE_ENV: production
+          # Dummy values: the app refuses to load with secrets under 64 characters.
+          JWT_ACCESS_SECRET: ci-package-check-access-secret-not-used-anywhere-0123456789abcdef
+          JWT_REFRESH_SECRET: ci-package-check-refresh-secret-not-used-anywhere-0123456789abcdef
+
   # Secret scanning (T1.25). Scans the full Git history, so a secret committed and
   # later deleted is still caught. Complements GitHub secret scanning and push protection,
   # which block known provider tokens at push time; Gitleaks also catches generic secrets.

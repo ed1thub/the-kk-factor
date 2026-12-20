@@ -62,7 +62,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.23 real news and reading, and the T2.05 demo seed preparation |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, and the T2.05 demo seed preparation |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 | [docs/wireframes/sprint-2.html](docs/wireframes/sprint-2.html) | Low-fidelity clickable wireframes of the radio, music player, home page, Business market panel and CMS screens (T2.18). Download the file and open it in a browser |
 
@@ -178,6 +178,49 @@ Public and read-only; no login needed. Only published articles are returned.
 | GET | `/api/articles?category=&page=&limit=&breaking=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10); `breaking=true` returns only breaking news (any other value returns 400) |
 | GET | `/api/articles/{id}` | Read one published article (404 if missing or not published) |
 
+### CMS article management (T2.10)
+
+The CMS API provides protected editorial workflows for creating,
+editing, previewing, publishing, unpublishing and deleting articles.
+
+| Method | Endpoint | Allowed roles | Description |
+| --- | --- | --- | --- |
+| GET | `/api/admin/articles` | Admin, Editor | List articles with filtering, search and pagination |
+| POST | `/api/admin/articles` | Admin, Editor | Create a draft article |
+| GET | `/api/admin/articles/:id` | Admin, Editor | Retrieve an article for editing |
+| PATCH | `/api/admin/articles/:id` | Admin, Editor | Update an existing article |
+| GET | `/api/admin/articles/:id/preview` | Admin, Editor | Preview an article without publishing |
+| POST | `/api/admin/articles/:id/publish` | Admin, Editor | Publish a draft or unpublished article |
+| POST | `/api/admin/articles/:id/unpublish` | Admin | Unpublish a published article |
+| DELETE | `/api/admin/articles/:id` | Admin | Permanently delete an eligible article |
+
+**Editorial rules and security:**
+
+- All CMS endpoints require an authenticated Admin or Editor session.
+- Readers and unauthenticated visitors cannot access protected CMS endpoints.
+- All write operations require Origin validation and appropriate permissions.
+- Article HTML is sanitised server-side using DOMPurify.
+- Content that becomes empty after sanitisation is rejected.
+- Only published articles are accessible through the public news API.
+- Published articles must be unpublished before permanent deletion.
+- Original article authorship is preserved during editing.
+- Editorial history retains the latest 50 entries and records the most recent editor.
+- Transactional media reference protection prevents broken image references.
+- Successful permanent deletions generate structured audit logs.
+- Automatic scheduled publication is planned for T3.07.
+
+The API contract and response schemas are documented in
+[OpenAPI](server/docs/openapi.yaml).
+
+The implementation is covered by unit tests and real MongoDB
+replica-set integration tests. All 54 CMS integration tests
+passed in CI before PR #84 was merged.
+
+Article creation, preview, publication, unpublication and
+permanent deletion were verified on HTTPS staging on
+18 December 2026. See the
+[CMS staging verification evidence](docs/test-evidence/sprint-2/t2.10-cms-staging.md).
+
 ### Private media storage (T2.12)
 
 Core API for authorised Admins and Editors; storage defaults to disabled until configured.
@@ -187,12 +230,13 @@ Core API for authorised Admins and Editors; storage defaults to disabled until c
 | POST | `/api/media` | Multipart upload (`file`, optional `kind` and `altText`); requires allowlisted Origin; returns 201 |
 | GET | `/api/media?kind=&search=&page=&limit=` | Active media list, literal filename search, default 10 per page (maximum 50) |
 | GET | `/api/media/{id}` | Media metadata and a fresh read-only signed URL |
+| DELETE | `/api/media/{id}` | Permanent deletion (T2.13); requires allowlisted Origin; 409 while an article or track uses the file |
 
 - Images: JPEG, PNG and WebP, 5 MiB limit. Audio: MP3, 20 MiB parser ceiling (use files below the ceiling until exact boundary acceptance is verified). MIME type, binary signature and extension must match.
 - Files live in a private container; MongoDB stores metadata. Clients store Media IDs, not SAS URLs. Public published-article responses use signed `imageUrl` or null if no active image can be signed. Signed responses use `Cache-Control: no-store`.
 - Azure SAS URLs are HTTPS-only, read-only and valid for 15 minutes from generation. The runtime managed identity obtains a delegation key cached per server process; concurrent requests share key retrieval. Local Azurite uses its development key.
 - Configure `AZURE_STORAGE_MODE`, `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_CONTAINER` in the existing local `server/.env` or App Service settings. See [local media setup and tests](server/docs/media-setup.md) and [staging configuration](docs/staging.md). Applied and checked on staging on 13/12/2026 ([T2.12 staging evidence](docs/test-evidence/sprint-2/t2.12-media-staging.md)).
-- Internal `mediaRemoval.js` is included but no DELETE route is exposed until both CMS and Track transactional reference protection is integrated and verified. Media library UI and CMS write workflows are separate tasks.
+- The CMS media library (`/admin/media`, T2.13) lists, searches and deletes files. Browser check: `client/e2e/media.cjs`. It has no upload form yet; uploads use the API.
 
 ### External news (T2.22)
 

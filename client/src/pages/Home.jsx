@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import ArticleCard from "../components/ArticleCard";
 import HeadlineList from "../components/HeadlineList";
 import TopStories from "../components/TopStories";
+import RadioMiniPlayer from "../components/RadioMiniPlayer";
 import LoadingState from "../components/LoadingState";
 import { loadHome } from "../lib/feed";
 
@@ -34,7 +35,7 @@ export default function Home() {
   if (loading) return <LoadingState>Loading news...</LoadingState>;
   if (error) return <p role="alert">{error}</p>;
 
-  const { business, sports, top, australia, world, byCategory, attribution } = home;
+  const { business, sports, top, australia, world, byCategory } = home;
   const nothing =
     !business && !sports && ![top, australia, world].some((a) => a.length) &&
     !byCategory.some((c) => c.items.length);
@@ -87,7 +88,7 @@ export default function Home() {
           <h2 className="box-label" id="by-category">Latest by category</h2>
           <div className="cats-grid">
             {byCategory.map((cat) => (
-              <section key={cat.slug} className="cat-block" aria-label={cat.name}>
+              <div key={cat.slug} className="cat-block">
                 <h3>
                   <Link to={`/category/${cat.slug}`}>{cat.name}</Link>
                 </h3>
@@ -96,7 +97,7 @@ export default function Home() {
                 ) : (
                   <p className="box-note">{cat.name} news is unavailable right now.</p>
                 )}
-              </section>
+              </div>
             ))}
           </div>
         </section>
@@ -105,12 +106,7 @@ export default function Home() {
           <section className="radio-panel" id="radio">
             <h2>Live Radio</h2>
 
-            <div className="radio-console">
-              <p className="radio-status">PUBLIC RADIO</p>
-              <h3>Listen to the world.</h3>
-              <p>Discover public radio stations from around the world.</p>
-              <span className="coming-soon">COMING SOON</span>
-            </div>
+            <RadioMiniPlayer />
           </section>
 
           <section className="music-panel" id="music">
@@ -126,14 +122,6 @@ export default function Home() {
           </section>
         </aside>
       </div>
-
-      {attribution && (
-        <p className="feed-attribution home-credit">
-          <a href={attribution.url} rel="noopener noreferrer">
-            {attribution.attribution}
-          </a>
-        </p>
-      )}
     </>
   );
 }
