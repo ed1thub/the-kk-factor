@@ -358,7 +358,7 @@
   font-size: 14px;
 }
 
-/* Tile grid. --i (0 to 11) staggers the fade when the region or filters change. */
+/* Tile grid. --i (0 to 11) staggers movement without dimming readable text. */
 .radio-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -696,7 +696,6 @@ body:has(.now-playing:not([hidden])) {
 
 @keyframes radio-tile-in {
   from {
-    opacity: 0;
     transform: translateY(8px);
   }
 }
@@ -731,7 +730,7 @@ body:has(.now-playing:not([hidden])) {
   }
 }
 
-/* Reduced motion: fades only; no sliding, lifting, pulsing or equaliser movement. */
+/* Reduced motion: no tile entrance animation, sliding, lifting, pulsing or equaliser movement. */
 @media (prefers-reduced-motion: reduce) {
   .now-playing {
     transition: opacity 300ms ease, display 300ms allow-discrete;
@@ -748,7 +747,7 @@ body:has(.now-playing:not([hidden])) {
   }
 
   .radio-grid li {
-    animation-name: radio-fade;
+    animation: none;
   }
 
   .radio-regions-indicator {
