@@ -96,8 +96,45 @@ jobs:
         if: always()
         run: docker rm -f music-test-mongo || true
 
-      - name: Build client
-        run: npm run build
+      - name: Check private media against disposable local storage (T2.19)
+        run: |
+          docker run -d --name security-azurite -p 127.0.0.1:10000:10000 \
+            mcr.microsoft.com/azure-storage/azurite:3.35.0 \
+            azurite-blob --blobHost 0.0.0.0 --silent --skipApiVersionCheck
+          trap 'docker rm -f security-azurite' EXIT
+          curl -sS --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 \
+            http://127.0.0.1:10000/ -o /dev/null
+          node --test server/scripts/checkMediaIsolation.js
+
+      - name: Build client and check for server-only values (T2.19)
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const { randomUUID } = require('node:crypto')
+          const { execFileSync } = require('node:child_process')
+          const keys = ['GUARDIAN_API_KEY', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET',
+            'MONGODB_URI', 'AZURE_STORAGE_CONNECTION_STRING', 'AZURE_STORAGE_ACCOUNT_KEY']
+          const markers = Object.fromEntries(keys.map(key => [key, randomUUID()]))
+          execFileSync('npm', ['run', 'build'], {
+            stdio: 'inherit', env: { ...process.env, ...markers },
+          })
+          const files = fs.readdirSync('client/dist', { recursive: true })
+          if (!files.includes('index.html') || !files.some(f => f.endsWith('.js'))) {
+            throw new Error('Expected client build is missing')
+          }
+          let checked = 0
+          for (const file of files) {
+            const path = 'client/dist/' + file
+            if (!fs.statSync(path).isFile()) continue
+            const bytes = fs.readFileSync(path)
+            if (Object.values(markers).some(value => bytes.includes(value)) ||
+                /AccountKey=|SharedAccessSignature=|mongodb(?:\+srv)?:\/\//i.test(bytes.toString())) {
+              throw new Error('Server-only value or connection string detected in ' + file)
+            }
+            checked++
+          }
+          console.log('Checked', checked, 'client files for server-only values')
+          NODE
 
       # Last step: it reinstalls production dependencies only. Builds the same package as
       # deploy.yml and loads the app from it, so a missing production dependency fails here
