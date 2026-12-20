@@ -85,7 +85,6 @@ const STATUS = { connecting: "Loading", playing: "Playing", paused: "Paused", id
 // Draws the player; everything it knows or does comes from useMusicPlayer.
 export default function MusicPlayer({ player }) {
   const { queue, track, state, live, time, duration, volume, muted, repeat } = player;
-  const { licence } = track;
   const now = Math.min(time, duration);
   const loud = muted ? 0 : Math.round(volume * 100);
   const listRef = useGlide(queue);
@@ -200,14 +199,6 @@ export default function MusicPlayer({ player }) {
           ))}
         </ol>
       </section>
-
-      <p className="music-note">
-        Licence: {licence.name} |{" "}
-        <a href={licence.sourceUrl} target="_blank" rel="noopener noreferrer">
-          Source<span className="visually-hidden"> (opens in a new tab)</span>
-        </a>
-        {licence.attribution && ` | ${licence.attribution}`}
-      </p>
     </>
   );
 }

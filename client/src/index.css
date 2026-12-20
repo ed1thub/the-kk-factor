@@ -348,7 +348,7 @@ article:hover .article-image img {
   font-size: 11px;
 }
 
-/* Source credits the news and weather licences ask for. */
+/* Source credits the news, weather and music licences ask for. */
 .site-credits {
   display: flex;
   flex-wrap: wrap;
@@ -363,7 +363,7 @@ article:hover .article-image img {
   text-underline-offset: 2px;
 }
 
-@media (max-width: 650px) {
+@media (max-width: 900px) {
   .site-credits {
     order: 1;
     flex-basis: 100%;

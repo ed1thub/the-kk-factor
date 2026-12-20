@@ -102,9 +102,8 @@ const checks = {
     await p.says("Ready to play");
     assert.deepEqual(await page.locator(".music-times span").allTextContents(), ["0:00", "1:00"]);
     assert.ok(await p.seek.isDisabled(), "nothing to seek before the first play");
-    assert.equal(await page.getByRole("link", { name: /^Source/ }).getAttribute("href"), "https://licence.test/song");
-    await page.getByText("Licence: CC BY 4.0").waitFor();
-    await page.getByText("First Song by Test Artist.").waitFor();
+    const credit = page.locator(".site-credits span", { hasText: "Music by Kevin MacLeod" });
+    assert.deepEqual(await credit.getByRole("link").evaluateAll((links) => links.map((link) => link.href)), ["https://incompetech.com/", "https://creativecommons.org/licenses/by/4.0/"]);
 
     await p.button("Play").click();
     await p.says("Playing");
