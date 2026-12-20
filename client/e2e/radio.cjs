@@ -128,6 +128,27 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
     assert.equal(await regions.getByRole("button", { name: "Australia" }).getAttribute("aria-pressed"), "true");
     assert.deepEqual(state.searches, ["?country=AU&limit=30"]);
 
+    // T2.21: transient opacity can make newly rendered station titles and metadata fail contrast.
+    // Inspect active keyframes as well as current style so this does not depend on scan timing.
+    const checkTileOpacity = async (target, reduced) => {
+      const tiles = target.locator(".radio-grid li").filter({ has: target.locator(".station-tile") });
+      await tiles.first().waitFor();
+      const styles = await tiles.evaluateAll(elements => elements.map(el => ({
+        opacity: getComputedStyle(el).opacity,
+        animation: getComputedStyle(el).animationName,
+        opacityFrames: el.getAnimations().flatMap(a =>
+          a.effect.getKeyframes().filter(frame => "opacity" in frame).map(frame => Number(frame.opacity)),
+        ),
+      })));
+      assert.ok(styles.length > 0);
+      for (const style of styles) {
+        assert.equal(style.opacity, "1", "station tile text must be fully opaque during entry");
+        assert.ok(style.opacityFrames.every(value => value === 1), "entry keyframes must not dim text");
+        if (reduced) assert.equal(style.animation, "none", "reduced motion must not animate station tiles");
+      }
+    };
+    await checkTileOpacity(page, false);
+
     // Hero: the first featured station that is not HLS; the HLS one is still shown.
     assert.equal(await page.locator(".radio-hero strong").textContent(), "Featured Jazz");
     await tile("Featured HLS").waitFor();
@@ -265,6 +286,7 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
       HTMLMediaElement.prototype.canPlayType = function (type) { return /mpegurl/i.test(type) ? "" : real.call(this, type); };
     });
     await calm.goto(`${BASE}/radio`);
+    await checkTileOpacity(calm, true);
     await stationButton(calm, "Featured Jazz").click();
     const calmBar = calm.locator(".now-playing");
     await calmBar.getByText("Now playing: Fleetwood Mac - Dreams").waitFor();
@@ -302,6 +324,7 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
     await mockApi(many, manyState);
     await many.goto(`${BASE}/radio`);
     await stationButton(many, "Featured Five", many.locator(".radio-grid")).waitFor();
+    await checkTileOpacity(many, false);
     await many.getByRole("searchbox", { name: "Search stations by name" }).fill("Featured Five");
     await many.getByRole("button", { name: "Search", exact: true }).click();
     await many.getByRole("heading", { name: "Results in Australia" }).waitFor();
@@ -363,6 +386,6 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
       }
     }
 
-    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, home mini player (hero, play, title, All stations, no featured, same width with a long title), regions, hero pick, featured station found by search, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, reconnect (drop, three attempts, pause, silent stream), failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion`);
+    console.log(`Radio browser checks passed (native HLS: ${nativeHls ? "yes" : "no"}): /radio, home mini player (hero, play, title, All stations, no featured, same width with a long title), regions, hero pick, featured station found by search, play, pause, title, Live (null and 404), quick switch, click count (once, also after pause and resume), website link only for http(s), proxy fallback, reconnect (drop, three attempts, pause, silent stream), failure, try another, HLS (native and missing), genres, search, empty, directory down, 360 px, reduced motion, T2.21 tile text opacity`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
