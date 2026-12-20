@@ -43,7 +43,8 @@ async function open(browser, width, api, route) {
     if (method === "GET") {
       if (api.down) return handler.fulfill({ status: 500, json: { error: "x" } });
       if (pathname === "/api/admin/articles") {
-        const articles = api.article ? [api.article] : [];
+        const search = new URL(request.url()).searchParams.get("search") ?? "";
+        const articles = api.article?.title.toLowerCase().includes(search.toLowerCase()) ? [api.article] : [];
         return handler.fulfill({ json: { articles, pagination: { page: 1, limit: 10, total: articles.length, totalPages: articles.length } } });
       }
       return api.article && pathname.endsWith(ID) ? handler.fulfill({ json: api.article }) : handler.fulfill({ status: 404, json: { error: "Not found" } });
@@ -170,6 +171,16 @@ async function scan(page, label) {
       // The list opens the saved article; "New article" from there is empty.
       await page.getByText("1 article", { exact: true }).waitFor();
       await scan(page, `list at ${width}`);
+      await page.getByRole("searchbox").fill("nothing-like-this");
+      await page.keyboard.press("Enter");
+      await page.getByText('0 articles matching "nothing-like-this"').waitFor();
+      await scan(page, `no match at ${width}`);
+      await button("Show all articles").click();
+      await page.getByText("1 article", { exact: true }).waitFor();
+      await page.getByRole("searchbox").fill("SECOND");
+      await page.keyboard.press("Enter");
+      await page.getByText('1 article matching "SECOND"').waitFor();
+      await shot("list");
       await fits();
       await page.getByRole("link", { name: "Second title" }).click();
       await page.getByLabel("Title").waitFor();

@@ -12,9 +12,9 @@
 
 /* Media library (T2.13) */
 .cms-media h1 { margin-top: 0; }
-.cms-media form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cms-media label { flex: 1 1 100%; }
-.cms-media input { flex: 1 1 180px; min-width: 0; max-width: 360px; min-height: 44px; padding: 8px 12px; border: 1px solid #767676; background: white; color: inherit; font: inherit; }
+.cms-media form, .cms-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cms-media label, .cms-search label { flex: 1 1 100%; }
+.cms-media input, .cms-search input { flex: 1 1 180px; min-width: 0; max-width: 360px; min-height: 44px; padding: 8px 12px; border: 1px solid #767676; background: white; color: inherit; font: inherit; }
 .cms-media button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--ink); background: white; color: var(--ink); font: inherit; cursor: pointer; transition: transform 160ms var(--ease-out); }
 .cms-media button:active:not(:disabled, [aria-disabled="true"]) { transform: scale(.97); }
 .cms-media button:disabled, .cms-media button[aria-disabled="true"] { opacity: .5; cursor: default; }
@@ -33,7 +33,7 @@
 
 /* Articles and article editor (T2.11) */
 .cms-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.cms-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--ink); background: white; color: var(--ink); font: inherit; cursor: pointer; }
+.cms-actions button, .cms-search button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--ink); background: white; color: var(--ink); font: inherit; cursor: pointer; }
 .cms-actions .cms-primary { background: var(--ink); color: white; }
 .cms-actions button:disabled, .cms-actions button[aria-disabled="true"] { opacity: .5; cursor: default; }
 .cms-editor fieldset { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }

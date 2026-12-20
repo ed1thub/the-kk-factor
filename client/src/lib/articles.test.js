@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 // DOMPurify needs a DOM before it is loaded.
 globalThis.window = new JSDOM("").window;
 globalThis.document = window.document;
-const { changedFields, EMPTY_FORM, saveArticle, setPublished, toForm } = await import("./articles.js");
+const { changedFields, EMPTY_FORM, listArticles, saveArticle, setPublished, toForm } = await import("./articles.js");
 
 const ID = "507f1f77bcf86cd799439013";
 
@@ -17,6 +17,13 @@ function fakeFetch(status, body) {
   };
   return calls;
 }
+
+test("listArticles sends search text encoded, and leaves out an empty search", async () => {
+  const calls = fakeFetch(200, {});
+  await listArticles({ search: "a&b", page: 2 });
+  await listArticles({ search: "", page: 1 });
+  assert.deepEqual(calls.map(({ url }) => url), ["/api/admin/articles?page=2&search=a%26b", "/api/admin/articles?page=1"]);
+});
 
 test("a new article is created, an existing one is updated", async () => {
   const calls = fakeFetch(200, { id: ID });
