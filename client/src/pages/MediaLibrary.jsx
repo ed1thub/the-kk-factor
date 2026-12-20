@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import MediaUpload from "../components/MediaUpload";
+import Toast from "../components/Toast";
 import { deleteMedia, formatSize, listMedia } from "../lib/media";
 
 const formatDate = (value) => new Date(value).toLocaleDateString("en-AU", { dateStyle: "medium" });
@@ -74,6 +75,7 @@ export default function MediaLibrary() {
   const [result, setResult] = useState(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState(null);
   const status = useRef(null);
 
   useEffect(() => {
@@ -125,6 +127,7 @@ export default function MediaLibrary() {
   function removed(item) {
     loadAndFocus({ ...request });
     setNotice(`${item.originalName} deleted. `);
+    setToast({ text: `${item.originalName} deleted.`, id: item.id });
   }
 
   const { media = [], pagination } = result ?? {};
@@ -163,6 +166,7 @@ export default function MediaLibrary() {
           <button type="button" disabled={pagination.page === pagination.totalPages} onClick={() => loadAndFocus({ ...request, page: pagination.page + 1 })}>Next</button>
         </nav>
       )}
+      {toast && <Toast key={toast.id} onDone={() => setToast(null)}>{toast.text}</Toast>}
     </section>
   );
 }

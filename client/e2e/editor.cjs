@@ -88,6 +88,14 @@ async function scan(page, label) {
       const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${width}`);
       const shot = (name) => process.env.EDITOR_SHOTS && page.screenshot({ path: path.join(process.env.EDITOR_SHOTS, `editor-${name}-${width}.png`), fullPage: true });
 
+      const toast = page.locator(".cms-toast");
+      const pops = async (text) => {
+        await toast.filter({ hasText: text }).waitFor();
+        assert.equal(await toast.count(), 1);
+        const box = await toast.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width, `pop-up fits at ${width}`);
+      };
+
       // Write and format with the keyboard only.
       await page.getByLabel("Title").fill("First title");
       await page.getByLabel("Summary").fill("Short summary");
@@ -129,9 +137,14 @@ async function scan(page, label) {
       await says("please try again");
       await page.waitForURL(`**/admin/edit/${ID}`);
       assert.match(await body.innerText(), /Link me/);
+      assert.equal(await toast.count(), 0, "no confirmation after a failure");
       api.refuse = null;
       await button("Publish now").click();
       await says("Published.");
+      await pops("Published.");
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".cms-toast")).opacity === "1"); // faded in
+      await scan(page, `pop-up at ${width}`);
+      await shot("toast");
       assert.deepEqual(api.writes.map(({ method, action }) => `${method} ${action}`), ["POST articles", "POST publish", "POST publish"]);
       assert.equal(api.writes[0].body.content, '<p><strong>Bold text</strong></p><p>See <a href="https://example.com/story">Link me</a></p>');
       assert.equal(api.writes[0].body.image, "a".repeat(24));
@@ -148,7 +161,7 @@ async function scan(page, label) {
       await scan(page, `failed save at ${width}`);
       api.refuse = null;
       await button("Save changes").click();
-      await says("Saved.");
+      await says("Changes saved.");
       assert.deepEqual(api.writes.at(-1).body, { title: "Second title" });
 
       // Preview shows what readers get.
@@ -192,7 +205,7 @@ async function scan(page, label) {
       await shot("upload");
       await fits();
       await button("Save changes").click();
-      await says("Saved.");
+      await says("Changes saved.");
       assert.deepEqual(api.writes.at(-1).body, { image: "c".repeat(24) });
 
       // An upload that finishes after moving to another article does not change that article.
@@ -250,7 +263,7 @@ async function scan(page, label) {
       await dialog.getByRole("button", { name: "Keep editing" }).click();
       assert.equal(await page.getByLabel("Title").inputValue(), "Fourth title");
       await button("Save changes").click();
-      await says("Saved.");
+      await says("Changes saved.");
       await menu.getByRole("link", { name: "New article" }).click();
       await page.getByRole("heading", { name: "New article" }).waitFor();
       await page.getByLabel("Title").waitFor();
@@ -265,6 +278,10 @@ async function scan(page, label) {
       assert.equal(await body.locator("p").count(), 2);
       await button("Unpublish").click();
       await says("Unpublished.");
+      await pops("Unpublished.");
+      await page.getByLabel("Title").fill("Older");
+      await button("Save changes").click();
+      await pops("Changes saved.");
       await button("Publish now").waitFor();
       api.article = stored({ title: "Bad", summary: "S", content: '<p><b>Safe</b></p><a>x</a><img src="x" onerror="window.hacked=1"><script>window.hacked=1</script>' });
       await page.reload();
@@ -273,6 +290,12 @@ async function scan(page, label) {
       await preview.waitFor();
       assert.equal(await page.getByText("Unsaved changes").count(), 0, "opening is not editing");
       assert.equal(await page.evaluate(() => window.hacked), undefined);
+      await page.getByLabel("Title").fill("Better");
+      await button("Save draft").click();
+      await says("Saved as draft.");
+      await pops("Saved as draft.");
+      await toast.waitFor({ state: "detached" });
+      await says("Saved as draft.");
 
       // Missing article, API failure and recovery.
       await page.goto(`${BASE}/admin/edit/${"b".repeat(24)}`);

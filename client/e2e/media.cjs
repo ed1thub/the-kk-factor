@@ -114,6 +114,10 @@ async function scan(page, label) {
       await page.keyboard.press("Enter");
       await says("photo-1.png deleted. 12 files");
       assert.equal(await card("photo-1.png").count(), 0);
+      await page.locator(".cms-toast").filter({ hasText: "photo-1.png deleted." }).waitFor();
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".cms-toast")).opacity === "1"); // faded in
+      await scan(page, `pop-up at ${width}`);
+      if (process.env.MEDIA_SHOTS) await page.screenshot({ path: path.join(process.env.MEDIA_SHOTS, `media-toast-${width}.png`) });
       assert.ok(await status.evaluate((el) => el === document.activeElement), "focus moves to the status line");
 
       // Search, no match, clear.
