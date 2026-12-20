@@ -17,7 +17,7 @@ export default function AdminShell() {
         <nav aria-label="CMS">
           <NavLink to="/admin" end>Dashboard</NavLink>
           <NavLink to="/admin/articles">Articles</NavLink>
-          <NavLink to="/admin/edit">New article</NavLink>
+          <NavLink to="/admin/edit" end>New article</NavLink>
           <NavLink to="/admin/media">Media library</NavLink>
           <Link to="/">Back to website</Link>
         </nav>
@@ -39,8 +39,4 @@ export function AdminDashboard() {
     <h2>Recent drafts</h2><p>Article data will be connected in the CMS integration task.</p>
     <h2>Scheduled articles</h2><p>Scheduling data is not connected yet.</p>
   </section>;
-}
-
-export function AdminPlaceholder({ title }) {
-  return <section><h1>{title}</h1><p>This section is awaiting CMS integration.</p><Link to="/admin">Return to dashboard</Link></section>;
 }

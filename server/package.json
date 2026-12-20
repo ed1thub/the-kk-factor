@@ -33,8 +33,7 @@
     "jsdom": "^31.3.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.1",
-    "multer": "^2.5.0",
-    "xss": "^1.0.17"
+    "multer": "^2.5.0"
   },
   "devDependencies": {
     "jest": "^30.5.2",

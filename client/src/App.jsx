@@ -1,5 +1,7 @@
+import { lazy, Suspense } from "react";
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  RouterProvider,
   Routes,
   Route,
   Link,
@@ -13,14 +15,17 @@ import Article from "./pages/Article";
 import ExternalArticle from "./pages/ExternalArticle";
 import BreakingNews from "./pages/BreakingNews";
 import MediaLibrary from "./pages/MediaLibrary";
+import ArticleList from "./pages/ArticleList";
 import Radio from "./pages/Radio";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-import { AdminDashboard, AdminPlaceholder } from "./components/AdminShell";
+import { AdminDashboard } from "./components/AdminShell";
 
-export default function App() {
+// Loaded only when it is opened, so readers never download the text editor.
+const ArticleEditor = lazy(() => import("./pages/ArticleEditor"));
+
+function AppRoutes() {
   return (
-    <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
@@ -49,8 +54,11 @@ export default function App() {
 
           <Route path="admin">
             <Route index element={<AdminDashboard />} />
-            <Route path="articles" element={<AdminPlaceholder title="Articles" />} />
-            <Route path="edit" element={<AdminPlaceholder title="New article" />} />
+            <Route path="articles" element={<ArticleList />} />
+            <Route
+              path="edit/:id?"
+              element={<Suspense fallback={<p role="status">Loading editor...</p>}><ArticleEditor /></Suspense>}
+            />
             <Route path="media" element={<MediaLibrary />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
@@ -70,6 +78,12 @@ export default function App() {
           />
         </Route>
       </Routes>
-    </BrowserRouter>
   );
+}
+
+// useBlocker (unsaved changes in the editor) works only with a router made this way.
+const router = createBrowserRouter([{ path: "*", element: <AppRoutes /> }]);
+
+export default function App() {
+  return <RouterProvider router={router} />;
 }

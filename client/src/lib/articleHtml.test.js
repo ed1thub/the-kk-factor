@@ -1,5 +1,5 @@
-// Run with `npm test -w client`. articleHtml.js is the only guard against harmful article HTML
-// until the API sanitises Editor content (T2.11), so these attacks must always come out stripped.
+// Run with `npm test -w client`. The API cleans Editor content too (T2.11), but this is the last
+// guard before the page shows it, so these attacks must always come out stripped.
 // DOMPurify needs a DOM: jsdom provides one, set up before the module is loaded.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

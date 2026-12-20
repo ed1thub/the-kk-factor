@@ -1133,7 +1133,8 @@ input:focus-visible {
   margin: 40px auto;
 }
 
-.article-page h1 {
+.article-page h1,
+.cms-preview-title {
   margin: 20px 0;
   font-family: var(--serif);
   font-size: clamp(38px, 6vw, 76px);

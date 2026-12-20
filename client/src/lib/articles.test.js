@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+
+// DOMPurify needs a DOM before it is loaded.
+globalThis.window = new JSDOM("").window;
+globalThis.document = window.document;
+const { changedFields, EMPTY_FORM, listArticles, saveArticle, setPublished, toForm } = await import("./articles.js");
+
+const ID = "507f1f77bcf86cd799439013";
+
+function fakeFetch(status, body) {
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, ...options });
+    return { status, ok: status < 300, json: async () => body };
+  };
+  return calls;
+}
+
+test("listArticles sends search text encoded, and leaves out an empty search", async () => {
+  const calls = fakeFetch(200, {});
+  await listArticles({ search: "a&b", page: 2 });
+  await listArticles({ search: "", page: 1 });
+  assert.deepEqual(calls.map(({ url }) => url), ["/api/admin/articles?page=2&search=a%26b", "/api/admin/articles?page=1"]);
+});
+
+test("a new article is created, an existing one is updated", async () => {
+  const calls = fakeFetch(200, { id: ID });
+  await saveArticle(undefined, { title: "A" });
+  await saveArticle(ID, { title: "B" });
+  assert.deepEqual(calls.map(({ method, url, body }) => [method, url, body]), [
+    ["POST", "/api/admin/articles", '{"title":"A"}'],
+    ["PATCH", `/api/admin/articles/${ID}`, '{"title":"B"}'],
+  ]);
+  assert.equal(calls[0].headers["Content-Type"], "application/json");
+});
+
+test("publish and unpublish use their own addresses", async () => {
+  const calls = fakeFetch(200, { id: ID });
+  await setPublished(ID, true);
+  await setPublished(ID, false);
+  assert.deepEqual(calls.map(({ url }) => url.split("/").pop()), ["publish", "unpublish"]);
+});
+
+test("a failed save explains what to do", async () => {
+  for (const [status, message] of [[400, /not accepted/], [401, /another browser tab/], [409, /someone else/], [413, /too long/], [500, /try again/]]) {
+    fakeFetch(status);
+    await assert.rejects(saveArticle(ID, {}), message);
+  }
+  globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+  await assert.rejects(saveArticle(ID, {}), /try again/);
+});
+
+test("toForm maps the API article, keeps plain-text paragraphs and strips unsafe HTML", () => {
+  const article = { title: "T", summary: "S", content: "One\n\nTwo", category: { id: "c1" }, image: null, isBreaking: true };
+  assert.deepEqual(toForm(article), { title: "T", summary: "S", content: "<p>One</p><p>Two</p>", category: "c1", image: null, isBreaking: true });
+  assert.equal(toForm({ ...article, category: null, content: "<p onclick=\"x()\">A</p><script>x()</script>" }).content, "<p>A</p>");
+});
+
+test("changedFields returns only what differs", () => {
+  assert.deepEqual(changedFields({ ...EMPTY_FORM, title: "New", isBreaking: true }, EMPTY_FORM), { title: "New", isBreaking: true });
+  assert.deepEqual(changedFields({ ...EMPTY_FORM }, EMPTY_FORM), {});
+});
