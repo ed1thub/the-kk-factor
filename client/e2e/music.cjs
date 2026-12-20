@@ -100,7 +100,7 @@ const checks = {
     const page = await open(browser, state);
     const p = parts(page);
     await p.says("Ready to play");
-    await page.getByText("0:00 / 1:00").waitFor();
+    assert.deepEqual(await page.locator(".music-times span").allTextContents(), ["0:00", "1:00"]);
     assert.ok(await p.seek.isDisabled(), "nothing to seek before the first play");
     assert.equal(await page.getByRole("link", { name: /^Source/ }).getAttribute("href"), "https://licence.test/song");
     await page.getByText("Licence: CC BY 4.0").waitFor();
@@ -383,7 +383,7 @@ const checks = {
     assert.deepEqual(await playing(), [], "the music stopped");
     await page.getByRole("button", { name: "Open navigation menu" }).click();
     await page.getByRole("dialog").getByRole("link", { name: "Music", exact: true }).click();
-    await page.getByRole("heading", { name: "MUSIC", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "The listening room." }).waitFor();
     await page.close();
   },
 
@@ -403,6 +403,63 @@ const checks = {
     await parts(phone).button("Mute").click();
     assert.ok(await parts(phone).audio("a.muted"));
     await context.close();
+  },
+
+  async "icon names pop up"(browser) {
+    const page = await open(browser, newState());
+    const p = parts(page);
+    await p.button("Play").waitFor();
+    const names = ["Shuffle", "Previous track", "Play", "Next track", "Repeat: off", "Mute"];
+    const shown = (name) => page.waitForFunction((text) => [...document.querySelectorAll(".music-tip")]
+      .filter((tip) => getComputedStyle(tip).opacity === "1").map((tip) => tip.textContent).join() === text, name);
+    for (const name of names) {
+      await p.button(name).hover();
+      await shown(name);
+    }
+    await p.button("Remove First Song from queue").hover();
+    await shown("Remove");
+    await page.mouse.move(0, 0);
+    await shown("");
+    // Keyboard focus shows the name too.
+    for (let i = 0; i < 60 && !(await p.button("Shuffle").evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+    await shown("Shuffle");
+    await page.close();
+  },
+
+  // Transform and opacity run off the main thread, which is what keeps motion at the screen's full rate.
+  async "only transform and opacity animate"(browser) {
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      const page = await open(browser, newState(), { reducedMotion });
+      const p = parts(page);
+      await p.button("Play").waitFor();
+      await page.evaluate(() => {
+        window.animated = new Set();
+        window.endless = new Set();
+        const look = () => {
+          for (const a of document.getAnimations()) {
+            if (!a.effect.target?.closest(".music-room")) continue;
+            for (const frame of a.effect.getKeyframes()) {
+              for (const key of Object.keys(frame)) if (!["offset", "computedOffset", "easing", "composite"].includes(key)) window.animated.add(key);
+            }
+            if (a.playState === "running" && a.effect.getTiming().iterations === Infinity) window.endless.add(a.animationName);
+          }
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await p.button("Play").click();
+      await p.says("Playing");
+      for (const name of ["Next track", "Shuffle", "Previous track", "Repeat: off", "Mute", "Remove Short Song from queue", "Pause"]) await p.button(name).click();
+      await p.says("Paused");
+      const seen = await page.evaluate(() => ({ animated: [...window.animated].sort(), endless: [...window.endless] }));
+      if (reducedMotion === "reduce") {
+        assert.deepEqual(seen, { animated: ["opacity"], endless: [] }, "reduced motion: nothing moves");
+      } else {
+        assert.deepEqual(seen.animated, ["opacity", "transform"]);
+        assert.ok(seen.endless.includes("music-turn"), "the record turns while music plays");
+      }
+      await page.close();
+    }
   },
 
   async "layouts and axe"(browser) {

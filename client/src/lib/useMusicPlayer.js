@@ -17,6 +17,7 @@ export function useMusicPlayer() {
   const [queue, setQueue] = useState([]) // play order
   const [track, setTrack] = useState(null)
   const [state, setState] = useState('loading')
+  const [direction, setDirection] = useState(1) // 1 forward, -1 back: the side a new track arrives from
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [volume, setVolumeState] = useState(0.7)
@@ -91,7 +92,8 @@ export function useMusicPlayer() {
     resume()
   }
 
-  function play(next) {
+  function play(next, way = queue.indexOf(next) < queue.indexOf(track) ? -1 : 1) {
+    setDirection(way)
     refreshedRef.current = false
     select(next)
     load(next.id, 0)
@@ -126,7 +128,7 @@ export function useMusicPlayer() {
 
   // Next and Previous wrap round, so neither is ever a dead button.
   function step(by) {
-    play(queue[(queue.indexOf(track) + by + queue.length) % queue.length])
+    play(queue[(queue.indexOf(track) + by + queue.length) % queue.length], by)
   }
 
   function seek(seconds) {
@@ -209,7 +211,7 @@ export function useMusicPlayer() {
   }
 
   return {
-    audioProps, queue, track, state, live, time, duration,
+    audioProps, queue, track, state, live, direction, time, duration,
     message: state === 'failed' ? FAILED : '',
     volume, canSetVolume, muted, shuffle, repeat,
     play, toggle, next: () => step(1), previous, seek, remove,
