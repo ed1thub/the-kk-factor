@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import MediaUpload from "../components/MediaUpload";
 import { deleteMedia, formatSize, listMedia } from "../lib/media";
 
 const formatDate = (value) => new Date(value).toLocaleDateString("en-AU", { dateStyle: "medium" });
@@ -64,7 +65,7 @@ function MediaCard({ item, onDeleted }) {
   );
 }
 
-// CMS media library (T2.13): list, search and delete. AdminShell only renders it for Admins and
+// CMS media library (T2.13): list, search and delete, with upload (T2.26). AdminShell only renders it for Admins and
 // Editors, and the API checks the role again on every request.
 export default function MediaLibrary() {
   const [query, setQuery] = useState("");
@@ -115,6 +116,12 @@ export default function MediaLibrary() {
     loadAndFocus({ search: "", page: 1 });
   }
 
+  // Newest first: the first page without a search always shows the new file.
+  function uploaded() {
+    setQuery("");
+    load({ search: "", page: 1 });
+  }
+
   function removed(item) {
     loadAndFocus({ ...request });
     setNotice(`${item.originalName} deleted. `);
@@ -132,6 +139,7 @@ export default function MediaLibrary() {
   return (
     <section className="cms-media">
       <h1>Media library</h1>
+      <MediaUpload onUploaded={uploaded} />
       <form role="search" onSubmit={search}>
         <label htmlFor="media-search">Search by file name</label>
         <input id="media-search" type="search" maxLength={100} value={query} onChange={(event) => setQuery(event.target.value)} />
