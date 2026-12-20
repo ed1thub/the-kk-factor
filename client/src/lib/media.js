@@ -7,6 +7,12 @@ export function listMedia({ search, page }) {
   return apiGet(`/api/media?${new URLSearchParams({ search, page, limit: PAGE_SIZE })}`);
 }
 
+// Images for the article editor's cover picker, newest first.
+// shortcut: only the newest 50 (the API's page limit); add a search box when editors need older ones.
+export function listImages() {
+  return apiGet("/api/media?kind=image&limit=50").then(({ media }) => media);
+}
+
 const DELETE_ERRORS = {
   401: "Your session has ended. Log in again to delete files.",
   403: "Your account is not allowed to delete files.",

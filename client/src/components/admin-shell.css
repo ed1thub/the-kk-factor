@@ -30,3 +30,22 @@
 .cms-media-error { color: #a3201b; font-weight: 700; }
 .cms-media-pages { display: flex; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .cms-media button:active:not(:disabled, [aria-disabled="true"]) { transform: none; } }
+
+/* Articles and article editor (T2.11) */
+.cms-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cms-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--ink); background: white; color: var(--ink); font: inherit; cursor: pointer; }
+.cms-actions .cms-primary { background: var(--ink); color: white; }
+.cms-actions button:disabled, .cms-actions button[aria-disabled="true"] { opacity: .5; cursor: default; }
+.cms-editor fieldset { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.cms-editor fieldset > label { display: grid; gap: 6px; max-width: 700px; }
+.cms-editor fieldset > label :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #767676; border-radius: 0; background: white; color: inherit; font: inherit; }
+.cms-editor fieldset > .cms-check { display: flex; align-items: center; min-height: 44px; }
+.cms-editor .cms-check input { flex: none; width: 20px; min-height: 20px; }
+.cms-feedback p { margin: 0 0 8px; }
+.cms-preview { margin-top: 24px; padding: 16px; border: 1px solid #999; background: var(--paper); }
+.cms-dialog { max-width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--ink); }
+.cms-dialog h2 { margin-top: 0; }
+.cms-article-list { margin: 16px 0; padding: 0; list-style: none; }
+.cms-article-list li { padding: 12px 0; border-top: 1px solid #999; }
+.cms-article-list a { font-weight: 700; }
+.cms-article-list p { margin: 4px 0 0; font-size: 14px; }

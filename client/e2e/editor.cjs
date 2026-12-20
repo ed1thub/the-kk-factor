@@ -1,0 +1,225 @@
+// T2.11 article editor checks in Chromium against a mocked API, with the staging security headers.
+// Run from client/: npm run build -w client, then npx vite preview --port 4173 --strictPort,
+// then node e2e/editor.cjs (Playwright and axe-core installed). EDITOR_SHOTS=<folder> also saves screenshots.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const BASE = "http://localhost:4173";
+const ID = "507f1f77bcf86cd799439013";
+const { "Content-Security-Policy": csp } = require("../public/staticwebapp.config.json").globalHeaders;
+// The preview server has no HTTPS, so only the upgrade rule is left out.
+const POLICY = csp.replace("; upgrade-insecure-requests", "");
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+const CATEGORY = { id: "507f1f77bcf86cd799439012", name: "Technology", slug: "technology" };
+
+const stored = (fields) => ({
+  id: ID, title: "", summary: "", content: "", image: null, category: CATEGORY, author: { id: ID, name: "Test user" },
+  status: "draft", lastEditedBy: ID, editHistory: [], publishedAt: null, scheduledFor: null, isBreaking: false,
+  createdAt: "2026-12-20T00:00:00.000Z", updatedAt: "2026-12-20T00:00:00.000Z", ...fields,
+});
+
+async function open(browser, width, api, route) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  page.setDefaultTimeout(10000);
+  api.writes = [];
+  api.problems = [];
+  page.on("console", (message) => { if (/Content Security Policy/i.test(message.text())) api.problems.push(message.text()); });
+  page.on("pageerror", (error) => api.problems.push(String(error)));
+  await page.route((url) => url.origin === BASE && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/assets/"), async (handler) => {
+    const response = await handler.fetch();
+    await handler.fulfill({ response, headers: { ...response.headers(), "content-security-policy": POLICY } });
+  });
+  await page.route("**/api/**", async (handler) => {
+    const request = handler.request();
+    const { pathname } = new URL(request.url());
+    const method = request.method();
+    if (pathname.endsWith("/auth/me")) return handler.fulfill({ json: { user: { name: "Test user", role: api.role ?? "editor" } } });
+    if (pathname.endsWith("/auth/refresh")) return handler.fulfill({ status: 401, json: { error: "Unauthorized" } });
+    if (pathname === "/api/categories") return handler.fulfill({ json: [CATEGORY] });
+    if (pathname === "/api/media") return handler.fulfill({ json: { media: [{ id: "a".repeat(24), originalName: "city.png", url: PNG }], pagination: {} } });
+    if (!pathname.startsWith("/api/admin/articles")) return handler.fulfill({ json: { articles: [], items: [] } });
+    if (method === "GET") {
+      if (api.down) return handler.fulfill({ status: 500, json: { error: "x" } });
+      if (pathname === "/api/admin/articles") {
+        const articles = api.article ? [api.article] : [];
+        return handler.fulfill({ json: { articles, pagination: { page: 1, limit: 10, total: articles.length, totalPages: articles.length } } });
+      }
+      return api.article && pathname.endsWith(ID) ? handler.fulfill({ json: api.article }) : handler.fulfill({ status: 404, json: { error: "Not found" } });
+    }
+    const action = pathname.split("/").pop();
+    api.writes.push({ method, action, body: request.postDataJSON() });
+    const refused = api.refuse?.(method, action);
+    if (refused) return handler.fulfill({ status: refused, json: { error: "Refused" } });
+    if (action === "publish" || action === "unpublish") api.article = { ...api.article, status: `${action}ed` };
+    else api.article = stored({ ...api.article, ...request.postDataJSON(), category: CATEGORY });
+    return handler.fulfill({ status: method === "POST" && action === "articles" ? 201 : 200, json: api.article });
+  });
+  await page.goto(`${BASE}${route}`);
+  return page;
+}
+
+const axeSource = fs.readFileSync(require.resolve("axe-core"), "utf8");
+async function scan(page, label) {
+  // Through the debugger, because the page's own policy blocks injected scripts.
+  await page.evaluate(axeSource);
+  const found = await page.evaluate(async () => (await window.axe.run(document, {
+    runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
+  })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(", ")}`));
+  assert.deepEqual(found, [], label);
+}
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const width of [360, 768, 1280]) {
+      const api = {};
+      const page = await open(browser, width, api, "/admin/edit");
+      const body = page.getByRole("textbox", { name: "Article content" });
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      const says = (text) => page.locator(".cms-feedback").filter({ hasText: text }).waitFor();
+      const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${width}`);
+      const shot = (name) => process.env.EDITOR_SHOTS && page.screenshot({ path: path.join(process.env.EDITOR_SHOTS, `editor-${name}-${width}.png`), fullPage: true });
+
+      // Write and format with the keyboard only.
+      await page.getByLabel("Title").fill("First title");
+      await page.getByLabel("Summary").fill("Short summary");
+      await page.getByLabel("Category").selectOption(CATEGORY.id);
+      await page.getByLabel("Cover image").selectOption({ label: "city.png" });
+      await button("Save draft").click();
+      await says("Write the article body first.");
+      assert.equal(api.writes.length, 0);
+      await button("Bold").focus();
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.activeElement.matches(".tiptap"));
+      await page.keyboard.type("Bold text");
+      assert.equal(await button("Bold").getAttribute("aria-pressed"), "true");
+      await page.keyboard.press("Control+b");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("See Link me");
+
+      // Links: needs a selection, https only, and Enter in the box never saves the article.
+      const link = page.getByLabel("Link URL");
+      await link.fill("https://example.com/story");
+      await link.press("Enter");
+      await page.getByText("Select the text to link first.").waitFor();
+      await body.focus();
+      while (await page.evaluate(() => getSelection().toString()) !== "Link me") await page.keyboard.press("Shift+ArrowLeft");
+      // The editor reads the new selection just after the key press.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await link.fill("javascript:alert(1)");
+      await link.press("Enter");
+      await page.getByText("Enter a valid HTTPS URL.").waitFor();
+      await link.fill("https://example.com/story");
+      await link.press("Enter");
+      assert.equal(api.writes.length, 0);
+      await scan(page, `filled editor at ${width}`);
+      await fits();
+
+      // Publishing fails after the draft was created: the text stays and a retry makes no second article.
+      api.refuse = (method, action) => action === "publish" && 500;
+      await button("Publish now").click();
+      await says("please try again");
+      await page.waitForURL(`**/admin/edit/${ID}`);
+      assert.match(await body.innerText(), /Link me/);
+      api.refuse = null;
+      await button("Publish now").click();
+      await says("Published.");
+      assert.deepEqual(api.writes.map(({ method, action }) => `${method} ${action}`), ["POST articles", "POST publish", "POST publish"]);
+      assert.equal(api.writes[0].body.content, '<p><strong>Bold text</strong></p><p>See <a href="https://example.com/story">Link me</a></p>');
+      assert.equal(api.writes[0].body.image, "a".repeat(24));
+      assert.ok(await page.locator(".cms-feedback").evaluate((el) => el === document.activeElement), "focus moves to the result");
+      assert.equal(await button("Unpublish").count(), 0, "an Editor cannot unpublish");
+
+      // The session ends: the text stays. Only the changed field is sent.
+      await page.getByLabel("Title").fill("Second title");
+      await says("Unsaved changes");
+      api.refuse = () => 401;
+      await button("Save changes").click();
+      await says("Log in again in another browser tab");
+      assert.equal(await page.getByLabel("Title").inputValue(), "Second title");
+      await scan(page, `failed save at ${width}`);
+      api.refuse = null;
+      await button("Save changes").click();
+      await says("Saved.");
+      assert.deepEqual(api.writes.at(-1).body, { title: "Second title" });
+
+      // Preview shows what readers get.
+      await button("Preview").click();
+      const preview = page.getByRole("region", { name: "Preview" });
+      assert.equal(await preview.locator(".article-body").innerHTML(), '<p><strong>Bold text</strong></p><p>See <a href="https://example.com/story">Link me</a></p>');
+      await scan(page, `preview at ${width}`);
+      await fits();
+      await shot("preview");
+
+      // Leaving with unsaved text asks first: menu link, then Back.
+      await page.getByLabel("Title").fill("Third title");
+      const menu = page.getByRole("navigation", { name: "CMS" });
+      await menu.getByRole("link", { name: "Articles" }).click();
+      const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
+      await dialog.waitFor();
+      await scan(page, `leave question at ${width}`);
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      assert.equal(await page.getByLabel("Title").inputValue(), "Third title");
+      await menu.getByRole("link", { name: "Articles" }).click();
+      await dialog.getByRole("button", { name: "Leave" }).click();
+      await page.getByRole("heading", { name: "Articles", exact: true }).waitFor();
+
+      // The list opens the saved article; "New article" from there is empty.
+      await page.getByText("1 article", { exact: true }).waitFor();
+      await scan(page, `list at ${width}`);
+      await fits();
+      await page.getByRole("link", { name: "Second title" }).click();
+      await page.getByLabel("Title").waitFor();
+      assert.equal(await page.getByLabel("Title").inputValue(), "Second title");
+      await page.getByLabel("Title").fill("Fourth title");
+      await page.goBack();
+      await dialog.waitFor();
+      await dialog.getByRole("button", { name: "Keep editing" }).click();
+      assert.equal(await page.getByLabel("Title").inputValue(), "Fourth title");
+      await button("Save changes").click();
+      await says("Saved.");
+      await menu.getByRole("link", { name: "New article" }).click();
+      await page.getByRole("heading", { name: "New article" }).waitFor();
+      await page.getByLabel("Title").waitFor();
+      assert.equal(await page.getByLabel("Title").inputValue(), "");
+      await shot("new");
+
+      // Older plain text keeps its paragraphs; stored attack HTML never runs; an Admin can unpublish.
+      api.role = "admin";
+      api.article = stored({ title: "Old", summary: "S", status: "published", content: "One\n\nTwo" });
+      await page.goto(`${BASE}/admin/edit/${ID}`);
+      await body.waitFor();
+      assert.equal(await body.locator("p").count(), 2);
+      await button("Unpublish").click();
+      await says("Unpublished.");
+      await button("Publish now").waitFor();
+      api.article = stored({ title: "Bad", summary: "S", content: '<p><b>Safe</b></p><a>x</a><img src="x" onerror="window.hacked=1"><script>window.hacked=1</script>' });
+      await page.reload();
+      await body.waitFor();
+      await button("Preview").click();
+      await preview.waitFor();
+      assert.equal(await page.getByText("Unsaved changes").count(), 0, "opening is not editing");
+      assert.equal(await page.evaluate(() => window.hacked), undefined);
+
+      // Missing article, API failure and recovery.
+      await page.goto(`${BASE}/admin/edit/${"b".repeat(24)}`);
+      await page.getByText("This article does not exist.").waitFor();
+      api.down = true;
+      await page.goto(`${BASE}/admin/edit/${ID}`);
+      await page.getByText("The editor could not be loaded.").waitFor();
+      await scan(page, `error at ${width}`);
+      api.down = false;
+      await button("Try again").click();
+      await body.waitFor();
+
+      assert.deepEqual(api.problems, [], "no security policy or page errors");
+      await page.close();
+      console.log("Article editor checks passed at", width);
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

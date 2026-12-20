@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
 
 // Article content arrives from the API as rich-text HTML (data-model.md, Article.content).
-// The API will sanitise it when Editors save it (US-07, Sprint 2), but the browser cleans it
+// The API sanitises it with the same tags when Editors save it (T2.11), and the browser cleans it
 // again before display so a bad record can never run script on the page (defence in depth).
 
 // Only the formatting a news article needs. Anything else (script, style, iframe, img, forms,

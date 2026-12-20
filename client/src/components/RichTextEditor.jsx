@@ -54,7 +54,8 @@ export default function RichTextEditor({
   }, [editor, value]);
 
   useEffect(() => {
-    editor?.setEditable(!disabled);
+    // false: no change event, or opening an article would count as editing it.
+    editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   const active = useEditorState({
@@ -79,6 +80,11 @@ export default function RichTextEditor({
   if (!editor) return null;
 
   function applyLink() {
+    if (editor.state.selection.empty && !active?.link) {
+      setLinkError("Select the text to link first.");
+      return;
+    }
+
     try {
       const url = new URL(linkUrl.trim());
 
@@ -153,13 +159,21 @@ export default function RichTextEditor({
         <label>
           Link URL
           <input
-            type="url"
+            type="text"
+            inputMode="url"
             placeholder="https://example.com"
             value={linkUrl}
             disabled={disabled}
             onChange={(event) => {
               setLinkUrl(event.target.value);
               setLinkError("");
+            }}
+            onKeyDown={(event) => {
+              // The editor sits inside the article form: Enter adds the link, it must not save.
+              if (event.key === "Enter") {
+                event.preventDefault();
+                applyLink();
+              }
             }}
           />
         </label>

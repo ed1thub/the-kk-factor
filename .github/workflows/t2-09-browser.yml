@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
-      - run: npm install --prefix /tmp/cms-browser --no-save --package-lock=false playwright@1.58.2
+      - run: npm install --prefix /tmp/cms-browser --no-save --package-lock=false playwright@1.58.2 axe-core@4.14.1
       - run: /tmp/cms-browser/node_modules/.bin/playwright install --with-deps chromium
       - run: npm run build
       - run: |
@@ -31,3 +31,4 @@ jobs:
             sleep 1
           done
           NODE_PATH=/tmp/cms-browser/node_modules node e2e/admin.cjs
+          NODE_PATH=/tmp/cms-browser/node_modules node e2e/editor.cjs
