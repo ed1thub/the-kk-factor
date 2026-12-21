@@ -193,6 +193,22 @@ async function generateReadUrl(blobName) {
   }
 }
 
+// The first Azure sign-in and key request can take many seconds, so do it when the API starts
+// and not while the first visitor waits. A failure is only logged: the next request tries again.
+async function warmUp() {
+  if (env.azureStorageMode !== 'azure') return
+
+  const startedAt = Date.now()
+
+  try {
+    // Signs a name only; no file is read, so it does not have to exist.
+    await generateReadUrl('warm-up')
+    console.log(`[storage] Ready after ${Date.now() - startedAt} ms`)
+  } catch {
+    console.warn(`[storage] Not ready after ${Date.now() - startedAt} ms`)
+  }
+}
+
 // Delete an existing file without failing if it is already absent.
 async function deleteBlob(blobName) {
   try {
@@ -210,5 +226,6 @@ async function deleteBlob(blobName) {
 module.exports = {
   uploadBlob,
   generateReadUrl,
+  warmUp,
   deleteBlob,
 }

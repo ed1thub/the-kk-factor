@@ -311,6 +311,8 @@ const checks = {
 
   async "keyboard only"(browser) {
     const page = await open(browser, newState());
+    // Chromium keeps the list either way; the explicit role is what VoiceOver in Safari needs.
+    await page.locator(".music-queue ol[role=list]").waitFor();
     const p = parts(page);
     await p.button("Play").waitFor();
     // Tab reaches a control by its name; fails if it cannot be reached.
