@@ -168,7 +168,8 @@ export default function MusicPlayer({ player }) {
 
       <section className="music-queue" aria-labelledby="music-queue-title">
         <h2 id="music-queue-title">Queue</h2>
-        <ol ref={listRef}>
+        {/* The role looks redundant, but VoiceOver in Safari drops the list when it has no markers. */}
+        <ol ref={listRef} role="list">
           {queue.map((item) => (
             <li key={item.id} data-id={item.id}>
               <button

@@ -133,6 +133,33 @@ describe('Azure delegation key caching (T2.12)', () => {
     expect(getUserDelegationKey).toHaveBeenCalledTimes(2)
   })
 
+  test('warm-up fetches the key before the first visitor needs it', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => {})
+    await storage.warmUp()
+    expect(getUserDelegationKey).toHaveBeenCalledTimes(1)
+
+    await storage.generateReadUrl('song')
+    expect(getUserDelegationKey).toHaveBeenCalledTimes(1)
+  })
+
+  test('a failed warm-up does not throw, and the next request tries again', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    getUserDelegationKey.mockRejectedValueOnce(new Error('Simulated Azure failure'))
+
+    await expect(storage.warmUp()).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(await storage.generateReadUrl('song')).toContain('/media/song')
+  })
+
+  test('warm-up does nothing when storage is not on Azure', async () => {
+    require('../src/config/env').azureStorageMode = 'disabled'
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await storage.warmUp()
+    expect(getUserDelegationKey).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   test('rejects a key that cannot cover the full SAS lifetime', async () => {
     getUserDelegationKey.mockResolvedValueOnce({
       signedStartsOn: new Date(now - 5 * 60 * 1000),
