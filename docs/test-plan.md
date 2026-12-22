@@ -177,7 +177,7 @@ One case per acceptance criterion of the Sprint 2 plan. "Pass" means the linked 
 | TC-10-01 | US-10 | Security headers rated grade A | Pass: A+ on 11/12/2026; not scanned again since | [T2.15](test-evidence/sprint-2/t2.15-security-hardening.md) |
 | TC-10-02 | US-10 | Login endpoints rate-limited | Pass, in CI; Sprint 1 staging checks in US-03 | [T2.15](test-evidence/sprint-2/t2.15-security-hardening.md) |
 | TC-10-03 | US-10 | CI fails on high-severity vulnerabilities | Pass | [T2.16](test-evidence/sprint-2/t2.16-dependency-and-code-scanning.md) |
-| TC-15 | US-15 | Not agreed with the Product Owner yet | **Open.** News and weather are on staging; the market panel (T2.24) is built and not on staging yet | [T2.24](test-evidence/sprint-2/t2.24-markets-panel.md), [T2.22](test-evidence/sprint-2/t2.22-external-news.md), [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) |
+| TC-15 | US-15 | Not agreed with the Product Owner yet | **Open.** News and weather are on staging; the market panel (T2.24) is on staging since 23/12/2026 | [T2.24](test-evidence/sprint-2/t2.24-markets-panel.md), [T2.22](test-evidence/sprint-2/t2.22-external-news.md), [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) |
 
 T2.09 (CMS shell) and T2.25 (weather) have no evidence file of their own. Their checks are recorded in pull requests #105, #106 and #109, and their browser tests run in CI.
 
