@@ -28,6 +28,7 @@ Each `.png` is exported from the `.drawio` file of the same name. To change a di
 | Radio sources | Radio Browser API, called only by the API (T2.01: station search, featured list, click counting); Icecast and SHOUTcast streams | Station directory and live audio | US-05 (S2) |
 | External news | The Guardian Open Platform Content API, called only by the API with the key in App Service settings | Current headlines per category, refreshed every 40 minutes by default, and recent articles read in full on the portal (older ones link to the original, outside the free key's tier), stored for less than 24 hours ([data model](data-model.md), Section 3.14) | US-15 (S2); accepted by the Product Owner on 14/12/2026 |
 | Weather | Open-Meteo, called only by the API (`GET /api/weather`); no key needed | Current weather in the header, for Melbourne or the reader's rounded location, cached for 10 minutes | US-15 (S2), Product Owner confirmation pending |
+| Markets | Central banks and treasuries, called only by the API (`GET /api/markets`); TradingView's widget in a frame for stock indexes; no key needed | Currencies and 10-year yields (one figure per business day, refreshed at most every 6 hours) and indexes on the home page | US-15 (S2), Product Owner confirmation pending |
 
 The client asked for one new feature in T1.04: Readers can save news articles. It is in the Product Backlog and is shown in the architecture under "Music and saved items".
 
