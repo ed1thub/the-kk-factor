@@ -170,7 +170,7 @@ One case per acceptance criterion of the Sprint 2 plan. "Pass" means the linked 
 | TC-06-01 | US-06 | Playback continues across pages | Pass on staging and on an iPhone 12 | [T2.07](test-evidence/sprint-2/t2.07-background-playback.md) |
 | TC-06-02 | US-06 | Playlists persist | Pass locally on the real API and database; on staging the screen passes with a simulated Reader, a real Reader login is open | [T2.08](test-evidence/sprint-2/t2.08-playlists.md), [T2.17](test-evidence/sprint-2/t2.17-cms-media-integration.md) lists the CI suites |
 | TC-06-03 | US-06 | Keyboard-operable | Pass in Chromium | [T2.06](test-evidence/sprint-2/t2.06-music-player.md), [T2.07](test-evidence/sprint-2/t2.07-background-playback.md) |
-| TC-06-04 | US-06 | Licence source recorded for every track (NFR-08) | Pass: both demo tracks, CC BY 4.0 | [T2.05](test-evidence/sprint-2/t2.05-demo-seed.md) |
+| TC-06-04 | US-06 | Licence source recorded for every track (NFR-08) | Pass: all ten demo tracks, CC BY 4.0 | [T2.05](test-evidence/sprint-2/t2.05-demo-seed.md) |
 | TC-07-01 | US-07 | Draft, preview and publish work end to end | Pass: API on staging, pages locally; publishing from the page was not tried on staging | [T2.10](test-evidence/sprint-2/t2.10-cms-staging.md), [T2.11](test-evidence/sprint-2/t2.11-article-editor.md) |
 | TC-07-02 | US-07 | XSS payloads stripped | Pass, in CI and on staging (draft save, not publish) | [T2.11](test-evidence/sprint-2/t2.11-article-editor.md) |
 | TC-07-03 | US-07 | Editor and Admin only | Pass in CI. On staging, a Reader was refused (recorded in #135, still open); the Editor account is not checked yet | [T2.19](test-evidence/sprint-2/t2.19-security-test-plan.md) |
