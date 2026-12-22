@@ -67,6 +67,7 @@ function UserRow({ user, own, onDone }) {
 
   function open(name, event) {
     opener.current = event.currentTarget;
+    opener.current.focus(); // Safari does not focus a clicked button, and Escape needs the focus in this row.
     setRole(user.role);
     setError("");
     setPanel(name);
@@ -116,7 +117,7 @@ function UserRow({ user, own, onDone }) {
   }[panel];
 
   return (
-    <li className="cms-user">
+    <li className="cms-user" onKeyDown={(event) => { if (panel && event.key === "Escape") cancel(); }}>
       <div>
         <h2>{user.name}{own && " (you)"}</h2>
         <p>{user.email}</p>
@@ -141,7 +142,7 @@ function UserRow({ user, own, onDone }) {
         )}
       </div>
       {panel && (
-        <div className="cms-user-confirm" role="group" aria-label={title} onKeyDown={(event) => { if (event.key === "Escape") cancel(); }}>
+        <div className="cms-user-confirm" role="group" aria-label={title}>
           {error && <p role="alert" className="cms-media-error">{error}</p>}
           {panel === "suspend" && (
             <SuspendForm user={user} saving={saving} onCancel={cancel} onSubmit={suspend} onLift={lift} onInvalid={setError} />

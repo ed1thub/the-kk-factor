@@ -142,13 +142,14 @@ const checks = {
     await remove.click();
     await page.getByText("This cannot be undone").waitFor();
     await page.keyboard.press("Escape");
+    await page.getByText("This cannot be undone").waitFor({ state: "detached", timeout: 3000 });
     assert.ok(await remove.evaluate((element) => element === document.activeElement));
     assert.equal(page.changes.length, 0);
     await remove.click();
     await page.getByRole("button", { name: "Delete permanently" }).click();
     await status(page, "Ben Reader was deleted");
     await row(page, "Ben Reader").waitFor({ state: "detached" });
-    assert.equal(await row(page, "Cat Reader").count(), 1);
+    await row(page, "Cat Reader").waitFor(); // the list loads again after a deletion
     assert.deepEqual(page.changes, [["DELETE", "u2", null]]);
   },
 
