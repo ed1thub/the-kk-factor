@@ -7,16 +7,16 @@ const { createHash } = require('node:crypto')
 // https://incompetech.com/music/royalty-free/index.html?isrc=<isrc>. The first two were imported on
 // 14/12/2026; the other eight were chosen on 23/12/2026 (T2.05 evidence, Section "Ten tracks").
 const candidates = [
-  { title: 'Carefree', isrc: 'USUAN1400037' },
-  { title: 'Monkeys Spinning Monkeys', isrc: 'USUAN1400011' },
-  { title: 'Morning', isrc: 'USUAN2300003' },
-  { title: 'Cloud Dancer', isrc: 'USUAN2300007' },
-  { title: 'On Hold for You', isrc: 'USUAN2000019' },
-  { title: 'Tiki Bar Mixer', isrc: 'USUAN2000006' },
-  { title: 'Study And Relax', isrc: 'USUAN1900030' },
-  { title: 'Del Rio Bravo', isrc: 'USUAN1900031' },
-  { title: 'Getting it Done', isrc: 'USUAN1800004' },
-  { title: 'Backbay Lounge', isrc: 'USUAN1700068' },
+  { title: 'Carefree', isrc: 'USUAN1400037', durationSeconds: 205 },
+  { title: 'Monkeys Spinning Monkeys', isrc: 'USUAN1400011', durationSeconds: 125 },
+  { title: 'Morning', isrc: 'USUAN2300003', durationSeconds: 153 },
+  { title: 'Cloud Dancer', isrc: 'USUAN2300007', durationSeconds: 220 },
+  { title: 'On Hold for You', isrc: 'USUAN2000019', durationSeconds: 218 },
+  { title: 'Tiki Bar Mixer', isrc: 'USUAN2000006', durationSeconds: 212 },
+  { title: 'Study And Relax', isrc: 'USUAN1900030', durationSeconds: 223 },
+  { title: 'Del Rio Bravo', isrc: 'USUAN1900031', durationSeconds: 204 },
+  { title: 'Getting it Done', isrc: 'USUAN1800004', durationSeconds: 210 },
+  { title: 'Backbay Lounge', isrc: 'USUAN1700068', durationSeconds: 267 },
 ]
 const artist = 'Kevin MacLeod'
 const licenceName = 'CC BY 4.0'
@@ -55,6 +55,12 @@ async function main() {
     const existing = tracks.filter(track => track.title === candidate.title && track.artist === artist)
     if (existing.length) {
       if (existing.length !== 1 || existing[0].licence?.name !== licenceName) throw new Error('Existing track needs manual review')
+      // Tracks imported before the script stored lengths show 0:00 in the player; a stored length is kept.
+      if (existing[0].durationSeconds === null) {
+        await api('/tracks/' + existing[0].id, 'PATCH', { durationSeconds: candidate.durationSeconds })
+        console.log('Length added: ' + candidate.title)
+        continue
+      }
       console.log('Already present: ' + candidate.title)
       continue
     }
@@ -74,7 +80,7 @@ async function main() {
       media = await api('/media', 'POST', form)
     }
     const track = await api('/tracks', 'POST', {
-      title: candidate.title, artist, audio: media.id,
+      title: candidate.title, artist, durationSeconds: candidate.durationSeconds, audio: media.id,
       licence: { name: licenceName, sourceUrl, attribution: candidate.title + ' by Kevin MacLeod (incompetech.com), Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). Original audio, unmodified.' },
     })
     tracks.push(track)
