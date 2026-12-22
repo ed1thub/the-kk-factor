@@ -3,9 +3,20 @@ const { readFile } = require('node:fs/promises')
 const { join } = require('node:path')
 const { createHash } = require('node:crypto')
 
+// Every track is by Kevin MacLeod on incompetech.com, licensed CC BY 4.0. Each source page is
+// https://incompetech.com/music/royalty-free/index.html?isrc=<isrc>. The first two were imported on
+// 14/12/2026; the other eight were chosen on 23/12/2026 (T2.05 evidence, Section "Ten tracks").
 const candidates = [
   { title: 'Carefree', isrc: 'USUAN1400037' },
   { title: 'Monkeys Spinning Monkeys', isrc: 'USUAN1400011' },
+  { title: 'Morning', isrc: 'USUAN2300003' },
+  { title: 'Cloud Dancer', isrc: 'USUAN2300007' },
+  { title: 'On Hold for You', isrc: 'USUAN2000019' },
+  { title: 'Tiki Bar Mixer', isrc: 'USUAN2000006' },
+  { title: 'Study And Relax', isrc: 'USUAN1900030' },
+  { title: 'Del Rio Bravo', isrc: 'USUAN1900031' },
+  { title: 'Getting it Done', isrc: 'USUAN1800004' },
+  { title: 'Backbay Lounge', isrc: 'USUAN1700068' },
 ]
 const artist = 'Kevin MacLeod'
 const licenceName = 'CC BY 4.0'
