@@ -632,6 +632,12 @@ body:has(.menu-dialog[open]) {
   font-size: 12px;
 }
 
+/* A thin, darker border instead of the usual ring, which was distracting here (T2.14). */
+.header-search input:focus-visible {
+  outline: none;
+  border-color: var(--muted);
+}
+
 .header-search input::placeholder {
   color: var(--muted);
 }
