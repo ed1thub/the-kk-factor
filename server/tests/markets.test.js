@@ -5,8 +5,8 @@ const {
 } = require('../src/services/marketSources')
 const { resetRateLimits } = require('../src/middleware/rateLimit')
 
-const MINUTE = 60 * 1000
-const HOUR = 60 * MINUTE
+const SECOND = 1000
+const HOUR = 60 * 60 * SECOND
 
 // Shortened files in the exact format each publisher used on 22/12/2026. Some figures are made up for the test.
 const FILES = {
@@ -136,15 +136,48 @@ test('visitors share one call, and a source is asked again only after 6 hours', 
   expect(callsTo('ecb')).toBe(2)
 })
 
-test('a failed source is asked again only after 15 minutes', async () => {
+test('a failed source is asked again after 30 seconds, and its figures are back at once', async () => {
   down = ['ecb']
   await getMarkets('fx')
-  clock += 14 * MINUTE
+  clock += 29 * SECOND
   await getMarkets('fx')
   expect(callsTo('ecb')).toBe(1)
-  clock += 2 * MINUTE
-  await getMarkets('fx')
+  down = []
+  clock += SECOND
+  expect((await getMarkets('fx'))[0].value).toBe(1.0707)
   expect(callsTo('ecb')).toBe(2)
+})
+
+test('a source that stays down is asked less and less often, down to every 15 minutes', async () => {
+  down = ['ecb']
+  await getMarkets('fx')
+  for (const wait of [30, 60, 120, 240, 480, 900, 900]) {
+    const calls = callsTo('ecb')
+    clock += (wait - 1) * SECOND
+    await getMarkets('fx')
+    expect(callsTo('ecb')).toBe(calls)
+    clock += SECOND
+    await getMarkets('fx')
+    expect(callsTo('ecb')).toBe(calls + 1)
+  }
+})
+
+test('after a good answer the next failure starts at 30 seconds again', async () => {
+  down = ['ecb']
+  await getMarkets('fx')
+  clock += 30 * SECOND
+  await getMarkets('fx')
+  down = []
+  clock += 60 * SECOND
+  await getMarkets('fx')
+  down = ['ecb']
+  clock += 6 * HOUR
+  await getMarkets('fx')
+  await new Promise(setImmediate) // old figures are answered at once, so let the failed refresh finish
+  const calls = callsTo('ecb')
+  clock += 30 * SECOND
+  await getMarkets('fx')
+  expect(callsTo('ecb')).toBe(calls + 1)
 })
 
 test('the last good figures stay, marked as stale, and are dropped after 7 days', async () => {
