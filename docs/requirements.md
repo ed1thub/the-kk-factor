@@ -139,7 +139,7 @@ What a reader or Editor can use on staging today, and what is missing. The Produ
 
 | Objective | Working on staging | Missing or open |
 | --- | --- | --- |
-| O1 News portal with categories, search and real-time updates | Six categories, portal and Guardian news, breaking news page and ticker | Search (US-09: built on 23/12/2026, [T2.14](test-evidence/sprint-2/t2.14-article-search.md), not on staging yet); real-time updates (US-11, Sprint 3: the ticker does not update by itself) |
+| O1 News portal with categories, search and real-time updates | Six categories, portal and Guardian news, breaking news page and ticker | Search (US-09: built on 23/12/2026, [T2.14](test-evidence/sprint-2/t2.14-article-search.md), on staging); real-time updates (US-11, Sprint 3: the ticker does not update by itself) |
 | O2 Live radio streaming | Station search, featured stations, HTTPS proxy, reconnect, song titles | HLS stations do not play in Firefox |
 | O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, playlists for Readers, two licensed demo tracks | Saving a playlist with a real Reader login on staging is not checked yet ([T2.08](test-evidence/sprint-2/t2.08-playlists.md)) |
 | O4 CMS for articles, media and live content schedules | Article editor and list, preview, publish, unpublish, media library with upload | Schedules (US-12, Sprint 3); deleting an article has an API but no button |
