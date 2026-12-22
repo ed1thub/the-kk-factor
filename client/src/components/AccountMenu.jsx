@@ -60,7 +60,8 @@ export default function AccountMenu() {
         ref={buttonRef}
         type="button"
         className="account-avatar"
-        aria-label={`Account menu for ${user.name}`}
+        // Starts with the letters on screen, so voice control finds the button by what it shows (WCAG 2.5.3).
+        aria-label={`${letters}, account menu for ${user.name}`}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => {

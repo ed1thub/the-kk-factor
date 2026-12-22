@@ -47,7 +47,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     // Admin at 1280: avatar, panel contents, Escape, outside click, route change.
     {
       const { page, calls } = await open(browser, { role: "admin" });
-      const button = page.getByRole("button", { name: "Account menu for KK Staging Admin", exact: true });
+      const button = page.getByRole("button", { name: "KS, account menu for KK Staging Admin", exact: true });
       await button.waitFor();
       assert.equal(await button.innerText(), "KS");
       assert.equal(await page.getByText("Welcome,").count(), 0);
@@ -69,7 +69,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       await page.keyboard.press("Escape");
       await panel.waitFor({ state: "hidden" });
       assert.equal(await button.getAttribute("aria-expanded"), "false");
-      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Account menu for KK Staging Admin");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "KS, account menu for KK Staging Admin");
 
       await button.click();
       await panel.waitFor();
@@ -97,7 +97,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     // Reader: no Content manager link.
     {
       const { page } = await open(browser, { role: "reader", name: "Test Reader" });
-      const button = page.getByRole("button", { name: "Account menu for Test Reader" });
+      const button = page.getByRole("button", { name: "TR, account menu for Test Reader" });
       await button.click();
       await page.getByText("reader@example.com · Reader", { exact: true }).waitFor();
       assert.equal(await page.getByRole("link", { name: /Content manager/ }).count(), 0);
@@ -108,7 +108,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     for (const width of [1280, 360]) {
       const { page } = await open(browser, { width });
       await page.getByRole("link", { name: "Log in" }).waitFor();
-      assert.equal(await page.getByRole("button", { name: /^Account menu/ }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: /account menu/i }).count(), 0);
       const listen = page.locator(".site-header").getByRole("link", { name: "Live radio", exact: true });
       assert.equal(await listen.getAttribute("href"), "/radio");
       assert.equal(await listen.innerText(), width === 360 ? "Radio" : "Live radio");
@@ -142,7 +142,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       const long = "Maximiliana Alexandrina Featherstonehaugh-Worthington Smythe";
       assert.equal(long.length, 60);
       const { page } = await open(browser, { width: 360, role: "admin", name: long });
-      const button = page.getByRole("button", { name: `Account menu for ${long}` });
+      const button = page.getByRole("button", { name: `MA, account menu for ${long}` });
       await button.waitFor();
       assert.equal(await button.innerText(), "MA");
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "t2.02-header-admin-360.png") });
