@@ -206,7 +206,8 @@ export default function ArticleEditor() {
               {images.map((image) => <option key={image.id} value={image.id}>{image.originalName}</option>)}
             </select>
           </label>
-          <MediaUpload imagesOnly onUploaded={coverUploaded} />
+          {/* The key gives each article its own form, so a late upload never reaches the next article. */}
+          <MediaUpload key={article?.id ?? "new"} imagesOnly onUploaded={coverUploaded} />
           <label className="cms-check">
             <input type="checkbox" checked={form.isBreaking} onChange={(event) => set("isBreaking", event.target.checked)} />
             Breaking news

@@ -213,6 +213,13 @@ async function scan(page, label) {
       await picker.setInputFiles({ name: "late.png", mimeType: "image/png", buffer: Buffer.from(PNG.split(",")[1], "base64") });
       await button("Upload").click();
       await page.getByText("Uploading...").waitFor();
+      // The new page gets its categories at once, so its loading message may never be drawn.
+      await page.evaluate((category) => {
+        const real = window.fetch;
+        window.fetch = (url, options) => (String(url).endsWith("/api/categories")
+          ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([category]) })
+          : real(url, options));
+      }, CATEGORY);
       await page.getByRole("navigation", { name: "CMS" }).getByRole("link", { name: "New article" }).click();
       await page.getByRole("heading", { name: "New article" }).waitFor();
       await cover.waitFor();
