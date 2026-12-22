@@ -47,6 +47,18 @@ const searchForm = (page) => page.getByRole("search", { name: "News" });
 const status = (page, text) => page.locator(".search-page [role=status]").filter({ hasText: text }).waitFor({ timeout: 5000 });
 
 const checks = {
+  async "the header search box has no ring around it when used"(browser) {
+    const page = await open(browser);
+    const box = siteSearch(page).getByRole("searchbox");
+    const style = () => box.evaluate((element) => [getComputedStyle(element).outlineStyle, getComputedStyle(element).borderTopColor]);
+    const [, before] = await style();
+    await box.click();
+    const [outline, after] = await style();
+    assert.equal(outline, "none");
+    assert.notEqual(after, before, "the thin border still shows keyboard users where they are");
+    await page.close();
+  },
+
   async "search from the header with the keyboard"(browser) {
     const page = await open(browser);
     await siteSearch(page).getByRole("searchbox", { name: "Search news" }).fill("  budget ");
