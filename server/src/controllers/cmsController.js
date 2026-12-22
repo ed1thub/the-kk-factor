@@ -149,4 +149,6 @@ module.exports = {
   listCmsArticles,
   getCmsArticle,
   toCmsArticleResponse,
+  buildPagination,
+  escapeRegex,
 }

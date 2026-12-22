@@ -28,6 +28,7 @@ Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | --- | --- | --- | --- | --- |
 | User | Accounts and roles (Admin, Editor, Reader) | O6, FR-01, Section 5 of the requirements | T1.08 (S1) | Implemented (`User.js`) |
 | RefreshSession | Server-side record of each login session, so refresh tokens can be rotated and revoked | FR-01 | T1.09 (S1) | Implemented (`RefreshSession.js`) |
+| RoleChange | Record of every role change made by an Admin | FR-01 | T2.28 (S2) | Implemented (`RoleChange.js`) |
 | LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
 | Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
@@ -54,7 +55,8 @@ The radio directory itself is not stored. Visitors search the Radio Browser API 
 | `name` | String | Required, trimmed, 2 to 100 characters |
 | `email` | String | Required, unique, stored in lowercase, trimmed |
 | `passwordHash` | String | Required; bcrypt hash with 12 salt rounds; `select: false` |
-| `role` | String | `admin`, `editor` or `reader`; default `reader`. Public registration always creates a Reader; only an Admin assigns other roles. No role-management endpoint exists yet, so the synthetic role test accounts come from `server/scripts/testAccounts.js` (T1.24) |
+| `role` | String | `admin`, `editor` or `reader`; default `reader`. Public registration always creates a Reader; only an Admin assigns other roles. An Admin changes roles with `PATCH /api/admin/users/{id}` (T2.28); the last Admin cannot be given another role. The synthetic role test accounts come from `server/scripts/testAccounts.js` (T1.24) |
+| `adminVersion` | Number | Internal, `select: false`. Increased on every other Admin when an Admin is demoted, so two demotions at once cannot leave no Admin (T2.28) |
 
 The API returns only `id`, `name`, `email` and `role` (the `User` schema in the contract).
 
@@ -399,6 +401,17 @@ Article publish times are not copied here. They stay in `Article.scheduledFor`, 
 
 Readers read the full article on the portal. The Guardian Open Platform terms allow the developer key's content, including the full text, to be shown to readers for personal, non-commercial use, unchanged, with the headline, byline and copyright notice kept, a link to the original article and the official "Powered by The Guardian" logo on the same page (shown as text until the logo file is added), and require every item to be replaced or deleted within 24 hours of retrieval [8]. The scheduled refresh replaces each item it still receives, and the TTL index deletes the rest [4]. An article that is no longer stored is fetched again from the provider and stored under the same 24-hour rule, so there is no long-term archive of provider content. The free developer key only reaches recent articles: older ones are refused by the provider (HTTP 403) and can only be read on its own site. ExternalArticle has no reference to Category: it stores the slug, so a missing or renamed category never breaks the feed.
 
+### 3.15 RoleChange (implemented in T2.28)
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `changedBy` | Ref User | Required; the Admin who made the change |
+| `user` | Ref User | Required; whose role changed |
+| `from`, `to` | String | Required; `admin`, `editor` or `reader` |
+| `at` | Date | Required |
+
+Written in the same transaction as the role itself, so neither exists without the other. Records are only added, and no endpoint returns them yet.
+
 ## 4. Relationships and indexes
 
 Figure 1 draws the relationships in crow's foot notation. To keep it readable, it does not draw the record-keeping references (`addedBy`, `uploadedBy`, `createdBy`, and `author` on LiveUpdate); they are listed in the schemas above.
@@ -406,6 +419,7 @@ Figure 1 draws the relationships in crow's foot notation. To keep it readable, i
 | From | To | Cardinality | Field |
 | --- | --- | --- | --- |
 | User | RefreshSession | One user has zero or more sessions | `RefreshSession.userId` |
+| User | RoleChange | One user has zero or more role changes, made or received | `RoleChange.changedBy`, `RoleChange.user` |
 | User | Article | One Editor or Admin writes zero or more articles | `Article.author` |
 | Category | Article | One category has zero or more articles; each article has exactly one category | `Article.category` |
 | Media | Article | One image can be used by zero or more articles; an article has zero or one image | `Article.image` |

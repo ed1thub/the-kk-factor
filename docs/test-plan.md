@@ -180,6 +180,14 @@ One case per acceptance criterion of the Sprint 2 plan. "Pass" means the linked 
 | TC-10-02 | US-10 | Login endpoints rate-limited | Pass, in CI; Sprint 1 staging checks in US-03 | [T2.15](test-evidence/sprint-2/t2.15-security-hardening.md) |
 | TC-10-03 | US-10 | CI fails on high-severity vulnerabilities | Pass | [T2.16](test-evidence/sprint-2/t2.16-dependency-and-code-scanning.md) |
 | TC-15 | US-15 | Not agreed with the Product Owner yet | **Open.** News and weather are on staging; the market panel (T2.24) is on staging since 23/12/2026 | [T2.24](test-evidence/sprint-2/t2.24-markets-panel.md), [T2.22](test-evidence/sprint-2/t2.22-external-news.md), [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) |
+| TC-16-01 | US-16 | An Admin can list and search accounts (name, email and role only) | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
+| TC-16-02 | US-16 | An Admin can change a role between Reader, Editor and Admin | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
+| TC-16-03 | US-16 | Editors and Readers get 403, visitors get 401 | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
+| TC-16-04 | US-16 | The last Admin cannot be demoted, also when two Admins act at once | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
+| TC-16-05 | US-16 | A role change takes effect on the user's next request | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
+| TC-16-06 | US-16 | Each role change is recorded | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
+
+The US-16 criteria are proposed; the Product Owner has not confirmed them.
 
 T2.09 (CMS shell) and T2.25 (weather) have no evidence file of their own. Their checks are recorded in pull requests #105, #106 and #109, and their browser tests run in CI.
 

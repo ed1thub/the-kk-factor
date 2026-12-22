@@ -2,7 +2,7 @@
 
 The KK Factor: Online News Portal (BN304, Group G1_Mel). Task T1.04 (US-02): requirements validation with the client and backlog refinement.
 
-**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8) 11/12/2026 (Section 7 wireframe note; Section 8 implementation note), 12/12/2026 (NFR-04 status) and 22/12/2026 (Section 5 role management and saved articles, Section 8 changes, new Section 9), and 23/12/2026 (search: FR-07, Sections 8 and 9).
+**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8) 11/12/2026 (Section 7 wireframe note; Section 8 implementation note), 12/12/2026 (NFR-04 status) and 22/12/2026 (Section 5 role management and saved articles, Section 8 changes, new Section 9), and 23/12/2026 (search and role management: FR-07, Sections 5, 8 and 9).
 
 This document is the requirements baseline for the project. It traces every requirement to the project proposal and the approved backlog, and records the decisions the client made on the points the proposal left open (Section 6). Design and build tasks start from it, in particular T1.06 (data model), T1.07 (wireframes), T1.13 (news API) and the Sprint 2 and 3 stories.
 
@@ -77,10 +77,10 @@ Reading news needs no account. Logging in adds saved playlists and saved article
 | Editor | Assigned by an Admin | Create, edit, preview and publish articles; upload media | US-07: Editor and Admin only; decisions Q1 and Q6 |
 | Admin | Assigned by an Admin | Everything an Editor can, plus unpublish any article and manage users and roles | O6 role management; public registration can never assign Editor or Admin (OpenAPI contract); decision Q1 |
 
-**Not built yet (22/12/2026).** Two parts of this table are requirements, not working features:
+**Status (23/12/2026).**
 
-- An Admin cannot manage users or roles in the product. No endpoint or CMS screen exists, and no planned task covers it. Roles are set only by a script for test accounts. The proposal names role management (O6), so it is in the Product Backlog as US-16 (Jira SCRUM-80), for the Product Owner to prioritise.
-- Saved articles are in the Product Backlog and have no task (Section 7).
+- Managing users and roles was missing until 23/12/2026. It is now built: an Admin can list and search accounts and change roles in the CMS (US-16, T2.28, [evidence](test-evidence/sprint-2/t2.28-user-role-management.md)). It is not on staging yet, and the Product Owner still has to confirm its criteria.
+- Saved articles are not built. They are in the Product Backlog and have no task (Section 7).
 
 Sprint 1 check of these rules (US-03): `GET /api/admin/access` returns 200 for Admin and Editor, 403 for a Reader and 401 without a login.
 
@@ -131,6 +131,7 @@ The five Sprint 1 wireframes cover the public site and login. The CMS screens (U
 | 22/12/2026 | Proposed: the playlist screen (T2.08) stays in Sprint 2 instead of moving to Sprint 3; the panel adds rename, delete, reorder and remove, and a choice of track and playlist, to the wireframe's Save to playlist button. | Team lead's request on 22/12/2026 ([T2.08 evidence](test-evidence/sprint-2/t2.08-playlists.md)). | Product Owner confirmation pending. |
 | 22/12/2026 | Proposed: the market panel (T2.24) is on the home page instead of the Business page, and shows stock indexes, currencies and 10-year government bond yields instead of stocks, gold and ETFs. Indexes come from TradingView's widget, the rest from central banks and treasuries. | Team lead's request on 22/12/2026 ([T2.24 evidence](test-evidence/sprint-2/t2.24-markets-panel.md)). | Product Owner confirmation pending. |
 | 23/12/2026 | Proposed: keyword search (US-09, T2.14) is built in Sprint 2 after all, instead of moving to Sprint 3. It also covers the Guardian stories the portal holds, and has category and publication time filters. | Team lead's request on 23/12/2026 ([T2.14 evidence](test-evidence/sprint-2/t2.14-article-search.md)). | Product Owner confirmation pending. |
+| 23/12/2026 | Proposed: user and role management (US-16) is built in Sprint 2 as task T2.28. | Team lead's request on 23/12/2026; proposal objective O6 names role management and no task covered it ([T2.28 evidence](test-evidence/sprint-2/t2.28-user-role-management.md)). | Product Owner confirmation pending: priority and acceptance criteria. |
 
 ## 9. Status against the proposal objectives (22/12/2026)
 
@@ -143,4 +144,4 @@ What a reader or Editor can use on staging today, and what is missing. The Produ
 | O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, playlists for Readers, two licensed demo tracks | Saving a playlist with a real Reader login on staging is not checked yet ([T2.08](test-evidence/sprint-2/t2.08-playlists.md)) |
 | O4 CMS for articles, media and live content schedules | Article editor and list, preview, publish, unpublish, media library with upload | Schedules (US-12, Sprint 3); deleting an article has an API but no button |
 | O5 Responsive UI/UX on all devices | Checked at 360, 768 and 1280 px and on an iPhone 12 | Safari on a Mac, Android for the Sprint 2 pages, and a real screen reader (T3.17) |
-| O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI | Managing users and roles (US-16, in the backlog, no task yet); security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |
+| O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI | Managing users and roles (US-16: built on 23/12/2026, [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md), not on staging yet); security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |

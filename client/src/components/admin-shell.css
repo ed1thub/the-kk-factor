@@ -57,6 +57,15 @@
 .cms-article-list a { font-weight: 700; }
 .cms-article-list p { margin: 4px 0 0; font-size: 14px; }
 
+/* Users and roles (T2.28) */
+.cms-user { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.cms-user > div:first-child { flex: 1 1 220px; min-width: 0; }
+.cms-user h2 { margin: 0; font-size: 16px; }
+.cms-user label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.cms-user select { min-height: 44px; padding: 8px 12px; border: 1px solid #767676; border-radius: 0; background: white; color: inherit; font: inherit; font-size: 16px; }
+.cms-user-confirm { flex: 1 1 100%; padding: 12px; border: 1px solid #999; }
+.cms-article-list .cms-user-confirm p { margin: 0 0 12px; }
+
 /* Confirmation pop-up (T2.27). At the top, so a phone keyboard never covers it; clicks go through it. */
 .cms-toast { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 40; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 12px 20px 12px 14px; border-radius: 12px; background: var(--ink); color: white; box-shadow: 0 8px 24px rgb(0 0 0 / .25); overflow-wrap: anywhere; pointer-events: none; transform: translateX(-50%); animation: cms-toast 4s both; }
 .cms-toast svg { flex: none; }

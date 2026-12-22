@@ -33,6 +33,13 @@ const userSchema = new mongoose.Schema(
       default: 'reader',
       required: true,
     },
+
+    // Changed whenever another Admin is demoted, so that two demotions cannot run at once
+    // (services/userRoles.js, T2.28). Never returned.
+    adminVersion: {
+      type: Number,
+      select: false,
+    },
   },
   {
     timestamps: true,
