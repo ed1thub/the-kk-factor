@@ -13,7 +13,7 @@ The data model and ER diagram (T1.06) are in [data-model.md](data-model.md).
 
 `system-architecture.png` was updated on 06/12/2026 to show the Sprint 1 components now in place on staging (public news pages, authentication and roles, news API) and the long-polling route found in spike T1.17.
 
-**Note (23/12/2026, T1.20 audit): the diagrams are out of date.** No diagram has been exported again since 06/12/2026. `system-architecture.png` still draws the Sprint 2 components (radio and music players, CMS, media, music, radio and search APIs, and Blob Storage use) as planned, says the proxy route is "to decide in T2.03" (decided 12/12/2026, Section 4), and has no box for the Guardian, Open-Meteo, the market data sources, TradingView or user management. `network-topology.png` still shows Node 22 (staging runs Node 24 since 13/12/2026). The table below is the current status until both are redrawn and exported.
+**Note (23/12/2026, T1.20 audit).** `system-architecture.png` and `network-topology.png` were exported on 23/12/2026 from the updated `.drawio` files.
 
 Each `.png` is exported from the `.drawio` file of the same name. To change a diagram, open the `.drawio` file in [diagrams.net](https://app.diagrams.net/), edit it, then export it again with File > Export as > PNG so the image and the source stay the same.
 
