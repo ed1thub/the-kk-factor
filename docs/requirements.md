@@ -79,7 +79,7 @@ Reading news needs no account. Logging in adds saved playlists and saved article
 
 **Status (23/12/2026).**
 
-- Managing users and roles was missing until 23/12/2026. It is now built: an Admin can list and search accounts, change roles, and suspend or delete accounts in the CMS (US-16, T2.28, [evidence](test-evidence/sprint-2/t2.28-user-role-management.md)). It is not on staging yet, and the Product Owner still has to confirm its criteria.
+- Managing users and roles was missing until 23/12/2026. It is now built: an Admin can list and search accounts, change roles, and suspend or delete accounts in the CMS (US-16, T2.28, [evidence](test-evidence/sprint-2/t2.28-user-role-management.md)). It is on staging but was not tried there with real logins, and the Product Owner still has to confirm its criteria.
 - Saved articles are not built. They are in the Product Backlog and have no task (Section 7).
 
 Sprint 1 check of these rules (US-03): `GET /api/admin/access` returns 200 for Admin and Editor, 403 for a Reader and 401 without a login.
@@ -144,4 +144,4 @@ What a reader or Editor can use on staging today, and what is missing. The Produ
 | O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, playlists for Readers, two licensed demo tracks | Saving a playlist with a real Reader login on staging is not checked yet ([T2.08](test-evidence/sprint-2/t2.08-playlists.md)) |
 | O4 CMS for articles, media and live content schedules | Article editor and list, preview, publish, unpublish, media library with upload | Schedules (US-12, Sprint 3); deleting an article has an API but no button |
 | O5 Responsive UI/UX on all devices | Checked at 360, 768 and 1280 px and on an iPhone 12 | Safari on a Mac, Android for the Sprint 2 pages, and a real screen reader (T3.17) |
-| O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI | Managing users and roles (US-16: built on 23/12/2026, [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md), not on staging yet); security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |
+| O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI | Managing users and roles (US-16: built on 23/12/2026, [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md), on staging; not tried there with real logins); security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |
