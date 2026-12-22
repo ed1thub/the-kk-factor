@@ -7,7 +7,8 @@ const HISTORY_DAYS = 3660 // ten years, plus a few days for holidays and late pu
 const DAILY_DAYS = 400 // newer figures stay daily, older ones are thinned to one a week
 const TIMEOUT_MS = 20000
 const REFRESH_MS = 6 * 60 * 60 * 1000
-const RETRY_MS = 15 * 60 * 1000
+const FIRST_RETRY_MS = 30 * 1000 // doubles after every failure in a row, up to MAX_RETRY_MS
+const MAX_RETRY_MS = 15 * 60 * 1000
 const KEEP_MS = 7 * DAY_MS
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
@@ -196,21 +197,27 @@ const GROUPS = {
 // shortcut: lost on a restart and not shared between instances; use a shared store if the API is scaled out.
 const states = {}
 
-// Asks a source at most once every 15 minutes, and not at all while its data is under 6 hours old,
-// so the number of visitors never changes how often a publisher is called.
+// Does not ask a source while its data is under 6 hours old. After a failure it waits 30 seconds, then
+// 1, 2, 4 and 8 minutes, then 15, so a short fault clears quickly and a publisher that is down is not
+// flooded. The number of visitors never changes how often a publisher is called.
 function refresh(key) {
-  const state = (states[key] ??= { data: null, loadedAt: 0, triedAt: 0, pending: null })
+  const state = (states[key] ??= { data: null, loadedAt: 0, triedAt: 0, failures: 0, pending: null })
   const now = Date.now()
   if (state.pending) return state.pending
-  if (now - state.loadedAt < REFRESH_MS || now - state.triedAt < RETRY_MS) return null
+  const wait = state.failures ? Math.min(FIRST_RETRY_MS * 2 ** (state.failures - 1), MAX_RETRY_MS) : 0
+  if (now - state.loadedAt < REFRESH_MS || now - state.triedAt < wait) return null
   state.triedAt = now
   state.pending = SOURCES[key].load()
     .then((data) => {
       const dailyFrom = daysAgo(DAILY_DAYS)
       state.data = Object.fromEntries(Object.entries(data).map(([id, points]) => [id, thin(points, dailyFrom)]))
       state.loadedAt = Date.now()
+      state.failures = 0
     })
-    .catch((error) => console.warn(`Market source ${key} failed: ${error.message}`))
+    .catch((error) => {
+      state.failures += 1
+      console.warn(`Market source ${key} failed: ${error.message}`)
+    })
     .finally(() => { state.pending = null })
   return state.pending
 }
@@ -234,7 +241,7 @@ function toRow({ id, symbol, name, source: key }) {
     change: round(change),
     changePercent: previous === 0 ? null : round((change / Math.abs(previous)) * 100),
     asOf: date,
-    stale: age >= REFRESH_MS + RETRY_MS,
+    stale: age >= REFRESH_MS + MAX_RETRY_MS,
   }
 }
 

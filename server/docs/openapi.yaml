@@ -97,7 +97,8 @@ paths:
       summary: Daily exchange rates or 10-year government bond yields
       description: >-
         Figures from central banks and treasuries, one per business day. The API refreshes each
-        source at most every 6 hours, or every 15 minutes after a failure.
+        source at most every 6 hours. After a failure it tries again after 30 seconds, then waits
+        twice as long each time, up to 15 minutes.
       operationId: getMarkets
       parameters:
         - name: group
