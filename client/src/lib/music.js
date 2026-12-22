@@ -5,6 +5,8 @@ export function getTracks() {
   return apiGet('/api/tracks')
 }
 
+export const MUSIC_STATUS = { connecting: 'Loading', playing: 'Playing', paused: 'Paused', idle: 'Ready to play' }
+
 export function formatTime(seconds) {
   if (!Number.isFinite(seconds)) return '0:00'
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`

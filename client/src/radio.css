@@ -137,6 +137,7 @@
   font: inherit;
   font-size: 13px;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
   transition: transform 160ms var(--ease-out);
 }
@@ -549,7 +550,12 @@
 
 /* Room under the footer, so the open bar never covers the footer links at the end of the page. */
 body:has(.now-playing:not([hidden])) {
-  padding-bottom: 112px; /* a two-line title at 360 px makes the bar about 103 px */
+  padding-bottom: 140px; /* an error message at 360 px makes the bar about 124 px */
+}
+
+/* Keeps a control reached with Tab clear of the bar. */
+html:has(.now-playing:not([hidden])) {
+  scroll-padding-bottom: 140px;
 }
 
 @starting-style {
@@ -635,6 +641,26 @@ body:has(.now-playing:not([hidden])) {
 
 .now-playing-toggle svg {
   fill: currentColor;
+}
+
+.now-playing-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #d4d4d4;
+  cursor: pointer;
+}
+
+.now-playing-close svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
 }
 
 .radio-search button:active,

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { formatTime } from "../lib/music";
+import { MUSIC_STATUS, formatTime } from "../lib/music";
 import { tileColour } from "../lib/radio";
 import { Equaliser, StationArt } from "./StationTile";
 
@@ -80,8 +80,6 @@ function useGlide(queue) {
   return listRef;
 }
 
-const STATUS = { connecting: "Loading", playing: "Playing", paused: "Paused", idle: "Ready to play" };
-
 // Draws the player; everything it knows or does comes from useMusicPlayer.
 export default function MusicPlayer({ player }) {
   const { queue, track, state, live, time, duration, volume, muted, repeat } = player;
@@ -118,7 +116,7 @@ export default function MusicPlayer({ player }) {
             <p>{track.artist}</p>
           </div>
           <p className={player.message ? "music-status" : "music-status visually-hidden"} role="status">
-            {player.message || `${STATUS[state]}: ${track.title}`}
+            {player.message || `${MUSIC_STATUS[state]}: ${track.title}`}
           </p>
 
           <Slider

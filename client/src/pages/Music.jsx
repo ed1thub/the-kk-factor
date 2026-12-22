@@ -1,17 +1,20 @@
+import { useEffect } from "react";
 import LoadingState from "../components/LoadingState";
 import MusicPlayer from "../components/MusicPlayer";
-import { useMusicPlayer } from "../lib/useMusicPlayer";
+import { usePlayers } from "../context/PlayerContext";
 
 export default function Music() {
-  const player = useMusicPlayer();
+  const { music: player } = usePlayers();
+
+  useEffect(() => {
+    player.open();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     // The same dark room as the radio page.
     <div className="radio-room music-room">
       <p className="radio-eyebrow">MUSIC</p>
       <h1>The listening room.</h1>
-      {/* Always rendered: the hook needs the element from the first render on. */}
-      <audio {...player.audioProps} />
       {player.state === "loading" ? (
         <LoadingState>Loading music...</LoadingState>
       ) : player.state === "unavailable" ? (

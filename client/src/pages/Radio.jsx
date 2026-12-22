@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import NowPlayingBar from "../components/NowPlayingBar";
 import StationTile, { Equaliser, StationArt } from "../components/StationTile";
 import { GENRES, REGIONS, getFeaturedStations, loadRegion, pickHero, tagLine, tileColour, warmUp } from "../lib/radio";
-import { useRadioPlayer } from "../lib/useRadioPlayer";
+import { usePlayers } from "../context/PlayerContext";
 
 const LIST_TITLES = { au: "Popular in Australia", us: "Popular in the US", world: "Popular around the world" };
 
@@ -45,7 +44,7 @@ function FeaturedCard({ station, hero, playing, connecting, onPlay }) {
 }
 
 export default function Radio() {
-  const player = useRadioPlayer();
+  const { radio: player } = usePlayers();
   const [featured, setFeatured] = useState([]);
   const [region, setRegion] = useState(REGIONS[0]);
   const [filters, setFilters] = useState({ q: "", tag: "" });
@@ -119,12 +118,6 @@ export default function Radio() {
     else player.play(station);
   }
 
-  // First grid tile that is not the failed station, or the hero when there are no other tiles.
-  function tryAnother() {
-    const others = [...document.querySelectorAll(".station-tile")].filter((el) => el.dataset.stationId !== player.station?.id);
-    (others[0] ?? document.querySelector(".radio-hero"))?.focus();
-  }
-
   const isPlaying = (station) => player.station?.id === station.id && player.state === "playing";
   const isConnecting = (station) => player.station?.id === station.id && player.state === "connecting";
   const cardProps = (station) => ({ station, playing: isPlaying(station), connecting: isConnecting(station), onPlay: press });
@@ -136,9 +129,7 @@ export default function Radio() {
   const shown = new Set([hero, ...side, ...(filtered ? [] : rest)].filter(Boolean).map((s) => s.id));
   const tiles = [...(filtered ? [] : rest), ...(stations ?? []).filter((s) => !shown.has(s.id))];
 
-  // The bar sits outside the dark area, whose clip-path would otherwise clip it.
   return (
-    <>
     <div className="radio-room">
       <div className="radio-head">
         <div>
@@ -240,8 +231,5 @@ export default function Radio() {
         )}
       </section>
     </div>
-    <audio ref={player.audioRef} preload="none" />
-    <NowPlayingBar player={player} onTryAnother={tryAnother} />
-    </>
   );
 }

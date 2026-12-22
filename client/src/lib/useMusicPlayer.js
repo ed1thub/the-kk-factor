@@ -4,11 +4,12 @@ import { getTracks, shuffled } from './music.js'
 const FAILED = 'This track cannot be played right now. Press Play to try again, or pick another track.'
 const RESTART_AFTER_S = 3 // Previous restarts a track that has played longer than this
 
-// Owns the audio element and all music state, so T2.07 can call it once above the routes.
+// Owns the audio element and all music state. Called once, above the routes (PlayerProvider).
 // The caller renders <audio {...audioProps} /> unconditionally on first render.
 // state: loading | unavailable | idle | connecting | playing | paused | failed
 export function useMusicPlayer() {
   const audioRef = useRef(null)
+  const askedRef = useRef(false) // the track list is loaded or on its way
   const urlsRef = useRef(new Map()) // track id -> signed URL; replaced when the URLs expire
   const loadRef = useRef(0) // goes up on every new load, pause or exit, so a late answer is dropped
   const refreshedRef = useRef(false) // fresh URLs were already asked for since it last played
@@ -37,16 +38,6 @@ export function useMusicPlayer() {
   useEffect(() => {
     let active = true
     const audio = audioRef.current
-    getTracks()
-      .then((list) => {
-        if (!active) return
-        urlsRef.current = new Map(list.map((item) => [item.id, item.audioUrl]))
-        setTracks(list)
-        setQueue(list)
-        if (list.length) select(list[0])
-        setState('idle')
-      })
-      .catch(() => active && setState('unavailable'))
     // iPhone and iPad ignore volume set by a page, and iOS 15 and later only undo it a moment later.
     const probe = document.createElement('audio')
     probe.volume = 0.5
@@ -54,7 +45,7 @@ export function useMusicPlayer() {
     return () => {
       active = false
       clearTimeout(timer)
-      release(audio) // the reader left: stop the music (playing on across pages is T2.07)
+      release(audio)
     }
   }, [])
 
@@ -62,6 +53,25 @@ export function useMusicPlayer() {
     audioRef.current.volume = volume
     audioRef.current.muted = muted
   }, [volume, muted])
+
+  // The music page calls this, so other pages never ask for tracks. After a failure the next visit asks again.
+  function open() {
+    if (askedRef.current) return
+    askedRef.current = true
+    setState('loading')
+    getTracks()
+      .then((list) => {
+        urlsRef.current = new Map(list.map((item) => [item.id, item.audioUrl]))
+        setTracks(list)
+        setQueue(list)
+        if (list.length) select(list[0])
+        setState('idle')
+      })
+      .catch(() => {
+        askedRef.current = false
+        setState('unavailable')
+      })
+  }
 
   function release(audio = audioRef.current) {
     loadRef.current += 1
@@ -113,13 +123,17 @@ export function useMusicPlayer() {
     load(track.id, at)
   }
 
+  function pause() {
+    if (!live) return
+    loadRef.current += 1
+    audioRef.current.pause()
+    setState('paused')
+  }
+
   function toggle() {
     const audio = audioRef.current
-    if (live) {
-      loadRef.current += 1
-      audio.pause()
-      setState('paused')
-    } else if (state === 'idle') play(track)
+    if (live) pause()
+    else if (state === 'idle') play(track)
     else if (audio.error || !audio.getAttribute('src')) {
       refreshedRef.current = false
       recover()
@@ -200,9 +214,10 @@ export function useMusicPlayer() {
       setState('playing')
     },
     onWaiting: () => setState('connecting'),
-    // Also fired when headphones are unplugged or another app takes over the sound.
+    // Also fired when headphones are unplugged or another app takes over the sound, and after a failed
+    // link, where recover() is already asking for a new one.
     onPause: ({ currentTarget: audio }) => {
-      if (audio.paused && !audio.ended && audio.getAttribute('src')) setState('paused')
+      if (audio.paused && !audio.ended && !audio.error && audio.getAttribute('src')) setState('paused')
     },
     onEnded,
     onError: ({ currentTarget: audio }) => {
@@ -214,7 +229,7 @@ export function useMusicPlayer() {
     audioProps, queue, track, state, live, direction, time, duration,
     message: state === 'failed' ? FAILED : '',
     volume, canSetVolume, muted, shuffle, repeat,
-    play, toggle, next: () => step(1), previous, seek, remove,
+    open, play, pause, toggle, next: () => step(1), previous, seek, remove,
     setVolume, toggleMute, toggleShuffle, cycleRepeat,
   }
 }

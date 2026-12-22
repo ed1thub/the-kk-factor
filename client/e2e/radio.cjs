@@ -166,6 +166,19 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
     assert.equal(state.clicks.length, 1, "pause and resume do not count another click");
     assert.equal(await bar.getByRole("link", { name: /Station website/ }).getAttribute("href"), "https://station.test");
 
+    // T2.07: the station plays on across pages, with the same click and title poll.
+    const polls = state.nowPlaying.length;
+    await page.getByRole("link", { name: "THE KK FACTOR", exact: true }).click();
+    await page.locator(".radio-panel").getByRole("button", { name: "Pause Featured Jazz" }).waitFor();
+    await bar.getByText("Now playing: Fleetwood Mac - Dreams").waitFor();
+    assert.equal(await bar.getByRole("link", { name: /Station website/ }).count(), 0, "the way back to the player takes its place");
+    await bar.getByRole("link", { name: "Open player" }).click();
+    await tile("Popular News").waitFor();
+    assert.equal(await tile("Featured Jazz").getAttribute("aria-pressed"), "true");
+    assert.equal(state.clicks.length, 1);
+    assert.equal(state.nowPlaying.length, polls);
+    assert.equal(state.streams.length, 2, "one stream for the first play and one after the pause");
+
     // A station that sends no title shows "Live".
     await tile("Popular News").click();
     await bar.getByText("Live", { exact: true }).waitFor();
@@ -212,7 +225,7 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
     await page.evaluate(() => {
       const now = Date.now;
       Date.now = () => now() + 30_000;
-      document.querySelector("audio").dispatchEvent(new Event("ended"));
+      document.querySelectorAll("audio")[1].dispatchEvent(new Event("ended")); // the first one is the music player's
     });
     await bar.getByText("Connection lost. Reconnecting, attempt 1 of 3...").waitFor();
     await bar.getByText("Live", { exact: true }).waitFor();
@@ -262,9 +275,9 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
     await page.getByRole("searchbox", { name: "Search stations by name" }).fill("nothing");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByText("No stations found. Try another name or genre.").waitFor();
-    // One request per region visit: a region loaded on hover is not asked for again on click.
+    // The page was opened twice. One request per region visit: a region loaded on hover is not asked for again on click.
     assert.deepEqual(state.searches, [
-      "?country=AU&limit=30", "?country=US&limit=30", "?limit=50", "?country=AU&limit=30",
+      "?country=AU&limit=30", "?country=AU&limit=30", "?country=US&limit=30", "?limit=50", "?country=AU&limit=30",
       "?tag=jazz&country=AU&limit=30", "?q=nothing&tag=jazz&country=AU&limit=30",
     ]);
 
@@ -297,6 +310,11 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
     await stationButton(calm, "HLS FM").click();
     await calmBar.getByText("This browser cannot play this station yet.").waitFor();
     await calmBar.getByRole("button", { name: "Try another station" }).waitFor();
+    // On another page the same words lead back to the radio page.
+    await calm.getByRole("link", { name: "THE KK FACTOR", exact: true }).click();
+    await calm.locator(".radio-panel").getByRole("button", { name: "Play Featured Jazz" }).waitFor();
+    await calmBar.getByRole("link", { name: "Try another station" }).click();
+    await calm.waitForURL(`${BASE}/radio`);
 
     // Home mini player: hero station, Play shows the title, "All stations" goes to /radio.
     const home = await browser.newPage({ viewport: { width: 360, height: 800 } });

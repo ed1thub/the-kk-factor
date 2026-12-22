@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getFeaturedStations, pickHero, tagLine, warmUp } from "../lib/radio";
-import { useRadioPlayer } from "../lib/useRadioPlayer";
+import { usePlayers } from "../context/PlayerContext";
 import { StationArt } from "./StationTile";
 
 function statusLine({ state, message, title }, station) {
@@ -14,9 +14,8 @@ function statusLine({ state, message, title }, station) {
 
 // The dark home panel (T2.02): the first playable featured station with a Play button.
 export default function RadioMiniPlayer() {
-  const player = useRadioPlayer();
+  const { radio } = usePlayers();
   const [featured, setFeatured] = useState(null); // null while loading, [] when none or the API is down
-  const { audioRef, state, play, pause, resume } = player;
 
   useEffect(() => {
     let active = true;
@@ -30,13 +29,14 @@ export default function RadioMiniPlayer() {
 
   const hero = featured ? pickHero(featured).hero : undefined;
 
+  // Another station may be playing; this panel is only about its own.
+  const player = radio.station && radio.station.id === hero?.id ? radio : { state: "idle" };
+  const { state } = player;
   const live = state === "playing" || state === "connecting";
-  const onToggle = live ? pause : state === "paused" ? resume : () => play(hero);
+  const onToggle = live ? radio.pause : state === "paused" ? radio.resume : () => radio.play(hero);
 
   return (
     <div className="radio-console">
-      {/* Always rendered: the player hook attaches its listeners to this element once, on mount. */}
-      <audio ref={audioRef} preload="none" />
       <p className="radio-status">
         <span className="live-dot" aria-hidden="true" /> LIVE RADIO
       </p>
@@ -46,7 +46,7 @@ export default function RadioMiniPlayer() {
             <StationArt station={hero} className="radio-mini-art" />
             <div className="radio-mini-text">
               <strong>{hero.name}</strong>
-              <p role="status" className={state === "playing" ? undefined : "radio-mini-message"}>
+              <p className={state === "playing" ? undefined : "radio-mini-message"}>
                 <span key={statusLine(player, hero)}>{statusLine(player, hero)}</span>
               </p>
             </div>
