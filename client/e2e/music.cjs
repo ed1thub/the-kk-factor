@@ -96,6 +96,9 @@ async function open(browser, state, { width = 1280, route = "/music", ...options
 
 const axeSource = fs.readFileSync(require.resolve("axe-core"), "utf8");
 async function scan(page, label, exclude = []) {
+  // Half-faded text has too little contrast for axe, so every fade ends first. The turning record never ends.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations()
+    .filter((a) => a.playState === "running" && a.effect.getTiming().iterations !== Infinity).map((a) => a.finished)));
   await page.evaluate(axeSource);
   const found = await page.evaluate(async (skip) => (await window.axe.run({ exclude: skip }, {
     runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
@@ -147,8 +150,6 @@ const toMusic = async (page) => {
   await page.getByRole("dialog").getByRole("link", { name: "Music", exact: true }).click();
 };
 const toHome = (page) => page.getByRole("link", { name: "THE KK FACTOR", exact: true }).click();
-// Half-faded text has too little contrast for axe, so scans of the home page with the bar wait for both.
-const fadedIn = (page) => page.waitForFunction(() => ["home-grid", "now-playing"].every((name) => getComputedStyle(document.querySelector(`.${name}`)).opacity === "1"));
 // The host of every audio element that is making sound.
 const playing = (page) => page.evaluate(() => [...document.querySelectorAll("audio")].filter((a) => !a.paused).map((a) => new URL(a.src).host));
 
@@ -561,7 +562,6 @@ const checks = {
         } else await page.locator(".radio-panel").getByRole("button", { name: "Play Test FM" }).click();
         await bar(page).getByRole("button", { name: /^Pause / }).waitFor();
         await page.getByRole("heading", { name: "Markets" }).waitFor();
-        await fadedIn(page);
         const label = `${source} bar at ${width}`;
         await scan(page, label);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${label}: no sideways scroll`);
@@ -596,7 +596,6 @@ const checks = {
     await toHome(page);
     await bar(page).getByRole("button", { name: "Play First Song" }).waitFor();
     await page.getByRole("heading", { name: "Markets" }).waitFor();
-    await fadedIn(page);
     await scan(page, "failed track at 360");
     await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
     assert.ok(await page.evaluate(() => document.querySelector("footer").getBoundingClientRect().bottom <= document.querySelector(".now-playing").getBoundingClientRect().top));
