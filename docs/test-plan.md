@@ -6,15 +6,15 @@ The KK Factor: Online News Portal (BN304, Group G1_Mel)
 | --- | --- |
 | Task | T1.20 (US-01) |
 | Owner | Nur Siamul Hasan (Team Lead / Scrum Master) |
-| Sprint | Sprint 1: Foundation, Security and Core News (23/11/2026 to 13/12/2026) |
+| Sprint | Sprint 1: Foundation, Security and Core News (23/11/2026 to 13/12/2026, closed 07/12/2026); Sprint 2 (07/12/2026 to 27/12/2026) |
 | Acceptance | Product Owner (Dr Osamah A. Mahdi) at the Sprint Review. Planned for 14/12/2026; brought forward to 07/12/2026, where US-01 to US-04 were accepted and Sprint 1 closed |
-| Status | Baseline for Sprint 1. Extended at each Sprint Planning for Sprints 2 and 3. |
+| Status | Baseline for Sprint 1. Extended for Sprint 2 on 22/12/2026 and 23/12/2026 (Section 5.6); to be extended for Sprint 3. |
 
 The structure of this plan follows the test plan content set out in ISO/IEC/IEEE 29119-3 [1]: context and scope, approach, environments, criteria, test cases, defect handling, roles, schedule, risks and deliverables.
 
 ## 1. Purpose and scope
 
-This plan defines how the team proves that each Sprint 1 user story meets its acceptance criteria and the Definition of Done before the Product Owner reviews it.
+This plan defines how the team proves that each Sprint 1 and Sprint 2 user story meets its acceptance criteria and the Definition of Done before the Product Owner reviews it. Sections 1 to 5.5 were written for Sprint 1; Section 5.6 adds the Sprint 2 stories.
 
 **In scope (Sprint 1 backlog):**
 
@@ -25,9 +25,11 @@ This plan defines how the team proves that each Sprint 1 user story meets its ac
 | US-03 | Secure login with role-based access (Admin, Editor, Reader) |
 | US-04 | Browse news by category and read articles |
 
-**Not in this plan:** features planned for Sprints 2 and 3 (radio, music player, CMS, search, live updates) and the tests that belong to them, such as dependency scanning and CodeQL (T2.16), OWASP ZAP scanning (T3.11), load testing (T3.12), end-to-end testing (T3.13) and user acceptance testing (T3.15). They are added to this plan when their sprint starts.
+**In scope (Sprint 2 backlog, Section 5.6):** US-05 live radio, US-06 music player, US-07 CMS article workflow, US-08 media, US-09 search, US-10 security baseline, US-15 home page and US-16 user and role management.
 
-**Sprint 2 status (22/12/2026):** the Sprint 2 test cases are in Section 5.6. They were written on 22/12/2026, after most of the work had been tested, by matching each acceptance criterion to the evidence already recorded. No new test was run for them.
+**Not in this plan:** features planned for Sprint 3 (live updates, schedules, production deployment) and the tests that belong to them, such as OWASP ZAP scanning (T3.11), load testing (T3.12), end-to-end testing (T3.13) and user acceptance testing (T3.15). They are added to this plan when Sprint 3 starts.
+
+**Sprint 2 status (23/12/2026):** the Sprint 2 test cases are in Section 5.6. They were written on 22/12/2026 and extended on 23/12/2026 for US-09 and US-16, after most of the work had been tested, by matching each acceptance criterion to the evidence already recorded. No new test was run for them.
 
 ## 2. Test approach
 
@@ -156,11 +158,11 @@ Run as part of TC-04-06:
 5. A Reader gets HTTP 403 from `/api/admin/access`.
 6. `/api/health` reports `"database": "connected"`.
 
-### 5.6 Sprint 2 stories (US-05 to US-08, US-10, US-15)
+### 5.6 Sprint 2 stories (US-05 to US-10, US-15, US-16)
 
 One case per acceptance criterion of the Sprint 2 plan. "Pass" means the linked evidence shows it, not that the Product Owner has accepted it. Evidence files are in `docs/test-evidence/sprint-2/`.
 
-| ID | Story | Acceptance criterion | Result on 22/12/2026 | Evidence |
+| ID | Story | Acceptance criterion | Result on 23/12/2026 | Evidence |
 | --- | --- | --- | --- | --- |
 | TC-05-01 | US-05 | Playback starts within 5 s | Pass: five featured stations started in 0.3 to 4.2 s on staging (one run, before three of them were replaced) | [T2.04](test-evidence/sprint-2/t2.04-radio-reconnect.md) |
 | TC-05-02 | US-05 | Three automatic reconnection attempts | Pass, in CI and on staging | [T2.04](test-evidence/sprint-2/t2.04-radio-reconnect.md) |
@@ -180,7 +182,7 @@ One case per acceptance criterion of the Sprint 2 plan. "Pass" means the linked 
 | TC-10-02 | US-10 | Login endpoints rate-limited | Pass, in CI; Sprint 1 staging checks in US-03 | [T2.15](test-evidence/sprint-2/t2.15-security-hardening.md) |
 | TC-10-03 | US-10 | CI fails on high-severity vulnerabilities | Pass | [T2.16](test-evidence/sprint-2/t2.16-dependency-and-code-scanning.md) |
 | TC-15 | US-15 | Not agreed with the Product Owner yet | **Open.** News and weather are on staging; the market panel (T2.24) is on staging since 23/12/2026 | [T2.24](test-evidence/sprint-2/t2.24-markets-panel.md), [T2.22](test-evidence/sprint-2/t2.22-external-news.md), [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) |
-| TC-16-01 | US-16 | An Admin can list and search accounts, one role per tab (name, email, role and suspension only) | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
+| TC-16-01 | US-16 | An Admin can list and search accounts, one role per tab (name, email, role and suspension only) | Pass locally. On staging only the page with a mocked API and the refusal of the five account routes when signed out (401) were checked; none of TC-16-01 to TC-16-09 was tried on staging with real logins | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
 | TC-16-02 | US-16 | An Admin can change a role between Reader, Editor and Admin | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
 | TC-16-03 | US-16 | Editors and Readers get 403, visitors get 401 | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |
 | TC-16-04 | US-16 | The last Admin cannot be demoted, also when two Admins act at once | Pass locally | [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md) |

@@ -2,7 +2,7 @@
 
 The KK Factor: Online News Portal (BN304, Group G1_Mel). Task T1.04 (US-02): requirements validation with the client and backlog refinement.
 
-**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8) 11/12/2026 (Section 7 wireframe note; Section 8 implementation note), 12/12/2026 (NFR-04 status) and 22/12/2026 (Section 5 role management and saved articles, Section 8 changes, new Section 9), and 23/12/2026 (search and role management: FR-07, Sections 5, 8 and 9).
+**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8), 11/12/2026 (Section 7 wireframe note; Section 8 implementation note), 12/12/2026 (NFR-04 status), 22/12/2026 (Section 5 role management and saved articles, Section 8 changes, new Section 9), 23/12/2026 (search and role management: FR-07, Sections 5, 8 and 9) and 23/12/2026 in the T1.20 audit (FR-10 and FR-11 added for US-15 and US-16, NFR-08 status, Section 8 in date order, Section 9 updated).
 
 This document is the requirements baseline for the project. It traces every requirement to the project proposal and the approved backlog, and records the decisions the client made on the points the proposal left open (Section 6). Design and build tasks start from it, in particular T1.06 (data model), T1.07 (wireframes), T1.13 (news API) and the Sprint 2 and 3 stories.
 
@@ -37,7 +37,7 @@ Technology choices from the approved baseline: React (Vite) front end, Node.js/E
 
 ## 3. Functional requirements
 
-Nine functional requirements cover the four product objectives (O1 to O4) and authentication (O6). Each maps to one approved user story and its acceptance criteria.
+Eleven functional requirements cover the four product objectives (O1 to O4) and authentication and role management (O6). FR-01 to FR-09 map to the approved baseline stories. FR-10 and FR-11 come from stories added in Sprint 2 (US-15 from the Product Owner's requests at the Sprint 1 Review, US-16 from the T1.20 audit); their acceptance criteria are proposed and not yet confirmed by the Product Owner.
 
 | ID | Requirement | Objective | Story | Sprint | Acceptance criteria (approved baseline) |
 | --- | --- | --- | --- | --- | --- |
@@ -50,6 +50,8 @@ Nine functional requirements cover the four product objectives (O1 to O4) and au
 | FR-07 | Keyword search with filters | O1 | US-09 | 2 | Results in under 1 s across 1,000 articles; filters can be combined |
 | FR-08 | Live news streaming: breaking-news ticker and live updates page | O1 | US-11 | 3 | Ticker shown within 2 s of publishing; live updates page with LIVE badge; real-time delivery over HTTPS (Socket.IO long-polling, changed from WSS on 06/12/2026, see Section 8) with automatic reconnection and replay of missed updates |
 | FR-09 | Scheduling of shows, live coverage and articles | O4 | US-12 | 3 | Overlapping slots rejected; scheduled items publish within 1 min |
+| FR-10 | Home page with current news per category from a news API, weather and markets | O1, O5 | US-15 | 2 | Proposed in the Sprint 2 plan, not confirmed: each of the six categories shows current news from the news API (Guardian Open Platform) with source and link; the home page leads with developing and most recent stories; Business shows stock, gold and ETF prices with their source; weather forecast beside the date (Melbourne by default); API keys stay on the server. Changes proposed since then (no developing-news strip, markets on the home page with different figures) are in Section 8 |
+| FR-11 | Admin manages user accounts and roles | O6 | US-16 | 2 | Proposed, not confirmed: an Admin lists and searches accounts; changes a role between Reader, Editor and Admin; Editors and Readers get 403 and visitors 401; the last Admin cannot be demoted; a change applies on the next request; every change is recorded |
 
 The design work itself is US-02 (Sprint 1): client sign-off on key wireframes, reviewed ERD, topology and workflow diagrams, and a spike report on radio streaming and real-time messaging.
 
@@ -64,7 +66,7 @@ The design work itself is US-02 (Sprint 1): client sign-off on key wireframes, r
 | NFR-05 | Load and scalability (O6) | 200 concurrent users with 95th-percentile response under 500 ms; no high-risk ZAP alerts | US-13 | Sprint 3 |
 | NFR-06 | Accessibility (O5) | WCAG 2.2 AA checks pass; no critical axe issues | US-13 | Sprint 3 |
 | NFR-07 | Operations | HTTPS in production on App Service and Static Web Apps; scheduled backups with a tested restore; admin guide delivered | US-14 | Sprint 3 |
-| NFR-08 | Licensing | Every music track has a recorded licence source | US-06 | Sprint 2 |
+| NFR-08 | Licensing | Every music track has a recorded licence source | US-06 | Met: both demo tracks record their source page and CC BY 4.0 attribution (TC-06-04, [T2.05 evidence](test-evidence/sprint-2/t2.05-demo-seed.md)) |
 
 ## 5. User roles and access
 
@@ -124,8 +126,8 @@ The five Sprint 1 wireframes cover the public site and login. The CMS screens (U
 | 06/12/2026 | Live news transport: Socket.IO over HTTPS long-polling through the static web app's `/api` route, instead of WSS (Section 2 and FR-08). The 2 s ticker target, reconnection and replay of missed updates are unchanged. | Spike T1.17: Azure Static Web Apps carries only HTTP requests to the linked API, not WebSocket, and the API accepts only traffic through the static web app (ST14). Long-polling delivered 30 of 30 test updates with a median of 292 ms ([report](spikes/t1.17-realtime-messaging.md)). | Dr Osamah A. Mahdi (Product Owner), as reported by the team lead on 06/12/2026 |
 | 09/12/2026 | Proposed: current news per category from an external news API (The Guardian Open Platform), read in full on the portal beside the portal's own articles (US-15, T2.22). The portal's own articles and CMS are unchanged. | Product Owner's request at the Sprint 1 Review on 07/12/2026 for news fetched from APIs for each category | Dr Osamah A. Mahdi (Product Owner) at the 14/12/2026 workshop, as reported by the team lead on 15/12/2026 (action A6). T2.22 was built ahead of that confirmation (PRs #76 to #78, merged 09/12/2026), because Dr Mahdi asked to see news fetched per category at the 14/12 workshop |
 | 14/12/2026 | Proposed: US-15 weather widget (Open-Meteo, T2.25), the reader's own rounded location, requested on page load (Melbourne, named, when it is not available). | Sprint 2 weather proposal. On 15/12/2026 the team lead asked for location on load instead of a button, the provider credit in the footer and no on-page privacy note. | Product Owner confirmation pending. |
-| 18/12/2026 | Proposed: now-playing song or programme titles on the radio page, read by the server from the station stream (FR-03 addition); station details shown in the now-playing bar instead of a separate panel; radio reached from a Listen live link in the header and the home page mini player. | Team lead's request on 18/12/2026 after the first radio page (T2.02). | Product Owner confirmation pending. |
 | 14/12/2026 | Proposed: the developing-news strip planned for the home page (T2.23) is removed. The Breaking News page and ticker stay. | Team lead's request on 14/12/2026 ([T2.23 evidence](test-evidence/sprint-2/t2.23-real-news-and-reading.md), request 11). | Product Owner confirmation pending. |
+| 18/12/2026 | Proposed: now-playing song or programme titles on the radio page, read by the server from the station stream (FR-03 addition); station details shown in the now-playing bar instead of a separate panel; radio reached from a Listen live link in the header and the home page mini player. | Team lead's request on 18/12/2026 after the first radio page (T2.02). | Product Owner confirmation pending. |
 | 21/12/2026 | Proposed: the music panel is removed from the home page; the menu opens the player. | Team lead's request on 21/12/2026 ([T2.06 evidence](test-evidence/sprint-2/t2.06-music-player.md)). | Product Owner confirmation pending. |
 | 22/12/2026 | Proposed: a Close button on the player bar, which appears after the first play (the wireframe shows it always and has no Close button); the header link reads Live radio; the top stories can be swiped. | Team lead's requests on 22/12/2026 ([T2.07](test-evidence/sprint-2/t2.07-background-playback.md), [T2.02](test-evidence/sprint-2/t2.02-radio-page.md) and [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) evidence). | Product Owner confirmation pending. |
 | 22/12/2026 | Proposed: the playlist screen (T2.08) stays in Sprint 2 instead of moving to Sprint 3; the panel adds rename, delete, reorder and remove, and a choice of track and playlist, to the wireframe's Save to playlist button. | Team lead's request on 22/12/2026 ([T2.08 evidence](test-evidence/sprint-2/t2.08-playlists.md)). | Product Owner confirmation pending. |
@@ -133,15 +135,15 @@ The five Sprint 1 wireframes cover the public site and login. The CMS screens (U
 | 23/12/2026 | Proposed: keyword search (US-09, T2.14) is built in Sprint 2 after all, instead of moving to Sprint 3. It also covers the Guardian stories the portal holds, and has category and publication time filters. | Team lead's request on 23/12/2026 ([T2.14 evidence](test-evidence/sprint-2/t2.14-article-search.md)). | Product Owner confirmation pending. |
 | 23/12/2026 | Proposed: user and role management (US-16) is built in Sprint 2 as task T2.28. It includes suspending accounts (indefinitely or for a number of days) and deleting them permanently, which US-16 did not include. | Team lead's request on 23/12/2026; proposal objective O6 names role management and no task covered it ([T2.28 evidence](test-evidence/sprint-2/t2.28-user-role-management.md)). | Product Owner confirmation pending: priority and acceptance criteria. |
 
-## 9. Status against the proposal objectives (22/12/2026)
+## 9. Status against the proposal objectives (23/12/2026)
 
 What a reader or Editor can use on staging today, and what is missing. The Product Owner accepted US-01 to US-04 on 07/12/2026. No acceptance of a Sprint 2 story is recorded.
 
 | Objective | Working on staging | Missing or open |
 | --- | --- | --- |
-| O1 News portal with categories, search and real-time updates | Six categories, portal and Guardian news, breaking news page and ticker | Search (US-09: built on 23/12/2026, [T2.14](test-evidence/sprint-2/t2.14-article-search.md), on staging); real-time updates (US-11, Sprint 3: the ticker does not update by itself) |
+| O1 News portal with categories, search and real-time updates | Six categories, portal and Guardian news, breaking news page and ticker, keyword search with category and time filters (US-09, [T2.14](test-evidence/sprint-2/t2.14-article-search.md)) | Real-time updates (US-11, Sprint 3: the ticker does not update by itself); search time across 1,000 articles is measured locally only |
 | O2 Live radio streaming | Station search, featured stations, HTTPS proxy, reconnect, song titles | HLS stations do not play in Firefox |
 | O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, playlists for Readers, two licensed demo tracks | Saving a playlist with a real Reader login on staging is not checked yet ([T2.08](test-evidence/sprint-2/t2.08-playlists.md)) |
 | O4 CMS for articles, media and live content schedules | Article editor and list, preview, publish, unpublish, media library with upload | Schedules (US-12, Sprint 3); deleting an article has an API but no button |
 | O5 Responsive UI/UX on all devices | Checked at 360, 768 and 1280 px and on an iPhone 12 | Safari on a Mac, Android for the Sprint 2 pages, and a real screen reader (T3.17) |
-| O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI | Managing users and roles (US-16: built on 23/12/2026, [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md), on staging; not tried there with real logins); security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |
+| O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI, Users page for Admins (US-16, [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md)) | User management not tried on staging with real logins and not reviewed by a teammate; security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |

@@ -80,6 +80,8 @@ For cases needing a deployed mutation, confirm the fixture and cleanup owner fir
 - Decision: **do not claim Sprint 2 security acceptance or full staging completion yet**. The automated baseline and evidence are ready for reviewers to inspect while the remaining integration dependencies are resolved.
 
 
+**Note (23/12/2026, T1.20 audit): not covered by this summary.** Four changes merged after it was written are outside its cases and have not had an independent security test: T2.08 playlist screen (#140; S2-10 covers the playlist API only), T2.14 keyword search (#148; new `q` and `days` query parameters), T2.24 markets panel (#144; the site CSP now allows frames from `https://www.tradingview-widget.com`, and the API reads eight outside data hosts) and T2.28 user and role management (#149; new Admin-only routes that change roles, suspend and delete accounts, and suspension checks at login, refresh and every request). Their threats are now in the [threat model](../../security/threat-model.md) (S3, T4, E4, I4). They need a security test, at least for T2.28, before Sprint 2 security acceptance is claimed.
+
 **Note (22/12/2026, T1.20 audit):** the music player (T2.06, T2.07) is merged, #92 is closed, and #127 is closed after two clean staging scans. See [T2.21](t2.21-staging-regression.md), Section 7. The text below is as written on 20/12/2026.
 
 ## Post-merge disposition (20/12/2026 Melbourne time)
