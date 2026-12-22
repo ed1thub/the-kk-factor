@@ -2,7 +2,7 @@
 
 The KK Factor: Online News Portal (BN304, Group G1_Mel). Task T1.04 (US-02): requirements validation with the client and backlog refinement.
 
-**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8) 11/12/2026 (Section 7 wireframe note; Section 8 implementation note), 12/12/2026 (NFR-04 status) and 22/12/2026 (Section 5 role management and saved articles, Section 8 changes, new Section 9).
+**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8) 11/12/2026 (Section 7 wireframe note; Section 8 implementation note), 12/12/2026 (NFR-04 status) and 22/12/2026 (Section 5 role management and saved articles, Section 8 changes, new Section 9), and 23/12/2026 (search: FR-07, Sections 8 and 9).
 
 This document is the requirements baseline for the project. It traces every requirement to the project proposal and the approved backlog, and records the decisions the client made on the points the proposal left open (Section 6). Design and build tasks start from it, in particular T1.06 (data model), T1.07 (wireframes), T1.13 (news API) and the Sprint 2 and 3 stories.
 
@@ -47,7 +47,7 @@ Nine functional requirements cover the four product objectives (O1 to O4) and au
 | FR-04 | Music player with playlists and background playback | O3 | US-06 | 2 | Playback continues across pages; playlists persist; keyboard-operable |
 | FR-05 | CMS article workflow (draft, preview, publish) | O4 | US-07 | 2 | Draft, preview and publish work end to end; XSS payloads stripped; Editor and Admin only |
 | FR-06 | Media upload and library | O4 | US-08 | 2 | Type and size validated; private Blob Storage with time-limited SAS URLs |
-| FR-07 | Keyword search with filters | O1 | US-09 | 2 (deferral to Sprint 3 proposed) | Results in under 1 s across 1,000 articles; filters can be combined |
+| FR-07 | Keyword search with filters | O1 | US-09 | 2 | Results in under 1 s across 1,000 articles; filters can be combined |
 | FR-08 | Live news streaming: breaking-news ticker and live updates page | O1 | US-11 | 3 | Ticker shown within 2 s of publishing; live updates page with LIVE badge; real-time delivery over HTTPS (Socket.IO long-polling, changed from WSS on 06/12/2026, see Section 8) with automatic reconnection and replay of missed updates |
 | FR-09 | Scheduling of shows, live coverage and articles | O4 | US-12 | 3 | Overlapping slots rejected; scheduled items publish within 1 min |
 
@@ -130,6 +130,7 @@ The five Sprint 1 wireframes cover the public site and login. The CMS screens (U
 | 22/12/2026 | Proposed: a Close button on the player bar, which appears after the first play (the wireframe shows it always and has no Close button); the header link reads Live radio; the top stories can be swiped. | Team lead's requests on 22/12/2026 ([T2.07](test-evidence/sprint-2/t2.07-background-playback.md), [T2.02](test-evidence/sprint-2/t2.02-radio-page.md) and [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) evidence). | Product Owner confirmation pending. |
 | 22/12/2026 | Proposed: the playlist screen (T2.08) stays in Sprint 2 instead of moving to Sprint 3; the panel adds rename, delete, reorder and remove, and a choice of track and playlist, to the wireframe's Save to playlist button. | Team lead's request on 22/12/2026 ([T2.08 evidence](test-evidence/sprint-2/t2.08-playlists.md)). | Product Owner confirmation pending. |
 | 22/12/2026 | Proposed: the market panel (T2.24) is on the home page instead of the Business page, and shows stock indexes, currencies and 10-year government bond yields instead of stocks, gold and ETFs. Indexes come from TradingView's widget, the rest from central banks and treasuries. | Team lead's request on 22/12/2026 ([T2.24 evidence](test-evidence/sprint-2/t2.24-markets-panel.md)). | Product Owner confirmation pending. |
+| 23/12/2026 | Proposed: keyword search (US-09, T2.14) is built in Sprint 2 after all, instead of moving to Sprint 3. It also covers the Guardian stories the portal holds, and has category and publication time filters. | Team lead's request on 23/12/2026 ([T2.14 evidence](test-evidence/sprint-2/t2.14-article-search.md)). | Product Owner confirmation pending. |
 
 ## 9. Status against the proposal objectives (22/12/2026)
 
@@ -137,7 +138,7 @@ What a reader or Editor can use on staging today, and what is missing. The Produ
 
 | Objective | Working on staging | Missing or open |
 | --- | --- | --- |
-| O1 News portal with categories, search and real-time updates | Six categories, portal and Guardian news, breaking news page and ticker | Search (US-09: not built, the header button says coming soon); real-time updates (US-11, Sprint 3: the ticker does not update by itself) |
+| O1 News portal with categories, search and real-time updates | Six categories, portal and Guardian news, breaking news page and ticker | Search (US-09: built on 23/12/2026, [T2.14](test-evidence/sprint-2/t2.14-article-search.md), not on staging yet); real-time updates (US-11, Sprint 3: the ticker does not update by itself) |
 | O2 Live radio streaming | Station search, featured stations, HTTPS proxy, reconnect, song titles | HLS stations do not play in Firefox |
 | O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, playlists for Readers, two licensed demo tracks | Saving a playlist with a real Reader login on staging is not checked yet ([T2.08](test-evidence/sprint-2/t2.08-playlists.md)) |
 | O4 CMS for articles, media and live content schedules | Article editor and list, preview, publish, unpublish, media library with upload | Schedules (US-12, Sprint 3); deleting an article has an API but no button |

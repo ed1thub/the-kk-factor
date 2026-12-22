@@ -47,18 +47,18 @@ export function mergeFeed(lists, limit) {
     .slice(0, limit)
 }
 
-// Rejects only when both sources fail; one failing source just leaves the other's stories.
-export async function loadFeed({ category, limit }) {
+// Rejects only when both sources fail; one failing source leaves the other's stories and sets partial.
+export async function loadFeed({ category, limit, q, days }) {
   const [portal, guardian] = await Promise.allSettled([
-    getArticles({ category, limit }),
-    getExternalNews({ category, limit: Math.min(limit, 50) }),
+    getArticles({ category, limit, q, days }),
+    getExternalNews({ category, limit: Math.min(limit, 50), q, days }),
   ])
   if (portal.status === 'rejected' && guardian.status === 'rejected') throw portal.reason
 
   const portalItems = portal.status === 'fulfilled' ? portal.value.articles.map(fromPortalArticle) : []
   const guardianItems = guardian.status === 'fulfilled' ? guardian.value.items.map(fromGuardianItem) : []
   const items = mergeFeed([portalItems, guardianItems], limit)
-  return { items }
+  return { items, partial: portal.status === 'rejected' || guardian.status === 'rejected' }
 }
 
 export const HOME_FEEDS = ['business', 'sports', 'health', 'technology', 'entertainment', 'travel', 'world', 'australia']
