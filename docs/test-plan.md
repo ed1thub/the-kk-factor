@@ -1,4 +1,4 @@
-# Sprint 1 Test Plan
+# Test Plan (Sprints 1 and 2)
 
 The KK Factor: Online News Portal (BN304, Group G1_Mel)
 
@@ -27,7 +27,7 @@ This plan defines how the team proves that each Sprint 1 user story meets its ac
 
 **Not in this plan:** features planned for Sprints 2 and 3 (radio, music player, CMS, search, live updates) and the tests that belong to them, such as dependency scanning and CodeQL (T2.16), OWASP ZAP scanning (T3.11), load testing (T3.12), end-to-end testing (T3.13) and user acceptance testing (T3.15). They are added to this plan when their sprint starts.
 
-**Sprint 2 status (12/12/2026):** Sprint 2 started on 07/12/2026, but its test cases (TC-05-xx onwards) have not yet been added to this plan. Until they are, the tests for the Sprint 2 work merged so far are recorded with their evidence: [T2.22 external news](test-evidence/sprint-2/t2.22-external-news.md), [T2.01 radio stations](test-evidence/sprint-2/t2.01-radio-stations.md), [T2.15 security hardening](test-evidence/sprint-2/t2.15-security-hardening.md), [T2.16 dependency and code scanning](test-evidence/sprint-2/t2.16-dependency-and-code-scanning.md), [T2.03 stream proxy](test-evidence/sprint-2/t2.03-stream-proxy.md) and [T2.18 wireframes](test-evidence/sprint-2/t2.18-wireframes.md).
+**Sprint 2 status (22/12/2026):** the Sprint 2 test cases are in Section 5.6. They were written on 22/12/2026, after most of the work had been tested, by matching each acceptance criterion to the evidence already recorded. No new test was run for them.
 
 ## 2. Test approach
 
@@ -155,6 +155,33 @@ Run as part of TC-04-06:
 4. Registration creates a Reader account, and login works for each role's test account.
 5. A Reader gets HTTP 403 from `/api/admin/access`.
 6. `/api/health` reports `"database": "connected"`.
+
+### 5.6 Sprint 2 stories (US-05 to US-08, US-10, US-15)
+
+One case per acceptance criterion of the Sprint 2 plan. "Pass" means the linked evidence shows it, not that the Product Owner has accepted it. Evidence files are in `docs/test-evidence/sprint-2/`.
+
+| ID | Story | Acceptance criterion | Result on 22/12/2026 | Evidence |
+| --- | --- | --- | --- | --- |
+| TC-05-01 | US-05 | Playback starts within 5 s | Pass: five featured stations started in 0.3 to 4.2 s on staging (one run, before three of them were replaced) | [T2.04](test-evidence/sprint-2/t2.04-radio-reconnect.md) |
+| TC-05-02 | US-05 | Three automatic reconnection attempts | Pass, in CI and on staging | [T2.04](test-evidence/sprint-2/t2.04-radio-reconnect.md) |
+| TC-05-03 | US-05 | No mixed-content warnings | Pass on staging | [T2.04](test-evidence/sprint-2/t2.04-radio-reconnect.md), [T2.03](test-evidence/sprint-2/t2.03-stream-proxy.md) |
+| TC-06-01 | US-06 | Playback continues across pages | Pass on staging and on an iPhone 12 | [T2.07](test-evidence/sprint-2/t2.07-background-playback.md) |
+| TC-06-02 | US-06 | Playlists persist | **Open.** The API stores playlists (T2.05, tested in CI); there is no playlist screen (T2.08, deferral to Sprint 3 proposed) | [T2.17](test-evidence/sprint-2/t2.17-cms-media-integration.md) lists the CI suites |
+| TC-06-03 | US-06 | Keyboard-operable | Pass in Chromium | [T2.06](test-evidence/sprint-2/t2.06-music-player.md), [T2.07](test-evidence/sprint-2/t2.07-background-playback.md) |
+| TC-06-04 | US-06 | Licence source recorded for every track (NFR-08) | Pass: both demo tracks, CC BY 4.0 | [T2.05](test-evidence/sprint-2/t2.05-demo-seed.md) |
+| TC-07-01 | US-07 | Draft, preview and publish work end to end | Pass: API on staging, pages locally; publishing from the page was not tried on staging | [T2.10](test-evidence/sprint-2/t2.10-cms-staging.md), [T2.11](test-evidence/sprint-2/t2.11-article-editor.md) |
+| TC-07-02 | US-07 | XSS payloads stripped | Pass, in CI and on staging (draft save, not publish) | [T2.11](test-evidence/sprint-2/t2.11-article-editor.md) |
+| TC-07-03 | US-07 | Editor and Admin only | Pass in CI. On staging, a Reader was refused (recorded in #135, still open); the Editor account is not checked yet | [T2.19](test-evidence/sprint-2/t2.19-security-test-plan.md) |
+| TC-08-01 | US-08 | Type and size validated | Pass in CI; type also on staging, size limits not tried there | [T2.12](test-evidence/sprint-2/t2.12-media-staging.md), [T2.26](test-evidence/sprint-2/t2.26-media-upload.md) |
+| TC-08-02 | US-08 | Private Blob Storage with time-limited SAS URLs | Pass on staging | [T2.12](test-evidence/sprint-2/t2.12-media-staging.md), [T2.05](test-evidence/sprint-2/t2.05-demo-seed.md) |
+| TC-10-01 | US-10 | Security headers rated grade A | Pass: A+ on 11/12/2026; not scanned again since | [T2.15](test-evidence/sprint-2/t2.15-security-hardening.md) |
+| TC-10-02 | US-10 | Login endpoints rate-limited | Pass, in CI; Sprint 1 staging checks in US-03 | [T2.15](test-evidence/sprint-2/t2.15-security-hardening.md) |
+| TC-10-03 | US-10 | CI fails on high-severity vulnerabilities | Pass | [T2.16](test-evidence/sprint-2/t2.16-dependency-and-code-scanning.md) |
+| TC-15 | US-15 | Not agreed with the Product Owner yet | **Open.** News and weather are on staging; the market panel (T2.24) is not started | [T2.22](test-evidence/sprint-2/t2.22-external-news.md), [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) |
+
+T2.09 (CMS shell) and T2.25 (weather) have no evidence file of their own. Their checks are recorded in pull requests #105, #106 and #109, and their browser tests run in CI.
+
+US-09 (search) has no case yet, because it is not built and its deferral to Sprint 3 is proposed.
 
 ## 6. Defect management
 

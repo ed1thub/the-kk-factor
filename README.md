@@ -54,15 +54,15 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
 | [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
-| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news T2.22, radio T2.01/T2.03, media T2.12) |
+| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22, extended by each Sprint 2 API task) |
 | [server/docs/media-setup.md](server/docs/media-setup.md) | Private media storage, local Azurite setup and integration tests (T2.12) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
-| [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20); the Sprint 2 test cases are not added yet (Section 1 of the plan) |
+| [docs/test-plan.md](docs/test-plan.md) | Test plan (T1.20): Sprint 1 test cases, and Sprint 2 test cases with their results so far |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, and the T2.05 demo seed preparation |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, T2.05 demo tracks, T2.02 radio page, T2.04 radio reconnect, T2.06 music player, T2.07 background playback, T2.10 CMS API on staging, T2.11 article editor, T2.17 CMS and media integration tests, T2.19 security tests, T2.20 security summary, T2.21 staging regression and axe fixes, T2.26 media upload and T2.27 CMS pop-up |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 | [docs/wireframes/sprint-2.html](docs/wireframes/sprint-2.html) | Low-fidelity clickable wireframes of the radio, music player, home page, Business market panel and CMS screens (T2.18). Download the file and open it in a browser |
 
@@ -100,7 +100,7 @@ The home page shows the latest news from the API. Run `npm run seed` first, or t
 | `npm run db:up` / `npm run db:down` | Starts or stops the local MongoDB container (MongoDB 8.0, the same release series as staging Atlas) |
 | `npm run test-accounts -- create` / `remove` | Creates (or resets) or removes the three synthetic role test accounts for security testing; prints new passwords once (see `server/scripts/README.md`) |
 | `npm run seed` | Loads the six categories and labelled sample articles into the local database (safe to run again; see `server/scripts/README.md`) |
-| `npm test` | Runs the API tests (Jest and Supertest) |
+| `npm test` | Runs the API tests (Jest and Supertest) and the client unit tests (Node's test runner) |
 | `npm run lint` | Lints the client and server (warnings fail the check) |
 | `npm run build` | Builds the client for production |
 
@@ -124,11 +124,11 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, admin, news, external news, radio, media, tracks and playlists)
-    controllers/    Request handlers (health, auth, admin, news, external news, radio and media)
+    routes/         Route files, mounted under /api (health, auth, admin, news, external news, radio, media, tracks, playlists, CMS articles and weather)
+    controllers/    Request handlers (health, auth, admin, news, external news, radio, media and CMS articles; tracks, playlists and weather are handled in their route files)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
     models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track and Playlist)
-    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); blob storage and media reference/removal services (T2.12)
+    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); song titles (T2.02); CMS article workflow (T2.10); weather client (T2.25); blob storage and media reference/removal services (T2.12)
     utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
   scripts/          One-off scripts such as the database seed
   integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
@@ -236,7 +236,7 @@ Core API for authorised Admins and Editors; storage defaults to disabled until c
 - Files live in a private container; MongoDB stores metadata. Clients store Media IDs, not SAS URLs. Public published-article responses use signed `imageUrl` or null if no active image can be signed. Signed responses use `Cache-Control: no-store`.
 - Azure SAS URLs are HTTPS-only, read-only and valid for 15 minutes from generation. The runtime managed identity obtains a delegation key cached per server process; concurrent requests share key retrieval. Local Azurite uses its development key.
 - Configure `AZURE_STORAGE_MODE`, `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_CONTAINER` in the existing local `server/.env` or App Service settings. See [local media setup and tests](server/docs/media-setup.md) and [staging configuration](docs/staging.md). Applied and checked on staging on 13/12/2026 ([T2.12 staging evidence](docs/test-evidence/sprint-2/t2.12-media-staging.md)).
-- The CMS media library (`/admin/media`, T2.13) lists, searches and deletes files. Browser check: `client/e2e/media.cjs`. It has no upload form yet; uploads use the API.
+- The CMS media library (`/admin/media`, T2.13) lists, searches and deletes files. Browser check: `client/e2e/media.cjs`. Its upload form (T2.26) is also in the article editor.
 - The article editor (`/admin/edit`, T2.11) writes, previews and publishes articles; `/admin/articles` lists them. Browser check: `client/e2e/editor.cjs`. The editor code loads only on that page.
 
 ### External news (T2.22)
@@ -292,7 +292,7 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 - Twenty failed login attempts per IP address trigger a 15-minute cooldown.
 - Each attempt is counted atomically before the password is checked, so parallel requests get at most five password checks per email address (T2.15). A successful login gives back its IP attempt and clears the email counter, unless other failures were counted after it.
 - HTTP 429 responses include a Retry-After header.
-- Per-IP rate limits (T2.15; built on express-rate-limit since the T1.20 audit, with `RateLimit` and `RateLimit-Policy` headers): 300 requests a minute on every API route, 20 registrations an hour, 30 radio searches, 30 radio stream starts and 30 Guardian article requests a minute, each counted separately.
+- Per-IP rate limits (T2.15; built on express-rate-limit since the T1.20 audit, with `RateLimit` and `RateLimit-Policy` headers): 300 requests a minute on every API route, 20 registrations an hour, 30 radio searches, 30 radio stream starts, 30 now-playing requests, 30 weather requests with a location and 30 Guardian article requests a minute, each counted separately.
 - Security headers (T2.15): a Content-Security-Policy without inline code, HSTS, frame, referrer and permissions policies on the site; a deny-all CSP on the JSON API. Details in [docs/staging.md](docs/staging.md) Section 3.
 - MongoDB unique and TTL indexes.
 
@@ -307,8 +307,8 @@ browser localStorage.
 
 Article bodies arrive from the API as HTML. The article page cleans them with
 DOMPurify and an allow-list of formatting tags before display
-(`client/src/lib/articleHtml.js`, PR #58). This is an extra layer; the API must
-still sanitise article HTML when Editors save it (US-07, Sprint 2).
+(`client/src/lib/articleHtml.js`, PR #58). This is an extra layer: the API
+already sanitises article HTML on create, edit and publish (T2.10, tested in T2.11).
 
 ### Security considerations
 
@@ -323,12 +323,11 @@ concurrently.
 A previously rotated but still valid refresh token can revoke
 its own session but cannot be used to obtain new tokens.
 
-Counter updates are atomic, but simultaneous login requests
-admitted before the threshold is reached may exceed the
-configured failure limits. Local testing confirmed that six
-simultaneous failed login requests returned HTTP 401, while
-the subsequent request returned HTTP 429 with a Retry-After
-value of 900 seconds.
+Until T2.15, simultaneous login requests could exceed the
+failure limits (six returned HTTP 401 in a local T1.09 test).
+Attempts are now counted before the password is checked, and
+ten parallel wrong logins give exactly five 401 and five 429
+answers in the CI integration tests.
 
 Production deployments require HTTPS, secured MongoDB access,
 separate JWT signing secrets and NODE_ENV=production.
@@ -353,7 +352,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (14/12/2026, after T2.05 and the T2.23 home page polish, Node 24): locally, `npm test` passes 536 server tests with 17 skipped, across 25 of 30 test suites (the 5 skipped suites need a database or Azurite and run only when their variables are set), and 36 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI also runs the MongoDB integration cases (13 after T2.15). The 17 skipped tests sit in the 5 integration suites: `auth`, `music` and `mediaReferences` run in CI (the last two against a MongoDB replica set). Since T2.17 (20/12/2026) the CI job is also set up to run `media`, `mediaRemoval` and the Azurite case in `blobStorage`, plus one test that follows an article cover from upload to deletion (`server/integration/cmsMedia.integration.cjs`), with MongoDB and Azurite (`server/docs/media-setup.md`). Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
+Current status (22/12/2026, `main` at `3d94554`, Node 24): locally, `npm test` passes 915 server tests with 20 skipped, across 42 of 48 test suites (the 6 skipped suites need a database or Azurite and run only when their variables are set), and 77 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI on the same commit ([run 51013578199](https://github.com/ed1thub/the-kk-factor/actions/runs/51013578199)) passes 916 server tests with 19 skipped, because it also runs the MongoDB authentication suite (13 cases), and then runs the other integration suites (24 tests passed, 0 skipped). Since T2.17 (20/12/2026) these include `media`, `mediaRemoval` and the Azurite case in `blobStorage`, plus one test that follows an article cover from upload to deletion (`server/integration/cmsMedia.integration.cjs`), with MongoDB and Azurite (`server/docs/media-setup.md`). Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
@@ -413,7 +412,7 @@ The backend implements reusable role-based access control
 - Zero skipped or failed tests in the integration-enabled run.
 
 The reusable authorisation middleware provides the foundation
-for protected CMS and administrative functionality in future sprints.
+for the protected CMS and administrative endpoints.
 
 Staging verification passed on 02/12/2026: Reader 403, unauthenticated 401, Admin and Editor 200 (see [US-03 test evidence](docs/test-evidence/sprint-1/us-03.md)).
 
