@@ -1,4 +1,4 @@
-// T2.02 header checks: the "Listen live" link and the avatar account menu, in Chromium against a mocked API.
+// T2.02 header checks: the "Live radio" link and the avatar account menu, in Chromium against a mocked API.
 // Run from client/: npm run build -w client, then npx vite preview --port 4173 --strictPort,
 // then node e2e/account.cjs (Playwright installed). ACCOUNT_SHOTS=<folder> also saves header screenshots.
 const { chromium } = require("playwright");
@@ -103,14 +103,14 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       await page.close();
     }
 
-    // Logged out: Log in, no avatar; Listen live goes to /radio and is current there.
+    // Logged out: Log in, no avatar; Live radio goes to /radio and is current there.
     for (const width of [1280, 360]) {
       const { page } = await open(browser, { width });
       await page.getByRole("link", { name: "Log in" }).waitFor();
       assert.equal(await page.getByRole("button", { name: /^Account menu/ }).count(), 0);
-      const listen = page.locator(".site-header").getByRole("link", { name: "Listen live", exact: true });
+      const listen = page.locator(".site-header").getByRole("link", { name: "Live radio", exact: true });
       assert.equal(await listen.getAttribute("href"), "/radio");
-      assert.equal(await listen.innerText(), width === 360 ? "Live" : "Listen live");
+      assert.equal(await listen.innerText(), width === 360 ? "Radio" : "Live radio");
       assert.ok(await noOverflow(page), `no horizontal overflow at ${width}`);
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `t2.02-header-loggedout-${width}.png`) });
       await listen.click();
@@ -129,7 +129,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
         const live = document.querySelector(".listen-live").getBoundingClientRect();
         return { dateEnd: date.right, liveStart: live.left };
       });
-      assert.ok(right.dateEnd <= right.liveStart, `date and Live do not overlap (${right.dateEnd}, ${right.liveStart})`);
+      assert.ok(right.dateEnd <= right.liveStart, `date and Radio do not overlap (${right.dateEnd}, ${right.liveStart})`);
       await page.close();
     }
 
@@ -151,7 +151,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       assert.ok(await noOverflow(page), "no horizontal overflow with the menu open");
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "t2.02-menu-admin-360.png") });
 
-      // Keyboard route change: Shift+Tab to Listen live and Enter, with no pointer event.
+      // Keyboard route change: Shift+Tab to Live radio and Enter, with no pointer event.
       await page.keyboard.press("Escape");
       await button.click();
       await button.focus();
@@ -162,7 +162,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       await page.close();
     }
 
-    console.log("Account menu checks passed: avatar, panel, Escape, outside click, route change, reader, logged out, Listen live, checking session at 360 px, 360 px long name, log out");
+    console.log("Account menu checks passed: avatar, panel, Escape, outside click, route change, reader, logged out, Live radio, checking session at 360 px, 360 px long name, log out");
   } finally {
     await browser.close();
   }

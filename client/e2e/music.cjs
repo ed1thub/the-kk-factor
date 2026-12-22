@@ -284,7 +284,7 @@ const checks = {
     const asked = page.waitForRequest("**/api/tracks");
     await p.button("Play").click();
     await asked;
-    await page.getByRole("link", { name: "Listen live" }).click();
+    await page.locator(".site-header").getByRole("link", { name: "Live radio" }).click();
     await page.locator(".radio-hero").click();
     await bar(page).getByRole("button", { name: "Pause Test FM" }).waitFor();
     const answered = page.waitForResponse("**/api/tracks");
@@ -450,7 +450,7 @@ const checks = {
     await p.says("Playing");
     assert.deepEqual(await playing(page), ["audio.test"], "music pauses the radio");
     await bar(page).waitFor({ state: "hidden" });
-    await page.getByRole("link", { name: "Listen live" }).click();
+    await page.locator(".site-header").getByRole("link", { name: "Live radio" }).click();
     await bar(page).getByText("First Song", { exact: true }).waitFor();
     await page.locator(".radio-hero").click();
     await bar(page).getByRole("button", { name: "Pause Test FM" }).waitFor();

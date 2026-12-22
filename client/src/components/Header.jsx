@@ -24,10 +24,10 @@ export default function Header() {
 
         <div className="account-controls">
           {/* Radio entry point: quiet text with a live dot; "Live" only on small screens (CSS). */}
-          <NavLink className="listen-live" to="/radio" aria-label="Listen live">
+          <NavLink className="listen-live" to="/radio" aria-label="Live radio">
             <span className="live-dot" aria-hidden="true" />
-            <span className="listen-long">Listen live</span>
-            <span className="listen-short">Live</span>
+            <span className="listen-long">Live radio</span>
+            <span className="listen-short">Radio</span>
           </NavLink>
 
           {loading ? (
