@@ -36,7 +36,7 @@ From the project proposal:
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
 - Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build, an `npm audit` dependency scan, a Gitleaks secret scan and CodeQL static analysis on every pull request; merges to `main` deploy to Azure staging)
 
-Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio page and player (T2.01 to T2.04) and the music player (T2.06) are in place; Socket.IO (Sprint 3) is added later. This README is updated as each one lands.
+Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio page and player (T2.01 to T2.04), the music player with playlists and playback across pages (T2.06 to T2.08), the CMS (T2.09 to T2.13, T2.26 to T2.28), keyword search (T2.14) and the home page with news, weather and markets (T2.22 to T2.25) are in place; Socket.IO (Sprint 3) is added later. This README is updated as each one lands.
 
 ## Repository structure
 
@@ -62,7 +62,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, T2.05 demo tracks, T2.02 radio page, T2.04 radio reconnect, T2.06 music player, T2.07 background playback, T2.08 playlists, T2.10 CMS API on staging, T2.11 article editor, T2.17 CMS and media integration tests, T2.19 security tests, T2.20 security summary, T2.21 staging regression and axe fixes, T2.26 media upload and T2.27 CMS pop-up |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, T2.05 demo tracks, T2.02 radio page, T2.04 radio reconnect, T2.06 music player, T2.07 background playback, T2.08 playlists, T2.10 CMS API on staging, T2.11 article editor, T2.17 CMS and media integration tests, T2.19 security tests, T2.20 security summary, T2.21 staging regression and axe fixes, T2.14 search, T2.24 markets panel, T2.26 media upload, T2.27 CMS pop-up and T2.28 user and role management |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 | [docs/wireframes/sprint-2.html](docs/wireframes/sprint-2.html) | Low-fidelity clickable wireframes of the radio, music player, home page, Business market panel and CMS screens (T2.18). Download the file and open it in a browser |
 
@@ -124,14 +124,14 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, admin, news, external news, radio, media, tracks, playlists, CMS articles and weather)
-    controllers/    Request handlers (health, auth, admin, news, external news, radio, media and CMS articles; tracks, playlists and weather are handled in their route files)
+    routes/         Route files, mounted under /api (health, auth, admin including user management, news, external news, radio, media, tracks, playlists, CMS articles, weather and markets)
+    controllers/    Request handlers (health, auth, admin, users, news, external news, radio, media and CMS articles; tracks, playlists, weather and markets are handled in their route files)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
-    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track and Playlist)
-    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); song titles (T2.02); CMS article workflow (T2.10); weather client (T2.25); blob storage and media reference/removal services (T2.12)
-    utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
+    models/         Mongoose schemas (User, UserChange, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track and Playlist)
+    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); song titles (T2.02); CMS article workflow (T2.10); weather client (T2.25); blob storage and media reference/removal services (T2.12); market figures from central banks and treasuries (T2.24); user accounts, roles and suspension (T2.28)
+    utils/          JWT tokens, cookies, refresh sessions, login throttling, client IP normalisation, HTML sanitising and news search parameters (T2.14)
   scripts/          One-off scripts such as the database seed
-  integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
+  integration/      Tests against a real MongoDB (and Azurite) run in CI: authentication and security (T1.12/T1.24), CMS, CMS and media, news search (T2.14) and user accounts (T2.28)
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
 ```
@@ -358,7 +358,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (22/12/2026, `main` at `3d94554`, Node 24): locally, `npm test` passes 915 server tests with 20 skipped, across 42 of 48 test suites (the 6 skipped suites need a database or Azurite and run only when their variables are set), and 77 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI on the same commit ([run 51013578199](https://github.com/ed1thub/the-kk-factor/actions/runs/51013578199)) passes 916 server tests with 19 skipped, because it also runs the MongoDB authentication suite (13 cases), and then runs the other integration suites (24 tests passed, 0 skipped). Since T2.17 (20/12/2026) these include `media`, `mediaRemoval` and the Azurite case in `blobStorage`, plus one test that follows an article cover from upload to deletion (`server/integration/cmsMedia.integration.cjs`), with MongoDB and Azurite (`server/docs/media-setup.md`). Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
+Current status (23/12/2026, `main` at `7878e8c`, Node 24.24): locally, `npm test` passes 1,015 server tests with 22 skipped, across 45 of 53 test suites (the 8 skipped suites need a database or Azurite and run only when their variables are set), and 93 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI on the same commit ([run 51127060029](https://github.com/ed1thub/the-kk-factor/actions/runs/51127060029)) passes 1,016 server tests with 21 skipped, because it also runs the MongoDB authentication suite (13 cases), and then runs the other database and Azurite suites: 26 Jest tests in eight suites (music, media references, CMS, media, media removal, blob storage, news search and user accounts; the CMS, news search and user accounts suites each start a script with 55, 6 and 12 cases of its own, which are not added to the 26), then the article cover test from upload to deletion (`server/integration/cmsMedia.integration.cjs`, 7) and the media isolation check (5), with MongoDB and Azurite (`server/docs/media-setup.md`). Browser checks (`client/e2e/`) run in their own workflows. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 and Sprint 2 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 

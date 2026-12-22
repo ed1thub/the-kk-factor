@@ -6,6 +6,8 @@ The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. T
 
 ![Entity relationship diagram](data-model-erd.png)
 
+**Note (23/12/2026, T1.20 audit): the diagram is out of date.** It was drawn in Sprint 1. Section 2 is the current status: Media, Station, Track and Playlist are implemented but drawn as planned; ExternalArticle (T2.22) and UserChange (T2.28) are not drawn; the legend's "Implemented" list stops at T1.13. The diagram needs to be redrawn in `data-model-erd.drawio` and exported again.
+
 *Figure 1: Entity relationship diagram of The KK Factor (source: created by the team).*
 
 Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalArticle (T2.22) or the Station fields added in T2.01 and Media lifecycle fields added in T2.12; the tables in Section 3 are the current model until the diagram is redrawn.
@@ -22,13 +24,13 @@ Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalA
 
 ## 2. Entities
 
-Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 22/12/2026.
+Fifteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 23/12/2026 (UserChange added in T2.28).
 
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |
 | User | Accounts and roles (Admin, Editor, Reader) | O6, FR-01, Section 5 of the requirements | T1.08 (S1) | Implemented (`User.js`) |
 | RefreshSession | Server-side record of each login session, so refresh tokens can be rotated and revoked | FR-01 | T1.09 (S1) | Implemented (`RefreshSession.js`) |
-| UserChange | Record of every account change made by an Admin | FR-01 | T2.28 (S2) | Implemented (`UserChange.js`) |
+| UserChange | Record of every account change made by an Admin | FR-11 | T2.28 (S2) | Implemented (`UserChange.js`) |
 | LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
 | Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
