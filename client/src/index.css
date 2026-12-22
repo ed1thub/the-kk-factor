@@ -665,7 +665,7 @@ input:focus-visible {
   text-transform: none;
 }
 
-/* HEADER TOP LINE (T2.02): "Listen live" and the avatar account menu. */
+/* HEADER TOP LINE (T2.02): "Live radio" and the avatar account menu. */
 
 .listen-live {
   display: inline-flex;
@@ -859,7 +859,7 @@ input:focus-visible {
     display: inline;
   }
 
-  /* Tighter spacing so weather, date, Live and LOG IN share one line at 360 px.
+  /* Tighter spacing so weather, date, Radio and LOG IN share one line at 360 px.
      Prefixed with .utility-bar to win over the weather and auth.css rules that come later. */
   .utility-bar .today,
   .utility-bar .listen-live,
@@ -1260,6 +1260,13 @@ input:focus-visible {
 }
 
 /* TOP STORIES CAROUSEL */
+
+/* Sideways moves are swipes; up, down and pinch stay with the browser. */
+.top-stories-slides {
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+}
 
 /* All slides share one grid cell; the tallest sets the height. */
 .top-stories-text {
