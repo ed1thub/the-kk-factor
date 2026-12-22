@@ -66,7 +66,7 @@ The design work itself is US-02 (Sprint 1): client sign-off on key wireframes, r
 | NFR-05 | Load and scalability (O6) | 200 concurrent users with 95th-percentile response under 500 ms; no high-risk ZAP alerts | US-13 | Sprint 3 |
 | NFR-06 | Accessibility (O5) | WCAG 2.2 AA checks pass; no critical axe issues | US-13 | Sprint 3 |
 | NFR-07 | Operations | HTTPS in production on App Service and Static Web Apps; scheduled backups with a tested restore; admin guide delivered | US-14 | Sprint 3 |
-| NFR-08 | Licensing | Every music track has a recorded licence source | US-06 | Met: both demo tracks record their source page and CC BY 4.0 attribution (TC-06-04, [T2.05 evidence](test-evidence/sprint-2/t2.05-demo-seed.md)) |
+| NFR-08 | Licensing | Every music track has a recorded licence source | US-06 | Met: all ten demo tracks record their source page and CC BY 4.0 attribution (TC-06-04, [T2.05 evidence](test-evidence/sprint-2/t2.05-demo-seed.md)) |
 
 ## 5. User roles and access
 
@@ -143,7 +143,7 @@ What a reader or Editor can use on staging today, and what is missing. The Produ
 | --- | --- | --- |
 | O1 News portal with categories, search and real-time updates | Six categories, portal and Guardian news, breaking news page and ticker, keyword search with category and time filters (US-09, [T2.14](test-evidence/sprint-2/t2.14-article-search.md)) | Real-time updates (US-11, Sprint 3: the ticker does not update by itself); search time across 1,000 articles is measured locally only |
 | O2 Live radio streaming | Station search, featured stations, HTTPS proxy, reconnect, song titles | HLS stations do not play in Firefox |
-| O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, playlists for Readers, two licensed demo tracks | Saving a playlist with a real Reader login on staging is not checked yet ([T2.08](test-evidence/sprint-2/t2.08-playlists.md)) |
+| O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, playlists for Readers, ten licensed demo tracks | Saving a playlist with a real Reader login on staging is not checked yet ([T2.08](test-evidence/sprint-2/t2.08-playlists.md)) |
 | O4 CMS for articles, media and live content schedules | Article editor and list, preview, publish, unpublish, media library with upload | Schedules (US-12, Sprint 3); deleting an article has an API but no button |
 | O5 Responsive UI/UX on all devices | Checked at 360, 768 and 1280 px and on an iPhone 12 | Safari on a Mac, Android for the Sprint 2 pages, and a real screen reader (T3.17) |
 | O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI, Users page for Admins (US-16, [T2.28](test-evidence/sprint-2/t2.28-user-role-management.md)) | User management not tried on staging with real logins and not reviewed by a teammate; security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |
