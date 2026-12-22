@@ -6,7 +6,7 @@ The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. T
 
 ![Entity relationship diagram](data-model-erd.png)
 
-**Note (23/12/2026, T1.20 audit).** `data-model-erd.drawio` was brought up to date on 23/12/2026: Media, Station, Track and Playlist are shown as implemented, User has the suspension fields, Station has the fields added in T2.01, and ExternalArticle (T2.22) and UserChange (T2.28) are added. `data-model-erd.png` has not been exported again yet, so until it is, the image still shows the Sprint 1 state and Section 2 is the current status.
+**Note (23/12/2026, T1.20 audit).** `data-model-erd.png` was exported on 23/12/2026 from the updated `data-model-erd.drawio`.
 
 *Figure 1: Entity relationship diagram of The KK Factor (source: created by the team).*
 
