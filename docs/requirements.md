@@ -2,7 +2,7 @@
 
 The KK Factor: Online News Portal (BN304, Group G1_Mel). Task T1.04 (US-02): requirements validation with the client and backlog refinement.
 
-**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8) 11/12/2026 (Section 7 wireframe note; Section 8 implementation note) and 12/12/2026 (NFR-04 status).
+**Status:** confirmed with the client, Dr Osamah A. Mahdi (Product Owner); recorded 29/11/2026; updated 06/12/2026 (Section 8), 09/12/2026 (NFR-02 and NFR-03 status; a proposed change in Section 8) 11/12/2026 (Section 7 wireframe note; Section 8 implementation note), 12/12/2026 (NFR-04 status) and 22/12/2026 (Section 5 role management and saved articles, Section 8 changes, new Section 9).
 
 This document is the requirements baseline for the project. It traces every requirement to the project proposal and the approved backlog, and records the decisions the client made on the points the proposal left open (Section 6). Design and build tasks start from it, in particular T1.06 (data model), T1.07 (wireframes), T1.13 (news API) and the Sprint 2 and 3 stories.
 
@@ -47,7 +47,7 @@ Nine functional requirements cover the four product objectives (O1 to O4) and au
 | FR-04 | Music player with playlists and background playback | O3 | US-06 | 2 | Playback continues across pages; playlists persist; keyboard-operable |
 | FR-05 | CMS article workflow (draft, preview, publish) | O4 | US-07 | 2 | Draft, preview and publish work end to end; XSS payloads stripped; Editor and Admin only |
 | FR-06 | Media upload and library | O4 | US-08 | 2 | Type and size validated; private Blob Storage with time-limited SAS URLs |
-| FR-07 | Keyword search with filters | O1 | US-09 | 2 | Results in under 1 s across 1,000 articles; filters can be combined |
+| FR-07 | Keyword search with filters | O1 | US-09 | 2 (deferral to Sprint 3 proposed) | Results in under 1 s across 1,000 articles; filters can be combined |
 | FR-08 | Live news streaming: breaking-news ticker and live updates page | O1 | US-11 | 3 | Ticker shown within 2 s of publishing; live updates page with LIVE badge; real-time delivery over HTTPS (Socket.IO long-polling, changed from WSS on 06/12/2026, see Section 8) with automatic reconnection and replay of missed updates |
 | FR-09 | Scheduling of shows, live coverage and articles | O4 | US-12 | 3 | Overlapping slots rejected; scheduled items publish within 1 min |
 
@@ -76,6 +76,12 @@ Reading news needs no account. Logging in adds saved playlists and saved article
 | Reader | Public registration; every new account is a Reader | Everything a visitor can, plus playlists and news articles saved to the account | US-03 is a prerequisite for playlists; US-06: playlists persist; decision Q5 |
 | Editor | Assigned by an Admin | Create, edit, preview and publish articles; upload media | US-07: Editor and Admin only; decisions Q1 and Q6 |
 | Admin | Assigned by an Admin | Everything an Editor can, plus unpublish any article and manage users and roles | O6 role management; public registration can never assign Editor or Admin (OpenAPI contract); decision Q1 |
+
+**Not built yet (22/12/2026).** Three parts of this table are requirements, not working features:
+
+- An Admin cannot manage users or roles in the product. No endpoint or CMS screen exists, and no planned task covers it. Roles are set only by a script for test accounts. It needs a backlog item, because the proposal names role management (O6).
+- Playlists have an API (T2.05) but no screen (T2.08).
+- Saved articles are in the Product Backlog and have no task (Section 7).
 
 Sprint 1 check of these rules (US-03): `GET /api/admin/access` returns 200 for Admin and Editor, 403 for a Reader and 401 without a login.
 
@@ -120,3 +126,19 @@ The five Sprint 1 wireframes cover the public site and login. The CMS screens (U
 | 09/12/2026 | Proposed: current news per category from an external news API (The Guardian Open Platform), read in full on the portal beside the portal's own articles (US-15, T2.22). The portal's own articles and CMS are unchanged. | Product Owner's request at the Sprint 1 Review on 07/12/2026 for news fetched from APIs for each category | Dr Osamah A. Mahdi (Product Owner) at the 14/12/2026 workshop, as reported by the team lead on 15/12/2026 (action A6). T2.22 was built ahead of that confirmation (PRs #76 to #78, merged 09/12/2026), because Dr Mahdi asked to see news fetched per category at the 14/12 workshop |
 | 14/12/2026 | Proposed: US-15 weather widget (Open-Meteo, T2.25), the reader's own rounded location, requested on page load (Melbourne, named, when it is not available). | Sprint 2 weather proposal. On 15/12/2026 the team lead asked for location on load instead of a button, the provider credit in the footer and no on-page privacy note. | Product Owner confirmation pending. |
 | 18/12/2026 | Proposed: now-playing song or programme titles on the radio page, read by the server from the station stream (FR-03 addition); station details shown in the now-playing bar instead of a separate panel; radio reached from a Listen live link in the header and the home page mini player. | Team lead's request on 18/12/2026 after the first radio page (T2.02). | Product Owner confirmation pending. |
+| 14/12/2026 | Proposed: the developing-news strip planned for the home page (T2.23) is removed. The Breaking News page and ticker stay. | Team lead's request on 14/12/2026 ([T2.23 evidence](test-evidence/sprint-2/t2.23-real-news-and-reading.md), request 11). | Product Owner confirmation pending. |
+| 21/12/2026 | Proposed: the music panel is removed from the home page; the menu opens the player. | Team lead's request on 21/12/2026 ([T2.06 evidence](test-evidence/sprint-2/t2.06-music-player.md)). | Product Owner confirmation pending. |
+| 22/12/2026 | Proposed: a Close button on the player bar, which appears after the first play (the wireframe shows it always and has no Close button); the header link reads Live radio; the top stories can be swiped. | Team lead's requests on 22/12/2026 ([T2.07](test-evidence/sprint-2/t2.07-background-playback.md), [T2.02](test-evidence/sprint-2/t2.02-radio-page.md) and [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) evidence). | Product Owner confirmation pending. |
+
+## 9. Status against the proposal objectives (22/12/2026)
+
+What a reader or Editor can use on staging today, and what is missing. The Product Owner accepted US-01 to US-04 on 07/12/2026. No acceptance of a Sprint 2 story is recorded.
+
+| Objective | Working on staging | Missing or open |
+| --- | --- | --- |
+| O1 News portal with categories, search and real-time updates | Six categories, portal and Guardian news, breaking news page and ticker | Search (US-09: not built, the header button says coming soon); real-time updates (US-11, Sprint 3: the ticker does not update by itself) |
+| O2 Live radio streaming | Station search, featured stations, HTTPS proxy, reconnect, song titles | HLS stations do not play in Firefox |
+| O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, two licensed demo tracks | Playlist screen (T2.08) |
+| O4 CMS for articles, media and live content schedules | Article editor and list, preview, publish, unpublish, media library with upload | Schedules (US-12, Sprint 3); deleting an article has an API but no button |
+| O5 Responsive UI/UX on all devices | Checked at 360, 768 and 1280 px and on an iPhone 12 | Safari on a Mac, Android for the Sprint 2 pages, and a real screen reader (T3.17) |
+| O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI | Managing users and roles (no task yet); security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |

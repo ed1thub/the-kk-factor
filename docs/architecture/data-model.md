@@ -22,7 +22,7 @@ Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalA
 
 ## 2. Entities
 
-Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 12/12/2026.
+Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 22/12/2026.
 
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
 | Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Implemented (`Media.js`); upload and listing verified on staging 13/12/2026; deletion route added in T2.13 |
 | Station | Featured radio stations picked by an Admin | O2, FR-03, Q7 | T2.01 (S2) | Implemented (`Station.js`) |
-| Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Implemented (`Track.js`, PR #79); no tracks imported yet |
+| Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Implemented (`Track.js`, PR #79); two CC BY 4.0 demo tracks on staging since 14/12/2026 |
 | Playlist | A Reader's playlists | O3, FR-04, Q5 | T2.05 (S2) | Implemented (`Playlist.js`, PR #79) |
 | SavedArticle | Articles a Reader saves to read later | Q5 (new backlog item) | Sprint 2 or 3, when the client prioritises it | Planned |
 | LiveStory | A developing story with active or closed status | O1, FR-08, Q8 | T3.01 (S3) | Planned |
@@ -272,8 +272,8 @@ Existing legacy records are not migrated automatically by this
 operation.
 
 The server implementation has been verified locally using Node 24,
-DOMPurify 3.5.1 and jsdom 31.3.0. Dependency alignment with T2.11
-and final peer and security reviews remain required before merge.
+DOMPurify 3.5.1 and jsdom 31.3.0. It was merged in PR #84 on
+14/12/2026; T2.11 uses the same sanitiser.
 
 Automatic scheduled publication remains within T3.07.
 
@@ -465,7 +465,7 @@ No story in the plan deletes user accounts. If one is added, its rules are agree
 
 | Point | Settled by |
 | --- | --- |
-| Which Radio Browser fields to keep for featured stations | Spike T1.16 suggests adding `favicon`, `codec`, `hls` and `lastcheckok`; decided in T2.01 |
+| Which Radio Browser fields to keep for featured stations | Settled in T2.01: the four fields spike T1.16 suggested (`favicon`, `codec`, `hls`, `lastcheckok`) are kept (Section 3.7) |
 | Indexes on `Article.image` and `Track.audio` for media deletion checks | When either collection grows large (deletion itself was enabled in T2.13) |
 | Whether keyword search uses a text index (as planned) or Atlas Search | T2.14 |
 | Whether overlap checks also apply between a radio show and a live coverage slot, or only within one kind (this model assumes within one kind) | Confirm with the client before T3.07 |

@@ -1,6 +1,6 @@
 # T2.20: Sprint 2 security test summary (results, defects and evidence)
 
-**Status:** Prepared on 18/12/2026 for the Sprint Review on 28/12/2026, with verified results, open defects and blocked acceptance checks explicitly identified. This is the assigned T2.20 deliverable; it does not declare Sprint 2 accepted. Detailed test execution is in [T2.19](t2.19-security-test-plan.md) and [T2.21](t2.21-staging-regression.md).
+**Status:** Prepared on 18/12/2026 for the Sprint 2 Review (planned for 28/12/2026, a public holiday, so the date is to be confirmed), with verified results, open defects and blocked acceptance checks explicitly identified. This is the assigned T2.20 deliverable; it does not declare Sprint 2 accepted. Detailed test execution is in [T2.19](t2.19-security-test-plan.md) and [T2.21](t2.21-staging-regression.md).
 
 **Scope:** US-10, with related CMS, media storage, music, radio and external-news functionality. See [T2.19 test plan and detailed evidence](t2.19-security-test-plan.md), [requirements](../../requirements.md), [team test plan](../../test-plan.md) and [Definition of Done](../../definition-of-done.md).
 
@@ -79,6 +79,8 @@ For cases needing a deployed mutation, confirm the fixture and cleanup owner fir
 - Remaining: authenticated staging role/CMS integration, controlled deployed upload size/cleanup verification, final regression of integrated radio/player, accessibility defect retests, independent peer review and Product Owner acceptance.
 - Decision: **do not claim Sprint 2 security acceptance or full staging completion yet**. The automated baseline and evidence are ready for reviewers to inspect while the remaining integration dependencies are resolved.
 
+
+**Note (22/12/2026, T1.20 audit):** the music player (T2.06, T2.07) is merged, #92 is closed, and #127 is closed after two clean staging scans. See [T2.21](t2.21-staging-regression.md), Section 7. The text below is as written on 20/12/2026.
 
 ## Post-merge disposition (20/12/2026 Melbourne time)
 
