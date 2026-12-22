@@ -1,4 +1,4 @@
-// T2.06 music player and T2.07 player bar checks in Chromium against a mocked API and mocked audio files.
+// T2.06 music player, T2.07 player bar and T2.08 playlist checks in Chromium against a mocked API and mocked audio files.
 // Run from client/: npm run build -w client, then npx vite preview --port 4173 --strictPort,
 // then node e2e/music.cjs (Playwright and axe-core installed). MUSIC_SHOTS=<folder> also saves screenshots.
 const { chromium } = require("playwright");
@@ -30,7 +30,28 @@ const tracks = (state) => state.list.map((n) => ({
   licence: { name: "CC BY 4.0", sourceUrl: "https://licence.test/song", attribution: `${names[n]} by Test Artist.` },
   audioUrl: state.noUrl ? null : `https://audio.test/${n}?sig=${state.asked}`,
 }));
-const newState = () => ({ list: [1, 2, 3], asked: 0, oldest: 0, noUrl: false, down: false, hold: null });
+const newState = () => ({ list: [1, 2, 3], asked: 0, oldest: 0, noUrl: false, down: false, hold: null, role: null, playlists: [], refuse: 0 });
+
+// The playlist API as server/docs/openapi.yaml describes it: Readers only, no other fields, known tracks.
+function playlistApi(state, request, listId) {
+  const answer = (status, json) => (json ? { status, json } : { status });
+  if (!state.role) return answer(401, { error: "x" });
+  if (state.role !== "reader") return answer(403, { error: "x" });
+  if (state.refuse) return answer(state.refuse, { error: "x" });
+  const method = request.method();
+  if (method === "GET") return answer(200, state.playlists);
+  const at = state.playlists.findIndex((list) => list.id === listId);
+  if (listId && at < 0) return answer(404, { error: "x" });
+  if (method === "DELETE") { state.playlists.splice(at, 1); return answer(204); }
+  const body = request.postDataJSON();
+  assert.ok(Object.keys(body).every((key) => ["name", "tracks"].includes(key)), "only fields in the contract");
+  if ("name" in body) assert.ok(body.name.trim() && body.name.length <= 100);
+  if ("tracks" in body) assert.ok(body.tracks.every((track) => state.list.map(id).includes(track)));
+  if (method === "PATCH") { state.playlists[at] = { ...state.playlists[at], ...body }; return answer(200, state.playlists[at]); }
+  state.made = (state.made ?? 100) + 1;
+  state.playlists.push({ id: id(state.made), tracks: [], ...body });
+  return answer(201, state.playlists.at(-1));
+}
 
 async function open(browser, state, { width = 1280, route = "/music", ...options } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, ...options });
@@ -62,6 +83,10 @@ async function open(browser, state, { width = 1280, route = "/music", ...options
     if (pathname === "/api/radio/stations/featured") {
       return request.fulfill({ json: { items: [{ id: "00000000-0000-4000-8000-000000000001", name: "Test FM", streamUrl: "https://stream.test/1", proxyStreamUrl: null, homepage: null, favicon: null, countryCode: "AU", tags: ["jazz"], hls: false }] } });
     }
+    if (pathname === "/api/auth/me" && state.role) {
+      return request.fulfill({ json: { user: { id: id(9), name: "Test Reader", email: "reader@example.com", role: state.role } } });
+    }
+    if (pathname.startsWith("/api/playlists")) return request.fulfill(playlistApi(state, request.request(), pathname.split("/")[3]));
     if (pathname === "/api/weather") return request.fulfill({ status: 503, json: { error: "x" } });
     return request.fulfill({ status: pathname.includes("/auth/") ? 401 : 200, json: [] });
   });
@@ -70,11 +95,14 @@ async function open(browser, state, { width = 1280, route = "/music", ...options
 }
 
 const axeSource = fs.readFileSync(require.resolve("axe-core"), "utf8");
-async function scan(page, label) {
+async function scan(page, label, exclude = []) {
+  // Half-faded text has too little contrast for axe, so every fade ends first. The turning record never ends.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations()
+    .filter((a) => a.playState === "running" && a.effect.getTiming().iterations !== Infinity).map((a) => a.finished)));
   await page.evaluate(axeSource);
-  const found = await page.evaluate(async () => (await window.axe.run(document, {
+  const found = await page.evaluate(async (skip) => (await window.axe.run({ exclude: skip }, {
     runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
-  })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(", ")}`));
+  })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(", ")}`), exclude);
   assert.deepEqual(found, [], label);
 }
 
@@ -93,6 +121,28 @@ function parts(page) {
     until: (test) => page.waitForFunction(`(() => { const a = document.querySelector("audio"); return ${test}; })()`),
   };
 }
+
+// Short names for the parts of the playlist panel.
+function playlists(page) {
+  const panel = page.getByRole("region", { name: "Playlists" });
+  const button = (name) => panel.getByRole("button", { name, exact: true });
+  return {
+    panel,
+    button,
+    field: (name) => panel.getByLabel(name, { exact: true }),
+    says: (text) => panel.getByRole("status").filter({ hasText: text }).waitFor(),
+    names: () => panel.locator("h3").allTextContents(),
+    tracks: () => panel.locator("details[open] .playlist-tracks .music-pick-text").allTextContents(),
+    show: (name) => panel.locator("summary", { hasText: name }).click(),
+    async save(track, target, name) {
+      await panel.getByLabel("Track", { exact: true }).selectOption(track);
+      await panel.getByLabel("Playlist", { exact: true }).selectOption(target);
+      if (name) await panel.getByLabel("Playlist name", { exact: true }).fill(name);
+      await button("Save to playlist").click();
+    },
+  };
+}
+const focused = (page) => page.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent);
 
 const bar = (page) => page.getByRole("region", { name: "Now playing" });
 const toMusic = async (page) => {
@@ -512,7 +562,6 @@ const checks = {
         } else await page.locator(".radio-panel").getByRole("button", { name: "Play Test FM" }).click();
         await bar(page).getByRole("button", { name: /^Pause / }).waitFor();
         await page.getByRole("heading", { name: "Markets" }).waitFor();
-        await page.waitForFunction(() => ["home-grid", "now-playing"].every((name) => getComputedStyle(document.querySelector(`.${name}`)).opacity === "1"));
         const label = `${source} bar at ${width}`;
         await scan(page, label);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${label}: no sideways scroll`);
@@ -624,6 +673,144 @@ const checks = {
         assert.deepEqual(seen.animated, ["opacity", "transform"]);
         assert.ok(seen.endless.includes("music-turn"), "the record turns while music plays");
       }
+      await page.close();
+    }
+  },
+
+  async "playlists: create, add, reorder, remove, rename, delete"(browser) {
+    const state = { ...newState(), role: "reader" };
+    const page = await open(browser, state);
+    const l = playlists(page);
+    await l.save(names[1], "New playlist", "  Morning  ");
+    await l.says('"First Song" saved to "Morning".');
+    assert.equal(await focused(page), "Save to playlist", "focus is not lost with the name field");
+    await l.save(names[2], "Morning");
+    await l.says('"Second Song" saved to "Morning".');
+    await l.save(names[3], "Morning");
+    await l.says('"Short Song" saved to "Morning".');
+    await l.save(names[3], "Morning");
+    await l.says('"Short Song" is already in "Morning".');
+    assert.deepEqual(state.playlists, [{ id: id(101), name: "Morning", tracks: [id(1), id(2), id(3)] }]);
+
+    // Reorder by keyboard: the focus stays on the pressed button, also at the end of the list.
+    await l.show("Morning");
+    await l.button("Move First Song down").focus();
+    await page.keyboard.press("Enter");
+    await l.says('"First Song" is now 2 of 3.');
+    await page.keyboard.press("Enter");
+    await l.says('"First Song" is now 3 of 3.');
+    assert.equal(await focused(page), "Move First Song down");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await l.tracks(), [names[2], names[3], names[1]]);
+    await l.button("Move Short Song up").click();
+    await l.says('"Short Song" is now 1 of 3.');
+    assert.deepEqual(state.playlists[0].tracks, [id(3), id(2), id(1)]);
+
+    // TC-06-02: a new visit shows the same list in the same order.
+    await page.reload();
+    await l.show("Morning");
+    assert.deepEqual(await l.tracks(), [names[3], names[2], names[1]]);
+
+    await l.button("Remove Second Song from Morning").click();
+    await l.says('"Second Song" removed from "Morning".');
+    assert.equal(await focused(page), "Remove First Song from Morning");
+    assert.deepEqual(await l.tracks(), [names[3], names[1]]);
+
+    await l.button("Rename Morning").click();
+    await l.field("New name").fill("   ");
+    await page.keyboard.press("Enter");
+    await l.says("Give the playlist a name.");
+    await l.field("New name").fill("Evening");
+    await page.keyboard.press("Enter");
+    await l.says('Renamed to "Evening".');
+    assert.deepEqual(await l.names(), ["Evening"]);
+    assert.equal(await focused(page), "Rename Evening");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    assert.equal(await l.field("New name").count(), 0, "Escape cancels");
+
+    await l.button("Delete Evening").click();
+    assert.equal(await focused(page), "Cancel", "Enter twice deletes nothing");
+    await page.keyboard.press("Enter");
+    assert.equal(state.playlists.length, 1);
+    await l.button("Delete Evening").click();
+    await l.button("Delete playlist").click();
+    await l.says('"Evening" deleted.');
+    assert.deepEqual([await l.names(), state.playlists], [[], []]);
+    await l.field("Playlist name").waitFor();
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  },
+
+  async "playlists: play one, then all music again"(browser) {
+    const state = { ...newState(), role: "reader", playlists: [{ id: id(50), name: "Two", tracks: [id(3), id(2), id(3)] }, { id: id(51), name: "Empty", tracks: [] }] };
+    const page = await open(browser, state);
+    const p = parts(page);
+    const l = playlists(page);
+    await l.show("Two");
+    await l.button("Play Two").click();
+    await p.title(3);
+    await p.says("Playing");
+    assert.deepEqual(await p.queue(), [names[3], names[2]], "a track that is twice in the list is queued once");
+    await p.title(2); // the short song ends and the next one starts
+    await p.button("Shuffle").click();
+    await p.button("Shuffle").click();
+    assert.deepEqual(await p.queue(), [names[3], names[2]], "shuffle off brings the playlist order back");
+    await p.button("Show all music").click();
+    assert.deepEqual(await p.queue(), Object.values(names));
+    assert.ok(await page.evaluate(() => document.activeElement.matches(".music-queue .music-pick")), "focus is not lost");
+    await p.title(2);
+    await p.says("Playing");
+    assert.equal(await p.button("Show all music").count(), 0);
+    await l.show("Empty");
+    await l.panel.getByText("No tracks in this playlist yet.").waitFor();
+    assert.equal(await l.button("Play Empty").count(), 0);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  },
+
+  async "playlists: who sees what, and failures"(browser) {
+    const visitor = await open(browser, newState());
+    await playlists(visitor).panel.getByRole("link", { name: "Log in" }).click();
+    await visitor.waitForURL("**/login");
+    await visitor.close();
+
+    const editor = await open(browser, { ...newState(), role: "editor" });
+    await playlists(editor).panel.getByText("Playlists are for Reader accounts.").waitFor();
+    assert.equal(await playlists(editor).panel.getByRole("button").count(), 0);
+    await editor.close();
+
+    const state = { ...newState(), role: "reader", refuse: 500, playlists: [{ id: id(50), name: "Two", tracks: [id(1), id(2)] }] };
+    const page = await open(browser, state);
+    const l = playlists(page);
+    await l.panel.getByRole("alert").filter({ hasText: "Your playlists could not be loaded." }).waitFor();
+    state.refuse = 0;
+    await l.button("Try again").click();
+    await l.show("Two");
+    state.refuse = 401;
+    await l.button("Move First Song down").click();
+    await l.says("Your session has ended.");
+    assert.deepEqual(await l.tracks(), [names[1], names[2]], "a refused change is not shown as done");
+    state.refuse = 0;
+    await l.button("Move First Song down").click();
+    await l.says('"First Song" is now 2 of 2.');
+    await page.close();
+  },
+
+  async "playlists: layouts and axe"(browser) {
+    for (const width of [360, 768, 1280]) {
+      const state = { ...newState(), role: "reader", playlists: [{ id: id(50), name: "Morning", tracks: [id(1), id(2), id(3)] }, { id: id(51), name: "W".repeat(100), tracks: [] }] };
+      const page = await open(browser, state, { width, reducedMotion: "reduce" });
+      const l = playlists(page);
+      await l.show("Morning");
+      await l.button("Rename Morning").click();
+      await l.show("WWW");
+      await l.button(`Delete ${"W".repeat(100)}`).click();
+      await page.mouse.move(0, 0);
+      // The header's account button (T2.02) shows initials and is named in full, which axe reports.
+      await scan(page, `playlists at ${width}`, ["button.account-avatar"]);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `playlists: no sideways scroll at ${width}`);
+      if (process.env.MUSIC_SHOTS) await page.screenshot({ path: path.join(process.env.MUSIC_SHOTS, `t2.08-playlists-${width}.png`), fullPage: true });
       await page.close();
     }
   },

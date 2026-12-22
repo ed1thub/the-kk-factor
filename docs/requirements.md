@@ -77,10 +77,9 @@ Reading news needs no account. Logging in adds saved playlists and saved article
 | Editor | Assigned by an Admin | Create, edit, preview and publish articles; upload media | US-07: Editor and Admin only; decisions Q1 and Q6 |
 | Admin | Assigned by an Admin | Everything an Editor can, plus unpublish any article and manage users and roles | O6 role management; public registration can never assign Editor or Admin (OpenAPI contract); decision Q1 |
 
-**Not built yet (22/12/2026).** Three parts of this table are requirements, not working features:
+**Not built yet (22/12/2026).** Two parts of this table are requirements, not working features:
 
-- An Admin cannot manage users or roles in the product. No endpoint or CMS screen exists, and no planned task covers it. Roles are set only by a script for test accounts. It needs a backlog item, because the proposal names role management (O6).
-- Playlists have an API (T2.05) but no screen (T2.08).
+- An Admin cannot manage users or roles in the product. No endpoint or CMS screen exists, and no planned task covers it. Roles are set only by a script for test accounts. The proposal names role management (O6), so it is in the Product Backlog as US-16 (Jira SCRUM-80), for the Product Owner to prioritise.
 - Saved articles are in the Product Backlog and have no task (Section 7).
 
 Sprint 1 check of these rules (US-03): `GET /api/admin/access` returns 200 for Admin and Editor, 403 for a Reader and 401 without a login.
@@ -129,6 +128,7 @@ The five Sprint 1 wireframes cover the public site and login. The CMS screens (U
 | 14/12/2026 | Proposed: the developing-news strip planned for the home page (T2.23) is removed. The Breaking News page and ticker stay. | Team lead's request on 14/12/2026 ([T2.23 evidence](test-evidence/sprint-2/t2.23-real-news-and-reading.md), request 11). | Product Owner confirmation pending. |
 | 21/12/2026 | Proposed: the music panel is removed from the home page; the menu opens the player. | Team lead's request on 21/12/2026 ([T2.06 evidence](test-evidence/sprint-2/t2.06-music-player.md)). | Product Owner confirmation pending. |
 | 22/12/2026 | Proposed: a Close button on the player bar, which appears after the first play (the wireframe shows it always and has no Close button); the header link reads Live radio; the top stories can be swiped. | Team lead's requests on 22/12/2026 ([T2.07](test-evidence/sprint-2/t2.07-background-playback.md), [T2.02](test-evidence/sprint-2/t2.02-radio-page.md) and [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) evidence). | Product Owner confirmation pending. |
+| 22/12/2026 | Proposed: the playlist screen (T2.08) stays in Sprint 2 instead of moving to Sprint 3; the panel adds rename, delete, reorder and remove, and a choice of track and playlist, to the wireframe's Save to playlist button. | Team lead's request on 22/12/2026 ([T2.08 evidence](test-evidence/sprint-2/t2.08-playlists.md)). | Product Owner confirmation pending. |
 
 ## 9. Status against the proposal objectives (22/12/2026)
 
@@ -138,7 +138,7 @@ What a reader or Editor can use on staging today, and what is missing. The Produ
 | --- | --- | --- |
 | O1 News portal with categories, search and real-time updates | Six categories, portal and Guardian news, breaking news page and ticker | Search (US-09: not built, the header button says coming soon); real-time updates (US-11, Sprint 3: the ticker does not update by itself) |
 | O2 Live radio streaming | Station search, featured stations, HTTPS proxy, reconnect, song titles | HLS stations do not play in Firefox |
-| O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, two licensed demo tracks | Playlist screen (T2.08) |
+| O3 Music player with playlists, audio controls and background playback | Player, queue, shuffle, repeat, playback across pages, two licensed demo tracks | Playlist screen: built and checked locally, not on staging yet ([T2.08](test-evidence/sprint-2/t2.08-playlists.md)) |
 | O4 CMS for articles, media and live content schedules | Article editor and list, preview, publish, unpublish, media library with upload | Schedules (US-12, Sprint 3); deleting an article has an API but no button |
 | O5 Responsive UI/UX on all devices | Checked at 360, 768 and 1280 px and on an iPhone 12 | Safari on a Mac, Android for the Sprint 2 pages, and a real screen reader (T3.17) |
-| O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI | Managing users and roles (no task yet); security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |
+| O6 Scalability and security, with authentication and role management | Login, three roles enforced on the server, security headers, rate limits, scans in CI | Managing users and roles (US-16, in the backlog, no task yet); security event logging (ST16); load test and ZAP scan (US-13, Sprint 3) |
