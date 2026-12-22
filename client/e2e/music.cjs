@@ -389,7 +389,8 @@ const checks = {
     await toHome(page);
     await bar(page).getByText("Second Song", { exact: true }).waitFor();
     await bar(page).getByText("Music · Test Artist").waitFor();
-    await page.getByRole("link", { name: "Business", exact: true }).first().click();
+    // Not the link in the menu drawer, which is still sliding out.
+    await page.locator(".category-nav").getByRole("link", { name: "Business", exact: true }).click();
     await page.waitForURL("**/category/business");
     const at = await p.audio("a.currentTime");
     await page.waitForFunction((from) => document.querySelector("audio").currentTime > from, at);
