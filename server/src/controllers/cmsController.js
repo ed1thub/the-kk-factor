@@ -37,7 +37,9 @@ function toCmsArticleResponse(article) {
           id: String(article.author._id),
           name: article.author.name,
         }
-      : null,
+      : article.authorName
+        ? { id: null, name: article.authorName } // the account was deleted (T2.28)
+        : null,
     status: article.status,
     lastEditedBy: article.lastEditedBy
       ? String(article.lastEditedBy)
@@ -149,4 +151,6 @@ module.exports = {
   listCmsArticles,
   getCmsArticle,
   toCmsArticleResponse,
+  buildPagination,
+  escapeRegex,
 }

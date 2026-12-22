@@ -33,6 +33,24 @@ const userSchema = new mongoose.Schema(
       default: 'reader',
       required: true,
     },
+
+    // A suspended account cannot log in (T2.28). No end date means until an Admin lifts it.
+    suspendedAt: {
+      type: Date,
+      default: null,
+    },
+
+    suspendedUntil: {
+      type: Date,
+      default: null,
+    },
+
+    // Changed whenever another Admin loses access, so that two such changes cannot run at once
+    // (services/userAccounts.js, T2.28). Never returned.
+    adminVersion: {
+      type: Number,
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -55,6 +73,16 @@ userSchema.statics.hashPassword = async function (password) {
 // Compare a login password with the stored bcrypt hash.
 userSchema.methods.comparePassword = async function (password) {
   return bcrypt.compare(password, this.passwordHash)
+}
+
+// A suspension with an end date stops by itself; nothing has to clear it.
+userSchema.statics.isSuspended = function ({ suspendedAt, suspendedUntil }) {
+  return Boolean(suspendedAt) && (!suspendedUntil || suspendedUntil > new Date())
+}
+
+// The same rule as a filter: accounts that are not suspended now.
+userSchema.statics.activeFilter = function () {
+  return { $or: [{ suspendedAt: null }, { suspendedUntil: { $ne: null, $lte: new Date() } }] }
 }
 
 // Return only the public user information defined in OpenAPI.

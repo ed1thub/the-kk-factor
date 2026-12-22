@@ -18,6 +18,7 @@ async function authRequest(path, method = "POST", data) {
     );
 
     error.status = response.status;
+    error.suspendedUntil = result.suspendedUntil; // only for a suspended account (T2.28)
     error.retryAfter =
       Number(response.headers.get("Retry-After")) || 0;
 

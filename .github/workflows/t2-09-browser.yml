@@ -35,3 +35,4 @@ jobs:
           NODE_PATH=/tmp/cms-browser/node_modules node e2e/music.cjs
           NODE_PATH=/tmp/cms-browser/node_modules node e2e/markets.cjs
           NODE_PATH=/tmp/cms-browser/node_modules node e2e/search.cjs
+          NODE_PATH=/tmp/cms-browser/node_modules node e2e/users.cjs
