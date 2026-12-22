@@ -73,7 +73,7 @@ export default function Header() {
             maxLength={100}
             required
           />
-          <button type="submit" aria-label="Search">
+          <button type="submit" aria-label="Search news">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <circle cx="11" cy="11" r="6.5" />
               <path d="m16 16 4.5 4.5" />
