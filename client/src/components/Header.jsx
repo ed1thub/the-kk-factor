@@ -19,15 +19,16 @@ export default function Header() {
 
         <span className="today">
           <span className="today-weekday">{today.toLocaleDateString("en-AU", { weekday: "long" })}</span>{" "}
-          {today.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}
+          {today.toLocaleDateString("en-AU", { day: "numeric", month: "long" })}
+          <span className="today-year"> {today.getFullYear()}</span>
         </span>
 
         <div className="account-controls">
-          {/* Radio entry point: quiet text with a live dot; "Live" only on small screens (CSS). */}
-          <NavLink className="listen-live" to="/radio" aria-label="Listen live">
+          {/* Radio entry point: quiet text with a live dot; "Radio" only on small screens (CSS). */}
+          <NavLink className="listen-live" to="/radio" aria-label="Live radio">
             <span className="live-dot" aria-hidden="true" />
-            <span className="listen-long">Listen live</span>
-            <span className="listen-short">Live</span>
+            <span className="listen-long">Live radio</span>
+            <span className="listen-short">Radio</span>
           </NavLink>
 
           {loading ? (
