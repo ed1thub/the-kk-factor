@@ -10,6 +10,7 @@ const SHOTS = process.env.ACCOUNT_SHOTS;
 
 async function open(browser, { width = 1280, role = null, name = "KK Staging Admin", holdSession = false } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
+  await page.clock.setFixedTime(new Date("2026-09-30T12:00:00")); // the longest date
   const calls = { logout: 0 };
   let signedIn = Boolean(role);
   await page.route("**/*", (route) => {
@@ -112,6 +113,9 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       assert.equal(await listen.getAttribute("href"), "/radio");
       assert.equal(await listen.innerText(), width === 360 ? "Radio" : "Live radio");
       assert.ok(await noOverflow(page), `no horizontal overflow at ${width}`);
+      await page.getByText("Melbourne").waitFor();
+      const gap = await page.evaluate(() => document.querySelector(".listen-live").getBoundingClientRect().left - document.querySelector(".today").getBoundingClientRect().right);
+      assert.ok(gap >= 4, `room between the date and the radio link at ${width} (${gap})`);
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `t2.02-header-loggedout-${width}.png`) });
       await listen.click();
       await page.waitForURL(`${BASE}/radio`);

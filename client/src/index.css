@@ -849,6 +849,13 @@ input:focus-visible {
   margin: 4px 10px 6px;
 }
 
+/* A long date ("30 September 2026") would run into the radio link. */
+@media (max-width: 380px) {
+  .today-year {
+    display: none;
+  }
+}
+
 @media (max-width: 650px) {
   .listen-long,
   .today-weekday {
