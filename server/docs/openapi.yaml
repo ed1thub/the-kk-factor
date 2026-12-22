@@ -92,6 +92,45 @@ paths:
         '503':
           description: Weather provider unavailable
 
+  /markets:
+    get:
+      summary: Daily exchange rates or 10-year government bond yields
+      description: >-
+        Figures from central banks and treasuries, one per business day. The API refreshes each
+        source at most every 6 hours, or every 15 minutes after a failure.
+      operationId: getMarkets
+      parameters:
+        - name: group
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [fx, rates]
+      responses:
+        '200':
+          description: >-
+            Always five rows in a fixed order. A row whose source has no figures has a null value
+            and no points.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [group, rows]
+                properties:
+                  group:
+                    type: string
+                    enum: [fx, rates]
+                  rows:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketRow'
+        '400':
+          description: Missing or unknown group
+        '429':
+          description: Too many requests
+        '503':
+          description: No source has figures
+
 
   /health:
     get:
@@ -1908,6 +1947,59 @@ components:
         Only the SHA-256 token hash, not the raw token, is stored in MongoDB.
 
   schemas:
+    MarketRow:
+      type: object
+      required: [id, symbol, name, source, value, change, changePercent, asOf, stale, points]
+      properties:
+        id:
+          type: string
+          example: us-10-year
+        symbol:
+          type: string
+          example: US10Y
+          description: Short label for the first line of the row, not a ticker of any exchange
+        name:
+          type: string
+          example: U.S. 10 YR
+        source:
+          type: object
+          required: [name, url]
+          properties:
+            name:
+              type: string
+            url:
+              type: string
+              format: uri
+        value:
+          type: number
+          nullable: true
+        change:
+          type: number
+          nullable: true
+          description: Change from the previous published figure
+        changePercent:
+          type: number
+          nullable: true
+        asOf:
+          type: string
+          format: date
+          nullable: true
+          description: Date of the newest figure, set by the publisher
+        stale:
+          type: boolean
+          description: The last refresh is overdue, so a newer figure may exist
+        points:
+          type: array
+          description: Up to 10 years of figures, oldest first. Daily for the newest 400 days, one a week before that
+          items:
+            type: object
+            required: [date, value]
+            properties:
+              date:
+                type: string
+                format: date
+              value:
+                type: number
     TrackCreate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"required":["title","artist","audio","licence"]}
     TrackUpdate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"minProperties":1}
     Track: {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}},"audioUrl":{"type":"string","nullable":true,"format":"uri"}}}

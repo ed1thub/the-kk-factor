@@ -3,6 +3,7 @@ const env = require('./config/env')
 const { connectDatabase } = require('./config/db')
 const { validateJwtSecrets } = require('./utils/tokens')
 const { warmUp } = require('./services/blobStorage')
+const { warmUpMarkets } = require('./services/marketSources')
 const { startExternalNewsSchedule } = require('./services/externalNewsRefresh')
 
 async function start() {
@@ -16,6 +17,9 @@ async function start() {
 
   // Not awaited: the API must start even when media storage is down.
   warmUp()
+
+  // Currencies and yields for the home page (T2.24), so the first reader does not wait.
+  warmUpMarkets()
 
   // External headlines (T2.22): starts only when GUARDIAN_API_KEY is set.
   startExternalNewsSchedule()

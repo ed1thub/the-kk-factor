@@ -316,19 +316,6 @@ article:hover .article-image img {
 
 /* MUSIC */
 
-.music-panel {
-  margin-top: 25px;
-  padding-top: 15px;
-  border-top: 3px double var(--ink);
-}
-
-.music-panel h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 35px;
-  font-weight: 400;
-}
-
 /* FOOTER */
 
 .site-footer {
@@ -347,15 +334,34 @@ article:hover .article-image img {
 .site-credits {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 4px 20px;
   margin: 0;
   color: var(--muted);
+  text-align: center;
 }
 
 .site-credits a {
   display: inline-block;
   padding-block: 5px; /* 24 px tall tap target (WCAG 2.5.8) */
   text-underline-offset: 2px;
+}
+
+.market-credits {
+  flex-basis: 100%; /* second line */
+  line-height: 24px; /* every line as tall as a link, so wrapped lines are even */
+  text-wrap: balance;
+}
+
+.market-credits a { padding-block: 0; }
+.market-credits span { white-space: nowrap; } /* a phone wraps between the names */
+
+@media (min-width: 901px) {
+  /* Equal side columns: the credits are in the middle of the page, the name and tagline at the two ends. */
+  .site-footer { display: grid; grid-template-columns: 104px 1fr 104px; column-gap: 4px; }
+  .site-footer > span { text-align: right; }
+  .site-footer > strong,
+  .site-footer > span { white-space: nowrap; }
 }
 
 @media (max-width: 900px) {
@@ -380,14 +386,6 @@ article:hover .article-image img {
 
 .home-grid {
   animation: reveal 550ms var(--ease-out) both;
-}
-
-/* TABLET */
-
-@media (max-width: 1000px) {
-  .music-panel {
-    margin-top: 0;
-  }
 }
 
 /* MOBILE */

@@ -1,0 +1,217 @@
+/* Today's Markets on the home page (T2.24). The side column is about 211 px wide on a small
+   desktop window, so the layout follows the panel's own width, not the window's. */
+
+.markets-panel {
+  --market-up: #067a67;
+  --market-down: #c9202f;
+  --market-line: #0274b6;
+  container-type: inline-size;
+  padding-top: 15px;
+  border-top: 3px double var(--ink);
+}
+
+.markets-panel h2 {
+  margin: 0 0 10px;
+  font-family: var(--sans);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.markets-panel button {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.markets-panel button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.markets-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.markets-tabs button {
+  min-height: 34px;
+  padding: 0 5px;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.markets-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--market-line);
+  color: #02639c;
+}
+
+/* US, EUROPE and ASIA are TradingView's widget. FX and RATES below copy its sizes, font and colours
+   (measured on 22/12/2026), so the five tabs look the same. Green and red are a little darker than
+   TradingView's, which are too light for WCAG AA. */
+.markets-body { position: relative; height: 480px; }
+/* All three frames stay loaded on top of each other. Hidden ones keep their size, so their charts are ready. */
+.markets-index { position: absolute; inset: 0; }
+.markets-index.is-hidden { visibility: hidden; }
+.markets-widget { display: block; width: 100%; height: 480px; border: 0; }
+.markets-logo-link { position: absolute; right: 0; bottom: 0; width: 46px; height: 42px; }
+.markets-message { margin: 0; padding: 24px 0; }
+
+.markets-chart,
+.markets-ranges,
+.markets-rows {
+  font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
+}
+
+.markets-chart {
+  height: 139px;
+  margin: 0;
+  padding: 0 10px;
+}
+
+.markets-chart svg { display: block; width: 100%; height: 108px; overflow: visible; }
+
+.markets-chart polyline {
+  fill: none;
+  stroke: var(--market-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.markets-dates { position: relative; height: 31px; }
+
+.markets-dates span {
+  position: absolute;
+  top: 1px;
+  transform: translateX(-50%);
+  color: #333333;
+  font-size: 12px;
+}
+
+.markets-empty { display: grid; place-content: center; color: var(--muted); font-size: 13px; }
+
+.markets-ranges { display: flex; gap: 4px; padding-left: 8px; }
+
+.markets-panel .markets-ranges button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.markets-panel .markets-ranges button[aria-pressed="true"] { background: #f0f0f0; }
+
+.markets-rows { margin: 11px 0 0; padding: 0 7px 0 8px; list-style: none; }
+.markets-rows li { position: relative; }
+
+.markets-rows li:not(:last-child)::after {
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  left: 8px;
+  border-bottom: 1px solid #f0f0f0;
+  content: "";
+}
+
+.markets-panel .markets-row {
+  display: grid;
+  grid-template: 24px 19px / 1fr auto;
+  align-content: center;
+  column-gap: 8px;
+  width: 100%;
+  height: 60px;
+  padding: 0 10px 0 16px;
+  border-radius: 6px;
+  color: #000000;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.markets-panel .markets-row[aria-pressed="true"] { background: #f7f7f5; }
+
+@media (hover: hover) {
+  .markets-panel .markets-row:hover { background: #f0f0f0; }
+}
+
+.markets-symbol,
+.markets-value { font-size: 16px; line-height: 24px; }
+
+/* Sizes from the widget. Purple and grey are darker than its own, for contrast. */
+.markets-mark {
+  display: inline-block;
+  position: relative;
+  height: 24px;
+  padding: 0 1px;
+  color: #8e24aa;
+  font-size: 10px;
+  line-height: 16px;
+  vertical-align: top;
+}
+
+.markets-mark.is-dot { width: 8px; padding: 0; }
+
+.markets-mark.is-dot::before {
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #858585;
+  content: "";
+}
+
+.markets-tip {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  bottom: 22px;
+  left: -24px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  background: #222222;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.markets-tip::after {
+  position: absolute;
+  top: 100%;
+  left: 24px;
+  border: 4px solid transparent;
+  border-top-color: #222222;
+  content: "";
+}
+
+.markets-mark:hover .markets-tip,
+.markets-row:focus-visible .markets-tip { display: block; }
+.tips-off .markets-mark .markets-tip { display: none; }
+
+/* With the keyboard both show at once: E above the row, the dot below its symbol. */
+.markets-row:focus-visible .is-dot .markets-tip { top: 26px; bottom: auto; }
+.markets-row:focus-visible .is-dot .markets-tip::after { top: -8px; transform: rotate(180deg); }
+
+.markets-name,
+.markets-change { color: #6b6b6b; font-size: 13px; line-height: 19px; }
+
+.markets-value,
+.markets-change { text-align: right; }
+
+.markets-change span + span { margin-left: 4px; }
+.markets-change.up { color: var(--market-up); }
+.markets-change.down { color: var(--market-down); }
+
+/* Narrow side column on a small desktop window. */
+@container (max-width: 259px) {
+  .markets-tabs button { padding: 0 2px; font-size: 11px; }
+  .markets-ranges { gap: 0; padding-left: 0; }
+  .markets-panel .markets-ranges button { padding: 0 10px; }
+  .markets-rows { padding: 0; }
+  .markets-panel .markets-row { padding: 0 6px; column-gap: 4px; }
+}
