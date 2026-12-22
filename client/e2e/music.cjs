@@ -95,14 +95,14 @@ async function open(browser, state, { width = 1280, route = "/music", ...options
 }
 
 const axeSource = fs.readFileSync(require.resolve("axe-core"), "utf8");
-async function scan(page, label, exclude = []) {
+async function scan(page, label) {
   // Half-faded text has too little contrast for axe, so every fade ends first. The turning record never ends.
   await page.evaluate(() => Promise.allSettled(document.getAnimations()
     .filter((a) => a.playState === "running" && a.effect.getTiming().iterations !== Infinity).map((a) => a.finished)));
   await page.evaluate(axeSource);
-  const found = await page.evaluate(async (skip) => (await window.axe.run({ exclude: skip }, {
+  const found = await page.evaluate(async () => (await window.axe.run(document, {
     runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
-  })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(", ")}`), exclude);
+  })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(", ")}`));
   assert.deepEqual(found, [], label);
 }
 
@@ -807,8 +807,7 @@ const checks = {
       await l.show("WWW");
       await l.button(`Delete ${"W".repeat(100)}`).click();
       await page.mouse.move(0, 0);
-      // The header's account button (T2.02) shows initials and is named in full, which axe reports.
-      await scan(page, `playlists at ${width}`, ["button.account-avatar"]);
+      await scan(page, `playlists at ${width}`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `playlists: no sideways scroll at ${width}`);
       if (process.env.MUSIC_SHOTS) await page.screenshot({ path: path.join(process.env.MUSIC_SHOTS, `t2.08-playlists-${width}.png`), fullPage: true });
       await page.close();
