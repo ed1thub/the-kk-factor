@@ -47,7 +47,7 @@ portal (T1.22), extended as Sprint 2 endpoints are implemented.
 | POST /api/admin/articles/{id}/unpublish, DELETE /api/admin/articles/{id} | T2.10 | Implemented (Admin only) |
 | GET /api/tracks, GET /api/tracks/{id} | T2.05 | Implemented (public) |
 | POST /api/tracks, PATCH and DELETE /api/tracks/{id} | T2.05 | Implemented (Admin only) |
-| GET, POST /api/playlists; GET, PATCH, DELETE /api/playlists/{id} | T2.05 | Implemented (Reader only, own playlists); no playlist screen yet (T2.08) |
+| GET, POST /api/playlists; GET, PATCH, DELETE /api/playlists/{id} | T2.05 | Implemented (Reader only, own playlists); used by the music page (T2.08) |
 | GET /api/weather | T2.25 | Implemented |
 | POST /api/media | T2.12 | Implemented (Admin/Editor) |
 | GET /api/media | T2.12 | Implemented (Admin/Editor) |

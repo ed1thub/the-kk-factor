@@ -14,7 +14,8 @@ export function useMusicPlayer() {
   const loadRef = useRef(0) // goes up on every new load, pause or exit, so a late answer is dropped
   const refreshedRef = useRef(false) // fresh URLs were already asked for since it last played
   const startAtRef = useRef(0) // where to start once the audio knows its length
-  const [tracks, setTracks] = useState([]) // API order, restored when shuffle goes off
+  const [tracks, setTracks] = useState([]) // all music, API order
+  const [order, setOrder] = useState([]) // all music or one playlist, restored when shuffle goes off
   const [queue, setQueue] = useState([]) // play order
   const [track, setTrack] = useState(null)
   const [state, setState] = useState('loading')
@@ -63,6 +64,7 @@ export function useMusicPlayer() {
       .then((list) => {
         urlsRef.current = new Map(list.map((item) => [item.id, item.audioUrl]))
         setTracks(list)
+        setOrder(list)
         setQueue(list)
         if (list.length) select(list[0])
         setState('idle')
@@ -179,8 +181,21 @@ export function useMusicPlayer() {
     setQueue(queue.filter((other) => other !== item))
   }
 
+  // list holds objects from `tracks`, each once.
+  function playList(list) {
+    setOrder(list)
+    setQueue(shuffle ? shuffled(list, list[0]) : list)
+    play(list[0], 1)
+  }
+
+  // Back from a playlist, or from removals, without touching the sound.
+  function showAll() {
+    setOrder(tracks)
+    setQueue(shuffle ? shuffled(tracks, track) : tracks)
+  }
+
   function toggleShuffle() {
-    setQueue(shuffle ? tracks.filter((item) => queue.includes(item)) : shuffled(queue, track))
+    setQueue(shuffle ? order.filter((item) => queue.includes(item)) : shuffled(queue, track))
     setShuffle(!shuffle)
   }
 
@@ -226,10 +241,10 @@ export function useMusicPlayer() {
   }
 
   return {
-    audioProps, queue, track, state, live, direction, time, duration,
+    audioProps, tracks, queue, track, state, live, direction, time, duration,
     message: state === 'failed' ? FAILED : '',
     volume, canSetVolume, muted, shuffle, repeat,
     open, play, pause, toggle, next: () => step(1), previous, seek, remove,
-    setVolume, toggleMute, toggleShuffle, cycleRepeat,
+    setVolume, toggleMute, toggleShuffle, cycleRepeat, playList, showAll,
   }
 }
