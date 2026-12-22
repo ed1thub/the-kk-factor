@@ -27,14 +27,17 @@ const FILES = {
   mof: 'Interest Rate (December 2026)\nDate,1Y,2Y,3Y,4Y,5Y,6Y,7Y,8Y,9Y,10Y\n2026/12/18,1,1,1,1,1,1,1,1,1,2.72\n2026/12/21,1,1,1,1,1,1,1,1,1,2.744\n',
 }
 
-function fileFor(url) {
-  if (url.includes('BBEX3')) return 'ecb'
-  if (url.includes('federalreserve.gov')) return 'fed'
-  if (url.includes('treasury.gov')) return url.includes('.csv/2026/') ? 'treasury2026' : 'treasury2025'
-  if (url.includes('bundesbank.de')) return 'bundesbank'
-  if (url.includes('bankofengland.co.uk')) return 'boe'
-  if (url.includes('rba.gov.au')) return 'rba'
-  return url.includes('historical') ? 'mofHistory' : 'mof'
+function fileFor(address) {
+  const { hostname, href } = new URL(address)
+  switch (hostname) {
+    case 'api.statistiken.bundesbank.de': return href.includes('BBEX3') ? 'ecb' : 'bundesbank'
+    case 'www.federalreserve.gov': return 'fed'
+    case 'home.treasury.gov': return href.includes('.csv/2026/') ? 'treasury2026' : 'treasury2025'
+    case 'www.bankofengland.co.uk': return 'boe'
+    case 'www.rba.gov.au': return 'rba'
+    case 'www.mof.go.jp': return href.includes('historical') ? 'mofHistory' : 'mof'
+    default: throw new Error(`Unexpected host: ${hostname}`)
+  }
 }
 
 let down

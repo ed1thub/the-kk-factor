@@ -358,7 +358,7 @@ article:hover .article-image img {
 
 @media (min-width: 901px) {
   /* Equal side columns: the credits are in the middle of the page, the name and tagline at the two ends. */
-  .site-footer { display: grid; grid-template-columns: 110px 1fr 110px; column-gap: 12px; }
+  .site-footer { display: grid; grid-template-columns: 104px 1fr 104px; column-gap: 4px; }
   .site-footer > span { text-align: right; }
   .site-footer > strong,
   .site-footer > span { white-space: nowrap; }
