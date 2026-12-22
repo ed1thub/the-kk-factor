@@ -79,7 +79,7 @@ Reading news needs no account. Logging in adds saved playlists and saved article
 
 **Status (23/12/2026).**
 
-- Managing users and roles was missing until 23/12/2026. It is now built: an Admin can list and search accounts and change roles in the CMS (US-16, T2.28, [evidence](test-evidence/sprint-2/t2.28-user-role-management.md)). It is not on staging yet, and the Product Owner still has to confirm its criteria.
+- Managing users and roles was missing until 23/12/2026. It is now built: an Admin can list and search accounts, change roles, and suspend or delete accounts in the CMS (US-16, T2.28, [evidence](test-evidence/sprint-2/t2.28-user-role-management.md)). It is not on staging yet, and the Product Owner still has to confirm its criteria.
 - Saved articles are not built. They are in the Product Backlog and have no task (Section 7).
 
 Sprint 1 check of these rules (US-03): `GET /api/admin/access` returns 200 for Admin and Editor, 403 for a Reader and 401 without a login.
@@ -131,7 +131,7 @@ The five Sprint 1 wireframes cover the public site and login. The CMS screens (U
 | 22/12/2026 | Proposed: the playlist screen (T2.08) stays in Sprint 2 instead of moving to Sprint 3; the panel adds rename, delete, reorder and remove, and a choice of track and playlist, to the wireframe's Save to playlist button. | Team lead's request on 22/12/2026 ([T2.08 evidence](test-evidence/sprint-2/t2.08-playlists.md)). | Product Owner confirmation pending. |
 | 22/12/2026 | Proposed: the market panel (T2.24) is on the home page instead of the Business page, and shows stock indexes, currencies and 10-year government bond yields instead of stocks, gold and ETFs. Indexes come from TradingView's widget, the rest from central banks and treasuries. | Team lead's request on 22/12/2026 ([T2.24 evidence](test-evidence/sprint-2/t2.24-markets-panel.md)). | Product Owner confirmation pending. |
 | 23/12/2026 | Proposed: keyword search (US-09, T2.14) is built in Sprint 2 after all, instead of moving to Sprint 3. It also covers the Guardian stories the portal holds, and has category and publication time filters. | Team lead's request on 23/12/2026 ([T2.14 evidence](test-evidence/sprint-2/t2.14-article-search.md)). | Product Owner confirmation pending. |
-| 23/12/2026 | Proposed: user and role management (US-16) is built in Sprint 2 as task T2.28. | Team lead's request on 23/12/2026; proposal objective O6 names role management and no task covered it ([T2.28 evidence](test-evidence/sprint-2/t2.28-user-role-management.md)). | Product Owner confirmation pending: priority and acceptance criteria. |
+| 23/12/2026 | Proposed: user and role management (US-16) is built in Sprint 2 as task T2.28. It includes suspending accounts (indefinitely or for a number of days) and deleting them permanently, which US-16 did not include. | Team lead's request on 23/12/2026; proposal objective O6 names role management and no task covered it ([T2.28 evidence](test-evidence/sprint-2/t2.28-user-role-management.md)). | Product Owner confirmation pending: priority and acceptance criteria. |
 
 ## 9. Status against the proposal objectives (22/12/2026)
 

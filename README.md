@@ -193,8 +193,11 @@ editing, previewing, publishing, unpublishing and deleting articles.
 | POST | `/api/admin/articles/:id/publish` | Admin, Editor | Publish a draft or unpublished article |
 | POST | `/api/admin/articles/:id/unpublish` | Admin | Unpublish a published article |
 | DELETE | `/api/admin/articles/:id` | Admin | Permanently delete an eligible article |
-| GET | `/api/admin/users?search=&page=&limit=` | Admin | List and search user accounts: name, email and role only |
+| GET | `/api/admin/users?role=&search=&page=&limit=` | Admin | List and search user accounts: name, email, role and suspension only |
 | PATCH | `/api/admin/users/:id` | Admin | Change a user's role; 409 for the last Admin |
+| PUT | `/api/admin/users/:id/suspension` | Admin | Suspend an account for a number of days, or with no end date |
+| DELETE | `/api/admin/users/:id/suspension` | Admin | Lift a suspension |
+| DELETE | `/api/admin/users/:id` | Admin | Delete an account permanently |
 
 **Editorial rules and security:**
 
@@ -240,7 +243,7 @@ Core API for authorised Admins and Editors; storage defaults to disabled until c
 - Configure `AZURE_STORAGE_MODE`, `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_CONTAINER` in the existing local `server/.env` or App Service settings. See [local media setup and tests](server/docs/media-setup.md) and [staging configuration](docs/staging.md). Applied and checked on staging on 13/12/2026 ([T2.12 staging evidence](docs/test-evidence/sprint-2/t2.12-media-staging.md)).
 - The CMS media library (`/admin/media`, T2.13) lists, searches and deletes files. Browser check: `client/e2e/media.cjs`. Its upload form (T2.26) is also in the article editor.
 - The article editor (`/admin/edit`, T2.11) writes, previews and publishes articles; `/admin/articles` lists them. Browser check: `client/e2e/editor.cjs`. The editor code loads only on that page.
-- The Users page (`/admin/users`, T2.28) lets an Admin find an account and change its role. Browser check: `client/e2e/users.cjs`.
+- The Users page (`/admin/users`, T2.28) lets an Admin find an account by role, change the role, and suspend or delete the account. Browser check: `client/e2e/users.cjs`.
 
 ### External news (T2.22)
 

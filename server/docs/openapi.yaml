@@ -234,7 +234,23 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ForbiddenOrigin'
+          description: Missing or untrusted request Origin, or the right password for a suspended account (T2.28)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+                  suspendedUntil:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    description: Only for a suspended account. null means no end date.
+              example:
+                error: This account is suspended
+                suspendedUntil: '2026-12-30T09:00:00.000Z'
         '429':
           description: Login cooldown active after five email failures or twenty IP failures
           headers:
@@ -757,8 +773,8 @@ paths:
         - Users
       summary: List and search user accounts
       description: |
-        Admin only (T2.28, US-16). Returns the name, email and role of each account, in
-        alphabetical order of name. search matches part of a name or email as plain text,
+        Admin only (T2.28, US-16). Returns the name, email, role and suspension of each account, in
+        alphabetical order of name. role lists one role only. search matches part of a name or email as plain text,
         whatever the capital letters. Unknown and duplicate query parameters are rejected.
       operationId: listUsers
       security:
@@ -766,6 +782,12 @@ paths:
       x-allowed-roles:
         - admin
       parameters:
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [admin, editor, reader]
         - name: search
           in: query
           required: false
@@ -806,7 +828,7 @@ paths:
                   users:
                     type: array
                     items:
-                      $ref: '#/components/schemas/User'
+                      $ref: '#/components/schemas/ManagedUser'
                   pagination:
                     type: object
                     required: [page, limit, total, totalPages]
@@ -843,7 +865,8 @@ paths:
         Admin only (T2.28, US-16). The new role applies from the user's next request, because
         every request reads the role from the database. Each change is recorded: who made it,
         whose role changed, the old and new role, and when. Sending the role the user already
-        has changes nothing and records nothing. The last Admin cannot be given another role.
+        has changes nothing and records nothing. The last Admin who
+        is not suspended cannot be given another role.
       operationId: updateUserRole
       security:
         - accessCookie: []
@@ -876,7 +899,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/ManagedUser'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -893,6 +916,151 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: There must be at least one Admin
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - Users
+      summary: Delete an account permanently
+      description: |
+        Admin only (T2.28, US-16). Cannot be undone. Removes the account, its sessions and its
+        playlists. Articles stay and keep the author's name; uploaded media, tracks and stations
+        stay. The deletion is recorded without the name or email.
+      operationId: deleteUser
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      responses:
+        '204':
+          description: Account deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Your own account, or the last Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: You cannot suspend or delete your own account
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/users/{id}/suspension:
+    put:
+      tags:
+        - Users
+      summary: Suspend an account, or change its suspension
+      description: |
+        Admin only (T2.28, US-16). Ends every session of the account at once and refuses its login
+        until the suspension ends. days counts from now; null means no end date.
+      operationId: suspendUser
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [days]
+              properties:
+                days:
+                  type: integer
+                  nullable: true
+                  minimum: 1
+                  maximum: 3650
+            example:
+              days: 7
+      responses:
+        '200':
+          description: The suspended account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Your own account, or the last Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: You cannot suspend or delete your own account
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - Users
+      summary: Lift a suspension
+      description: Admin only (T2.28, US-16). The user can log in again. Changes nothing for an account that is not suspended.
+      operationId: liftSuspension
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2299,6 +2467,23 @@ components:
             - reader
           example: reader
 
+    ManagedUser:
+      description: An account as an Admin sees it (T2.28)
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          required: [suspended, suspendedUntil]
+          properties:
+            suspended:
+              type: boolean
+              example: false
+            suspendedUntil:
+              type: string
+              format: date-time
+              nullable: true
+              description: null when the account is not suspended, or is suspended with no end date.
+              example: null
+
     AuthResponse:
       type: object
       required:
@@ -2610,6 +2795,8 @@ components:
           properties:
             id:
               type: string
+              nullable: true
+              description: null when the account was deleted (T2.28)
             name:
               type: string
               example: News Editor

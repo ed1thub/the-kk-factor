@@ -7,8 +7,12 @@ const {
   checkAdminAccess,
 } = require('../controllers/adminController')
 const { addFeaturedStation, removeFeaturedStation } = require('../controllers/radioController')
-const { validateUserQuery, validateRoleChange } = require('../middleware/validateUsers')
-const { listUsers, updateUserRole } = require('../controllers/userController')
+const {
+  validateUserQuery, validateUserId, validateRoleChange, validateSuspension, refuseOwnAccount,
+} = require('../middleware/validateUsers')
+const {
+  listUsers, updateUserRole, suspendUser, liftSuspension, deleteUser,
+} = require('../controllers/userController')
 const cmsRoutes = require('./cmsRoutes')
 
 const router = Router()
@@ -43,7 +47,12 @@ router.delete(
 
 // User accounts and roles (T2.28, US-16). Admin only.
 router.get('/users', authenticate, authorize('admin'), validateUserQuery, listUsers)
-router.patch('/users/:id', validateOrigin, authenticate, authorize('admin'), validateRoleChange, updateUserRole)
+
+const userWrite = [validateOrigin, authenticate, authorize('admin'), validateUserId]
+router.patch('/users/:id', userWrite, validateRoleChange, updateUserRole)
+router.put('/users/:id/suspension', userWrite, refuseOwnAccount, validateSuspension, suspendUser)
+router.delete('/users/:id/suspension', userWrite, liftSuspension)
+router.delete('/users/:id', userWrite, refuseOwnAccount, deleteUser)
 
 router.use('/articles', cmsRoutes)
 

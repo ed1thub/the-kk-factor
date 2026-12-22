@@ -3,11 +3,13 @@ import { apiFetch, apiGet } from "./api.js";
 // User accounts and roles for Admins (T2.28). Shapes follow server/docs/openapi.yaml.
 const PATH = "/api/admin/users";
 const LIMIT = 20;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const ROLES = { reader: "Reader", editor: "Editor", admin: "Admin" };
+export const ROLES = { admin: "Admin", editor: "Editor", reader: "Reader" };
+export const MAX_DAYS = 3650;
 
-export function listUsers({ search, page }) {
-  return apiGet(`${PATH}?${new URLSearchParams({ page, limit: LIMIT, ...(search && { search }) })}`);
+export function listUsers({ role, search, page }) {
+  return apiGet(`${PATH}?${new URLSearchParams({ role, page, limit: LIMIT, ...(search && { search }) })}`);
 }
 
 const ERRORS = {
@@ -19,12 +21,23 @@ const ERRORS = {
 };
 
 // Throws an Error whose message can be shown to the user.
-export async function changeRole(id, role) {
-  const response = await apiFetch(`${PATH}/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role }),
+async function send(method, id, path = "", body) {
+  const response = await apiFetch(`${PATH}/${encodeURIComponent(id)}${path}`, {
+    method,
+    ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   }).catch(() => null);
-  if (response?.ok) return response.json();
+  if (response?.ok) return response.status === 204 ? null : response.json();
   throw new Error(ERRORS[response?.status] ?? "The server could not be reached. Please try again.");
 }
+
+export const changeRole = (id, role) => send("PATCH", id, "", { role });
+// days from now, or null for no end date
+export const suspendUser = (id, days) => send("PUT", id, "/suspension", { days });
+export const liftSuspension = (id) => send("DELETE", id, "/suspension");
+export const deleteUser = (id) => send("DELETE", id);
+
+export const daysLeft = (until, now = Date.now()) => Math.max(1, Math.ceil((new Date(until) - now) / DAY_MS));
+
+// "until 5 Jan 2027" or "indefinitely"
+export const suspensionEnd = (until) =>
+  until ? `until ${new Date(until).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })}` : "indefinitely";

@@ -2,7 +2,7 @@ const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 
 const integration =
-  process.env.RUN_USER_ROLES_INTEGRATION === '1'
+  process.env.RUN_USER_ACCOUNTS_INTEGRATION === '1'
     ? describe
     : describe.skip
 
@@ -14,7 +14,7 @@ integration('T2.28 real MongoDB role management', () => {
         '--test',
         path.join(
           __dirname,
-          '../integration/userRoles.integration.cjs',
+          '../integration/userAccounts.integration.cjs',
         ),
       ],
       {

@@ -110,6 +110,14 @@ async function login(req, res, next) {
     // A successful login clears the account counter and gives back the IP attempt.
     await clearSuccessfulLogin(email, ip, reservation)
 
+    // Only after the right password, so nobody else learns that the account is suspended (T2.28).
+    if (User.isSuspended(user)) {
+      return res.status(403).json({
+        error: 'This account is suspended',
+        suspendedUntil: user.suspendedUntil ?? null,
+      })
+    }
+
     const { accessToken, refreshToken } = await createSession(user._id)
 
     setAuthCookies(res, accessToken, refreshToken)
@@ -147,7 +155,7 @@ async function refresh(req, res, next) {
 
     const user = await User.findById(payload.sub)
 
-    if (!user) {
+    if (!user || User.isSuspended(user)) {
       return res.status(401).json({
         error: 'Invalid or expired refresh token',
       })
