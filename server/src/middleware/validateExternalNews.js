@@ -1,4 +1,5 @@
 const { FEEDS, isContentId } = require('../services/guardianClient')
+const { readNewsSearch } = require('../utils/newsSearch')
 
 // Input validation for GET /api/external-news (T2.22), matching server/docs/openapi.yaml.
 const DEFAULT_LIMIT = 10
@@ -20,7 +21,12 @@ function validateExternalNewsQuery(req, res, next) {
     limitNumber = Number(limit)
   }
 
-  res.locals.externalNewsQuery = { category, limit: limitNumber }
+  const search = readNewsSearch(req.query)
+  if (search.error) {
+    return res.status(400).json({ error: search.error })
+  }
+
+  res.locals.externalNewsQuery = { category, limit: limitNumber, search: search.filter }
   return next()
 }
 

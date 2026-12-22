@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import AccountMenu from "./AccountMenu";
 import Menu from "./Menu";
 import WeatherWidget from "./WeatherWidget";
@@ -10,6 +10,16 @@ export default function Header() {
   const { user, loading, sessionError } = useAuth();
 
   const [today] = useState(() => new Date());
+  const navigate = useNavigate();
+
+  // The search page shows the words again, so the header box is emptied. Leaving it closes a phone's keyboard.
+  function search(event) {
+    event.preventDefault();
+    const { q } = event.currentTarget.elements;
+    navigate(`/search?${new URLSearchParams({ q: q.value.trim() })}`);
+    q.value = "";
+    q.blur();
+  }
 
   return (
     <>
@@ -54,14 +64,22 @@ export default function Header() {
           THE KK FACTOR
         </Link>
 
-        <div className="header-search">
+        <form className="header-search" role="search" aria-label="Site" onSubmit={search}>
           <input
             type="search"
-            aria-label="Search news (coming soon)"
-            placeholder="Search coming soon"
-            disabled
+            name="q"
+            aria-label="Search news"
+            placeholder="Search news"
+            maxLength={100}
+            required
           />
-        </div>
+          <button type="submit" aria-label="Search">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+          </button>
+        </form>
       </div>
 
     </header>

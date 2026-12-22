@@ -5,13 +5,14 @@ const guardian = require('../services/guardianClient')
 const { toExternalArticleResponse, toExternalArticleDetail } = ExternalArticle
 const { SOURCE } = guardian
 
-// GET /api/external-news?category=&limit= (T2.22)
+// GET /api/external-news?category=&limit=&q=&days= (T2.22, search T2.14)
 // Public and read-only. Serves the stored copies only: the list never calls the provider,
 // so its traffic does not use the daily quota. The body is left out of the list.
 // Items past their expiry are filtered out even if the TTL monitor has not deleted them yet.
 async function listExternalNews(req, res) {
-  const { category, limit } = res.locals.externalNewsQuery
+  const { category, limit, search } = res.locals.externalNewsQuery
   const filter = {
+    ...search,
     expiresAt: { $gt: new Date() },
     category: category ? { $eq: category } : { $in: guardian.CATEGORIES },
   }

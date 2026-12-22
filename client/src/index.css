@@ -617,22 +617,94 @@ body:has(.menu-dialog[open]) {
 
 .header-search {
   grid-area: search;
-  width: min(220px, 60%);
+  position: relative;
+  width: 180px;
 }
 
 .header-search input {
   width: 100%;
-  padding: 10px 12px;
+  padding: 10px 40px 10px 12px;
   border: 1px solid var(--rule);
+  border-radius: 0;
   background: transparent;
   color: var(--ink);
   font-family: var(--sans);
   font-size: 12px;
 }
 
-.header-search input:disabled {
-  opacity: 1;
-  cursor: not-allowed;
+.header-search input::placeholder {
+  color: var(--muted);
+}
+
+.header-search button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.header-search button:focus-visible {
+  outline-offset: -4px;
+}
+
+.header-search svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* SEARCH PAGE (T2.14) */
+
+.search-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.search-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font: 700 12px var(--sans);
+}
+
+.search-form :is(input, select, button) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #767676;
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--ink);
+  font: 400 16px var(--sans); /* 16px: iPhones zoom in on smaller fields */
+}
+
+.search-form button {
+  padding: 0 24px;
+  border-color: var(--ink);
+  background-color: var(--ink);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.search-form select:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.search-page > [role="status"] {
+  margin: 0 0 24px;
+  overflow-wrap: anywhere;
 }
 
 .category-nav {
@@ -1097,7 +1169,20 @@ input:focus-visible {
 
   .header-search {
     justify-self: end;
-    width: min(160px, 45vw);
+    width: min(180px, 50vw);
+  }
+
+  .header-search input {
+    font-size: 16px; /* iPhones zoom in on smaller fields */
+  }
+
+  .search-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .search-form label:first-child,
+  .search-form button {
+    grid-column: 1 / -1;
   }
 }
 

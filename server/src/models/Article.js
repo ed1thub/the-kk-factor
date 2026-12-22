@@ -153,11 +153,12 @@ const articleSchema = new mongoose.Schema(
   },
 )
 
-// Indexes from data-model.md, Section 4. The text index for keyword search is added in T2.14.
+// Indexes from data-model.md, Section 4.
 articleSchema.index({ status: 1, category: 1, publishedAt: -1 }) // category pages, newest first
 articleSchema.index({ status: 1, publishedAt: -1 }) // home page latest news
 articleSchema.index({ status: 1, scheduledFor: 1 }) // scheduler finds articles due to publish
 articleSchema.index({ status: 1, isBreaking: 1, publishedAt: -1 }) // breaking news
+articleSchema.index({ title: 'text', summary: 'text', content: 'text' }) // keyword search (T2.14)
 
 // Byline used if an author account is ever missing, so the response still matches the contract.
 const FALLBACK_AUTHOR = 'The KK Factor'

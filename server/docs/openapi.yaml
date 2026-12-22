@@ -382,6 +382,7 @@ paths:
         if no image is available or signing fails (T2.12). Responses use no-store.
         Articles without a category are omitted; totals may still count them.
         breaking=true returns only articles flagged as breaking news (Breaking News page and ticker).
+        category, breaking, q and days can be combined; an article must meet all of them.
       operationId: getArticles
       parameters:
         - name: category
@@ -418,6 +419,30 @@ paths:
           schema:
             type: string
             enum: ['true']
+
+        - name: q
+          in: query
+          required: false
+          description: |
+            Keyword search (T2.14, US-09). Every word must appear in the title, the summary or the text.
+            Capital letters and accents make no difference. Punctuation is ignored,
+            and very common English words such as "the" find nothing on their own.
+            At least one letter or number is needed.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          example: climate policy
+
+        - name: days
+          in: query
+          required: false
+          description: Only stories published in the last this many days. Combines with every other parameter.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+          example: 7
 
       responses:
         '200':
@@ -1230,6 +1255,30 @@ paths:
             minimum: 1
             maximum: 50
             default: 10
+
+        - name: q
+          in: query
+          required: false
+          description: |
+            Keyword search (T2.14, US-09). Every word must appear in the headline or the trail text.
+            Capital letters and accents make no difference. Punctuation is ignored,
+            and very common English words such as "the" find nothing on their own.
+            At least one letter or number is needed.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          example: climate policy
+
+        - name: days
+          in: query
+          required: false
+          description: Only stories published in the last this many days. Combines with every other parameter.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+          example: 7
 
       responses:
         '200':

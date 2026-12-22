@@ -91,6 +91,30 @@ test('loadFeed rejects when both requests fail', async () => {
   await assert.rejects(loadFeed({ limit: 10 }))
 })
 
+test('loadFeed sends the search text and every filter to both sources (T2.14)', async () => {
+  const urls = []
+  globalThis.fetch = async (url) => {
+    urls.push(new URL(url, 'http://localhost'))
+    return { ok: true, status: 200, json: async () => ({ articles: [], items: [] }) }
+  }
+  await loadFeed({ q: 'tax & budget', category: 'business', days: 7, limit: 50 })
+  assert.deepEqual(urls.map((url) => url.pathname).sort(), ['/api/articles', '/api/external-news'])
+  for (const { searchParams } of urls) {
+    assert.equal(searchParams.get('q'), 'tax & budget')
+    assert.equal(searchParams.get('category'), 'business')
+    assert.equal(searchParams.get('days'), '7')
+    assert.equal(searchParams.get('limit'), '50')
+  }
+})
+
+test('loadFeed says when one source is missing from the results', async () => {
+  const articles = { status: 200, body: { articles: [portalArticle] } }
+  fakeFetch({ articles, external: { status: 503, body: {} } })
+  assert.equal((await loadFeed({ limit: 10 })).partial, true)
+  fakeFetch({ articles, external: { status: 200, body: { source, items: [], updatedAt: null } } })
+  assert.equal((await loadFeed({ limit: 10 })).partial, false)
+})
+
 // ---- Home page picks (T2.23) ----
 function item(categorySlug, href, publishedAt, source = 'guardian') {
   return { key: href, href, title: href, summary: '', byline: '', imageUrl: null, categoryName: categorySlug, categorySlug, publishedAt, source }

@@ -111,16 +111,17 @@ async function buildArticleResponses(articles) {
   }))
 }
 
-// GET /api/articles?category=&page=&limit=&breaking=
+// GET /api/articles?category=&page=&limit=&breaking=&q=&days=
 async function listArticles(req, res) {
   const {
     category,
     page,
     limit,
     breaking,
+    search,
   } = res.locals.newsQuery
 
-  const filter = { ...PUBLISHED }
+  const filter = { ...PUBLISHED, ...search }
 
   // Responses can contain temporary SAS URLs.
   res.set('Cache-Control', 'no-store')

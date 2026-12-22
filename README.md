@@ -175,7 +175,7 @@ Public and read-only; no login needed. Only published articles are returned.
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/api/categories` | List categories in navigation order |
-| GET | `/api/articles?category=&page=&limit=&breaking=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10); `breaking=true` returns only breaking news (any other value returns 400) |
+| GET | `/api/articles?category=&page=&limit=&breaking=&q=&days=` | List published articles, newest first; `q` finds articles that contain every word and `days` keeps the last 1 to 365 days (T2.14); filter by category slug; `limit` 1 to 100 (default 10); `breaking=true` returns only breaking news (any other value returns 400) |
 | GET | `/api/articles/{id}` | Read one published article (404 if missing or not published) |
 
 ### CMS article management (T2.10)
@@ -245,7 +245,7 @@ Current headlines from The Guardian Open Platform for the six categories (plus t
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| GET | `/api/external-news?category=&limit=` | Current headlines, newest first, without the body; `category` is one of the six category slugs or the home-page feeds `world` and `australia` (the six categories when left out); `limit` 1 to 50 (default 10). Returns an empty list, not an error, when the feed is unavailable |
+| GET | `/api/external-news?category=&limit=&q=&days=` | Current headlines, newest first, without the body; `q` and `days` search as above; `category` is one of the six category slugs or the home-page feeds `world` and `australia` (the six categories when left out); `limit` 1 to 50 (default 10). Returns an empty list, not an error, when the feed is unavailable |
 | GET | `/api/external-news/article?id=` | One article with its sanitised body. Uses the stored copy, or fetches the article from the provider once (within a daily limit) and stores it for less than 24 hours. 403 if the article is outside the key's tier (see below); 404 if the provider has no readable article; 503 if it cannot be fetched now |
 
 - **Key on the server only.** `GUARDIAN_API_KEY` is set in App Service settings (and in `server/.env` locally). Without it the feature is off and the endpoint returns an empty list. Requests that contain the key are never logged or returned in errors.

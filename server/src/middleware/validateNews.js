@@ -1,4 +1,5 @@
 const { SLUG_PATTERN } = require('../models/Category')
+const { readNewsSearch } = require('../utils/newsSearch')
 
 // Input validation for the public news endpoints (T1.13), matching server/docs/openapi.yaml.
 // Invalid input returns 400 instead of being silently corrected, so client bugs show up early.
@@ -26,7 +27,7 @@ function readPositiveInteger(value, defaultValue) {
   return Number.isSafeInteger(number) ? number : null
 }
 
-// GET /api/articles?category=&page=&limit=&breaking=
+// GET /api/articles?category=&page=&limit=&breaking=&q=&days=
 // Stores the cleaned values on res.locals.newsQuery for the controller.
 function validateArticleQuery(req, res, next) {
   const { category, page, limit, breaking } = req.query
@@ -61,11 +62,18 @@ function validateArticleQuery(req, res, next) {
     return res.status(400).json({ error: 'breaking must be true or left out' })
   }
 
+  const search = readNewsSearch(req.query)
+
+  if (search.error) {
+    return res.status(400).json({ error: search.error })
+  }
+
   res.locals.newsQuery = {
     category,
     page: pageNumber,
     limit: limitNumber,
     breaking: breaking === 'true',
+    search: search.filter,
   }
 
   return next()

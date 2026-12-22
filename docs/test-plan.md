@@ -174,14 +174,14 @@ One case per acceptance criterion of the Sprint 2 plan. "Pass" means the linked 
 | TC-07-03 | US-07 | Editor and Admin only | Pass in CI. On staging, a Reader was refused (recorded in #135, still open); the Editor account is not checked yet | [T2.19](test-evidence/sprint-2/t2.19-security-test-plan.md) |
 | TC-08-01 | US-08 | Type and size validated | Pass in CI; type also on staging, size limits not tried there | [T2.12](test-evidence/sprint-2/t2.12-media-staging.md), [T2.26](test-evidence/sprint-2/t2.26-media-upload.md) |
 | TC-08-02 | US-08 | Private Blob Storage with time-limited SAS URLs | Pass on staging | [T2.12](test-evidence/sprint-2/t2.12-media-staging.md), [T2.05](test-evidence/sprint-2/t2.05-demo-seed.md) |
+| TC-09-01 | US-09 | Results in under 1 s across 1,000 articles | Pass locally: slowest of 20 searches 47 ms; staging not measured yet | [T2.14](test-evidence/sprint-2/t2.14-article-search.md) |
+| TC-09-02 | US-09 | Filters can be combined | Pass locally | [T2.14](test-evidence/sprint-2/t2.14-article-search.md) |
 | TC-10-01 | US-10 | Security headers rated grade A | Pass: A+ on 11/12/2026; not scanned again since | [T2.15](test-evidence/sprint-2/t2.15-security-hardening.md) |
 | TC-10-02 | US-10 | Login endpoints rate-limited | Pass, in CI; Sprint 1 staging checks in US-03 | [T2.15](test-evidence/sprint-2/t2.15-security-hardening.md) |
 | TC-10-03 | US-10 | CI fails on high-severity vulnerabilities | Pass | [T2.16](test-evidence/sprint-2/t2.16-dependency-and-code-scanning.md) |
 | TC-15 | US-15 | Not agreed with the Product Owner yet | **Open.** News and weather are on staging; the market panel (T2.24) is on staging since 23/12/2026 | [T2.24](test-evidence/sprint-2/t2.24-markets-panel.md), [T2.22](test-evidence/sprint-2/t2.22-external-news.md), [T2.23](test-evidence/sprint-2/t2.23-real-news-and-reading.md) |
 
 T2.09 (CMS shell) and T2.25 (weather) have no evidence file of their own. Their checks are recorded in pull requests #105, #106 and #109, and their browser tests run in CI.
-
-US-09 (search) has no case yet, because it is not built and its deferral to Sprint 3 is proposed.
 
 ## 6. Defect management
 

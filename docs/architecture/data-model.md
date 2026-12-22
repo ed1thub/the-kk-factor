@@ -432,6 +432,7 @@ Indexes, apart from the unique index MongoDB creates on every `_id`:
 | Article | `{ status, scheduledFor }` | The scheduler finding articles due to publish (FR-09) |
 | Article | `{ status, isBreaking, publishedAt: -1 }` | Breaking News page and ticker (FR-08) |
 | Article | Text index on `title`, `summary` and `content` | Keyword search (FR-07, T2.14). A collection can have only one text index [5] |
+| ExternalArticle | Text index on `title` and `summary` | Keyword search across the stored Guardian stories (T2.14) |
 | Media | `blobName` (unique) | Creating SAS URLs |
 | Station | `radioBrowserUuid` (unique); `featuredOrder` | No duplicate stations; featured list order |
 | Playlist | `owner` | A Reader's playlists |
@@ -467,7 +468,7 @@ No story in the plan deletes user accounts. If one is added, its rules are agree
 | --- | --- |
 | Which Radio Browser fields to keep for featured stations | Settled in T2.01: the four fields spike T1.16 suggested (`favicon`, `codec`, `hls`, `lastcheckok`) are kept (Section 3.7) |
 | Indexes on `Article.image` and `Track.audio` for media deletion checks | When either collection grows large (deletion itself was enabled in T2.13) |
-| Whether keyword search uses a text index (as planned) or Atlas Search | T2.14 |
+| Whether keyword search uses a text index (as planned) or Atlas Search | Settled in T2.14: a text index. It works locally and in CI, and answers in under 1 s across 1,000 articles |
 | Whether overlap checks also apply between a radio show and a live coverage slot, or only within one kind (this model assumes within one kind) | Confirm with the client before T3.07 |
 | Which sprint builds saved articles | The client, when prioritising the Product Backlog |
 
