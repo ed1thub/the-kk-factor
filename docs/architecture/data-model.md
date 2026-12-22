@@ -28,6 +28,7 @@ Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the re
 | --- | --- | --- | --- | --- |
 | User | Accounts and roles (Admin, Editor, Reader) | O6, FR-01, Section 5 of the requirements | T1.08 (S1) | Implemented (`User.js`) |
 | RefreshSession | Server-side record of each login session, so refresh tokens can be rotated and revoked | FR-01 | T1.09 (S1) | Implemented (`RefreshSession.js`) |
+| UserChange | Record of every account change made by an Admin | FR-01 | T2.28 (S2) | Implemented (`UserChange.js`) |
 | LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
 | Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
@@ -54,9 +55,11 @@ The radio directory itself is not stored. Visitors search the Radio Browser API 
 | `name` | String | Required, trimmed, 2 to 100 characters |
 | `email` | String | Required, unique, stored in lowercase, trimmed |
 | `passwordHash` | String | Required; bcrypt hash with 12 salt rounds; `select: false` |
-| `role` | String | `admin`, `editor` or `reader`; default `reader`. Public registration always creates a Reader; only an Admin assigns other roles. No role-management endpoint exists yet, so the synthetic role test accounts come from `server/scripts/testAccounts.js` (T1.24) |
+| `role` | String | `admin`, `editor` or `reader`; default `reader`. Public registration always creates a Reader; only an Admin assigns other roles. An Admin changes roles with `PATCH /api/admin/users/{id}` (T2.28); the last Admin cannot be given another role. The synthetic role test accounts come from `server/scripts/testAccounts.js` (T1.24) |
+| `suspendedAt`, `suspendedUntil` | Date | Default null. A suspended account cannot log in and its sessions end at once. No end date means until an Admin lifts it; after the end date the account works again by itself (T2.28) |
+| `adminVersion` | Number | Internal, `select: false`. Increased on every other active Admin when an Admin is demoted, suspended or deleted, so two such changes at once cannot leave no Admin (T2.28) |
 
-The API returns only `id`, `name`, `email` and `role` (the `User` schema in the contract).
+The API returns only `id`, `name`, `email` and `role` (the `User` schema in the contract). Admins also see whether an account is suspended and until when (`ManagedUser`).
 
 The seed script (T1.14) creates one Editor, `The KK Factor Newsroom` (`seed.newsroom@example.com`), that the sample articles are credited to. It cannot log in, because its password is random and never stored.
 
@@ -107,6 +110,7 @@ transactional article operations and protected CMS endpoints.
 | `image` | Ref Media | Optional; active image reference or null | Q3, T2.12 |
 | `category` | Ref Category | Required; must reference an existing category | Q3 |
 | `author` | Ref User | Required; original authenticated creator. Preserved during subsequent edits. | Q3 |
+| `authorName` | String | The author's name, set only when their account is deleted, so the byline stays (T2.28) | Q3 |
 | `publishedAt` | Date | Required when published. Updated on publication and republication. | Q3 |
 | `status` | String | `draft`, `scheduled`, `published` or `unpublished`; default `draft` | Q1 |
 | `scheduledFor` | Date | Required when status is scheduled | Q9 |
@@ -204,7 +208,7 @@ transactional or durable audit database.
 | `id` | `_id` |
 | `title`, `summary`, `content`, `publishedAt` | Same fields |
 | `category` | Referenced Category containing id, name and slug |
-| `author` | Referenced User name, or The KK Factor when unavailable |
+| `author` | Referenced User name, `authorName` once that account is deleted, or The KK Factor when neither is available |
 | `imageUrl` | Temporary read-only SAS URL for an active image, or null when unavailable |
 | `isBreaking` | Stored breaking-news flag |
 
@@ -399,6 +403,19 @@ Article publish times are not copied here. They stay in `Article.scheduledFor`, 
 
 Readers read the full article on the portal. The Guardian Open Platform terms allow the developer key's content, including the full text, to be shown to readers for personal, non-commercial use, unchanged, with the headline, byline and copyright notice kept, a link to the original article and the official "Powered by The Guardian" logo on the same page (shown as text until the logo file is added), and require every item to be replaced or deleted within 24 hours of retrieval [8]. The scheduled refresh replaces each item it still receives, and the TTL index deletes the rest [4]. An article that is no longer stored is fetched again from the provider and stored under the same 24-hour rule, so there is no long-term archive of provider content. The free developer key only reaches recent articles: older ones are refused by the provider (HTTP 403) and can only be read on its own site. ExternalArticle has no reference to Category: it stores the slug, so a missing or renamed category never breaks the feed.
 
+### 3.15 UserChange (implemented in T2.28)
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `changedBy` | Ref User | Required; the Admin who made the change |
+| `user` | Ref User | Required; whose account changed. The reference stays after a deletion |
+| `action` | String | Required; `role`, `suspend`, `unsuspend` or `delete` |
+| `from`, `to` | String | The old and new role; for a deletion only `from` |
+| `until` | Date | End of a suspension; null means no end date |
+| `at` | Date | Required |
+
+Written in the same transaction as the change itself, so neither exists without the other. Records are only added, and no endpoint returns them yet.
+
 ## 4. Relationships and indexes
 
 Figure 1 draws the relationships in crow's foot notation. To keep it readable, it does not draw the record-keeping references (`addedBy`, `uploadedBy`, `createdBy`, and `author` on LiveUpdate); they are listed in the schemas above.
@@ -406,6 +423,7 @@ Figure 1 draws the relationships in crow's foot notation. To keep it readable, i
 | From | To | Cardinality | Field |
 | --- | --- | --- | --- |
 | User | RefreshSession | One user has zero or more sessions | `RefreshSession.userId` |
+| User | UserChange | One user has zero or more account changes, made or received | `UserChange.changedBy`, `UserChange.user` |
 | User | Article | One Editor or Admin writes zero or more articles | `Article.author` |
 | Category | Article | One category has zero or more articles; each article has exactly one category | `Article.category` |
 | Media | Article | One image can be used by zero or more articles; an article has zero or one image | `Article.image` |
@@ -460,7 +478,7 @@ Because MongoDB does not check references, the API applies these rules:
 
 **Media reference integrity (T2.12).** `mediaReferences.js` provides `withMediaReference(mediaId, kind, operation)` and `acquireMediaReference(mediaId, kind, session)`. Reference creation and deletion preparation increment the same Media document's `referenceVersion` in a transaction; all dependent writes must use the same session. A replica set or other transaction-capable MongoDB deployment is required. `mediaRemoval.js` handles blob deletion and metadata cleanup with a recoverable `deleting` state, behind `DELETE /api/media/:id` (T2.13). Article and Track writes use the guard; it does not protect writes that bypass it. Reference lookups have no index yet and scan both collections.
 
-No story in the plan deletes user accounts. If one is added, its rules are agreed and added here first.
+**Deleting a user account (T2.28).** In one transaction: the account, its refresh sessions and its playlists are removed; its articles get `authorName`; a `UserChange` record is added. References to the user in media, tracks, stations and edit history stay as they are. The rules are the team lead's (23/12/2026); the Product Owner has not confirmed them yet.
 
 ## 6. Open points
 

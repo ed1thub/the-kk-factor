@@ -117,6 +117,9 @@ const articleSchema = new mongoose.Schema(
       required: true,
     },
 
+    // The byline once the author's account is deleted (T2.28). Not set before that.
+    authorName: String,
+
     status: {
       type: String,
       enum: STATUSES,
@@ -173,7 +176,7 @@ function toArticleResponse(article) {
     content: article.content,
     imageUrl: null, // Populated by the News controller when available.
     category: toCategoryResponse(article.category),
-    author: article.author?.name || FALLBACK_AUTHOR,
+    author: article.author?.name || article.authorName || FALLBACK_AUTHOR,
     publishedAt: article.publishedAt.toISOString(),
     // Feeds the Breaking News page and ticker (requirements Q8). Brought forward from T3.05 for T1.21.
     isBreaking: Boolean(article.isBreaking),
