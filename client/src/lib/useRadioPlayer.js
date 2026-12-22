@@ -9,7 +9,7 @@ const wasSteady = (since) => since !== null && Date.now() - since >= STEADY_MS
 export const NOT_AVAILABLE = 'This station is not available right now.'
 export const NO_HLS = 'This browser cannot play this station yet.'
 
-// One live station at a time, shared by the radio page and the home mini player.
+// One live station at a time. Called once, above the routes (PlayerProvider).
 // The caller must render <audio ref={audioRef} preload="none" /> unconditionally on first render:
 // listeners attach once on mount, so an element added later gets none.
 export function useRadioPlayer() {
@@ -144,7 +144,7 @@ export function useRadioPlayer() {
       audio.removeEventListener('ended', onLost)
       audio.removeEventListener('waiting', onWaiting)
       stationRef.current = null
-      release(audio) // the reader left: stop the stream (a player that keeps going is T2.07)
+      release(audio)
     }
     // Runs once: the handlers only use refs and state setters, which never change.
   }, [])
@@ -163,6 +163,7 @@ export function useRadioPlayer() {
 
   // Pausing live radio closes the stream; resuming reconnects to the live point.
   function pause() {
+    if (state !== 'playing' && state !== 'connecting') return
     release()
     setState('paused')
   }
@@ -171,14 +172,5 @@ export function useRadioPlayer() {
     if (station) connect(station)
   }
 
-  function stop() {
-    release()
-    stationRef.current = null
-    setStation(null)
-    setState('idle')
-    setMessage('')
-    setTitle(null)
-  }
-
-  return { audioRef, station, state, message, title, play, pause, resume, stop }
+  return { audioRef, station, state, message, title, play, pause, resume }
 }

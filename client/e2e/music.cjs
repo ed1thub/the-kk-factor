@@ -1,4 +1,4 @@
-// T2.06 music player checks in Chromium against a mocked API and mocked audio files.
+// T2.06 music player and T2.07 player bar checks in Chromium against a mocked API and mocked audio files.
 // Run from client/: npm run build -w client, then npx vite preview --port 4173 --strictPort,
 // then node e2e/music.cjs (Playwright and axe-core installed). MUSIC_SHOTS=<folder> also saves screenshots.
 const { chromium } = require("playwright");
@@ -93,6 +93,15 @@ function parts(page) {
     until: (test) => page.waitForFunction(`(() => { const a = document.querySelector("audio"); return ${test}; })()`),
   };
 }
+
+const bar = (page) => page.getByRole("region", { name: "Now playing" });
+const toMusic = async (page) => {
+  await page.getByRole("button", { name: "Open navigation menu" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Music", exact: true }).click();
+};
+const toHome = (page) => page.getByRole("link", { name: "THE KK FACTOR", exact: true }).click();
+// The host of every audio element that is making sound.
+const playing = (page) => page.evaluate(() => [...document.querySelectorAll("audio")].filter((a) => !a.paused).map((a) => new URL(a.src).host));
 
 const checks = {
   async "mouse controls"(browser) {
@@ -255,7 +264,7 @@ const checks = {
     state.oldest = Infinity;
     const asked = state.asked;
     await p.pick(2).click();
-    await page.getByText("This track cannot be played right now.").waitFor();
+    await p.says("This track cannot be played right now.");
     assert.equal(state.asked, asked + 1, "asks for fresh links once, not for ever");
     state.oldest = 0;
     await p.button("Play").click();
@@ -264,7 +273,7 @@ const checks = {
     await page.close();
   },
 
-  async "leaving while new links are on their way"(browser) {
+  async "radio started while new links are on their way"(browser) {
     const state = newState();
     const page = await open(browser, state);
     const p = parts(page);
@@ -276,12 +285,14 @@ const checks = {
     await p.button("Play").click();
     await asked;
     await page.getByRole("link", { name: "Listen live" }).click();
-    await page.getByRole("heading", { name: "Listen to the world." }).waitFor();
+    await page.locator(".radio-hero").click();
+    await bar(page).getByRole("button", { name: "Pause Test FM" }).waitFor();
     const answered = page.waitForResponse("**/api/tracks");
     answer();
     await (await answered).finished();
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
-    assert.deepEqual(page.errors, [], "the late answer is dropped");
+    await page.waitForTimeout(300);
+    assert.deepEqual(await playing(page), ["stream.test"], "the late answer does not start the music again");
+    assert.deepEqual(page.errors, []);
     await page.close();
   },
 
@@ -305,7 +316,7 @@ const checks = {
     noUrl.noUrl = true;
     const silent = await open(browser, noUrl);
     await parts(silent).button("Play").click();
-    await silent.getByText("This track cannot be played right now.").waitFor();
+    await parts(silent).says("This track cannot be played right now.");
     await silent.close();
   },
 
@@ -361,31 +372,183 @@ const checks = {
     await page.close();
   },
 
-  async "radio and music never play together, and leaving stops the music"(browser) {
-    const page = await open(browser, newState(), { route: "/" });
-    await page.evaluate(() => {
-      // Keeps every audio element that ever played, so one left playing off the page is found.
-      window.played = new Set();
-      const real = HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play = function () { window.played.add(this); return real.call(this); };
-    });
-    const playing = () => page.evaluate(() => [...window.played].filter((a) => !a.paused).map((a) => new URL(a.src).host));
-    await page.getByRole("button", { name: "Play Test FM" }).click();
-    await page.getByRole("button", { name: "Pause Test FM" }).waitFor();
-    assert.deepEqual(await playing(), ["stream.test"]);
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: "Music", exact: true }).click();
+  async "music plays on across pages"(browser) {
+    const state = newState();
+    const page = await open(browser, state, { route: "/" });
+    await page.getByRole("heading", { name: "Markets" }).waitFor();
+    assert.equal(state.asked, 0, "the tracks are not asked for until the music page opens");
+    await toMusic(page);
+    const p = parts(page);
+    await p.button("Next track").click();
+    await p.says("Playing");
+    await p.seek.fill("30");
+    await p.until("a.currentTime >= 30");
+    assert.equal(await bar(page).count(), 0, "no bar beside the full player");
+    await page.evaluate(() => { window.pauses = 0; document.querySelector("audio").addEventListener("pause", () => { window.pauses += 1; }); });
+
+    await toHome(page);
+    await bar(page).getByText("Second Song", { exact: true }).waitFor();
+    await bar(page).getByText("Music · Test Artist").waitFor();
+    await page.getByRole("link", { name: "Business", exact: true }).first().click();
+    await page.waitForURL("**/category/business");
+    const at = await p.audio("a.currentTime");
+    await page.waitForFunction((from) => document.querySelector("audio").currentTime > from, at);
+    assert.equal(await page.evaluate(() => window.pauses), 0, "no gap in the sound");
+
+    await bar(page).getByRole("link", { name: "Open player" }).click();
+    await p.title(2);
+    await p.says("Playing");
+    assert.ok(await p.audio("a.currentTime >= 30"));
+    assert.equal(state.asked, 1, "the tracks are not asked for again");
+    await page.close();
+  },
+
+  async "the next track starts on another page"(browser) {
+    const page = await open(browser, { ...newState(), list: [3, 1] });
+    await parts(page).button("Play").click();
+    await toHome(page);
+    await bar(page).getByText("First Song", { exact: true }).waitFor();
+    await bar(page).getByRole("button", { name: "Pause First Song" }).waitFor();
+    await page.close();
+  },
+
+  async "bar by keyboard, and closing it"(browser) {
+    const page = await open(browser, newState());
     const p = parts(page);
     await p.button("Play").click();
     await p.says("Playing");
-    assert.deepEqual(await playing(), ["audio.test"], "the radio stopped");
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: "Live Radio" }).click();
-    await page.getByRole("heading", { name: "Listen to the world." }).waitFor();
-    assert.deepEqual(await playing(), [], "the music stopped");
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: "Music", exact: true }).click();
-    await page.getByRole("heading", { name: "The listening room." }).waitFor();
+    await p.seek.fill("20");
+    await toHome(page);
+    await bar(page).getByRole("button", { name: "Pause First Song" }).focus();
+    await page.keyboard.press("Space");
+    await bar(page).getByText("Paused").waitFor();
+    assert.deepEqual(await playing(page), []);
+    await page.keyboard.press("Enter");
+    await bar(page).getByText("Playing").waitFor();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "", "an icon button");
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Close player");
+    await page.keyboard.press("Enter");
+    await bar(page).waitFor({ state: "hidden" });
+    assert.deepEqual(await playing(page), []);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "main-content", "focus is not lost");
+    await toMusic(page);
+    await p.says("Paused");
+    assert.ok(Number(await p.seek.inputValue()) >= 20, "the place is kept");
+    await page.close();
+  },
+
+  async "radio and music never play together"(browser) {
+    const page = await open(browser, newState(), { route: "/" });
+    await page.locator(".radio-panel").getByRole("button", { name: "Play Test FM" }).click();
+    await bar(page).getByRole("button", { name: "Pause Test FM" }).waitFor();
+    await toMusic(page);
+    await bar(page).getByRole("button", { name: "Pause Test FM" }).waitFor();
+    assert.deepEqual(await playing(page), ["stream.test"], "the radio plays on across pages");
+    const p = parts(page);
+    await p.button("Play").click();
+    await p.says("Playing");
+    assert.deepEqual(await playing(page), ["audio.test"], "music pauses the radio");
+    await bar(page).waitFor({ state: "hidden" });
+    await page.getByRole("link", { name: "Listen live" }).click();
+    await bar(page).getByText("First Song", { exact: true }).waitFor();
+    await page.locator(".radio-hero").click();
+    await bar(page).getByRole("button", { name: "Pause Test FM" }).waitFor();
+    assert.deepEqual(await playing(page), ["stream.test"], "the radio pauses the music");
+    await toMusic(page);
+    await p.says("Paused");
+    await page.close();
+  },
+
+  async "music started while the radio reconnects"(browser) {
+    const page = await open(browser, newState(), { route: "/" });
+    await page.unroute("https://stream.test/**");
+    await page.route("https://stream.test/**", (request) => request.fulfill({ status: 503 }));
+    await page.locator(".radio-panel").getByRole("button", { name: "Play Test FM" }).click();
+    await bar(page).getByText("Connection lost. Reconnecting, attempt 1 of 3...").waitFor();
+    await toMusic(page);
+    const p = parts(page);
+    await p.button("Play").click();
+    await p.says("Playing");
+    let again = 0;
+    page.on("request", (request) => { if (request.url().startsWith("https://stream.test/")) again += 1; });
+    await page.waitForTimeout(2500);
+    assert.equal(again, 0, "the radio gave up its turn");
+    assert.deepEqual(await playing(page), ["audio.test"]);
+    await page.close();
+  },
+
+  async "the CMS has no player"(browser) {
+    const page = await open(browser, newState());
+    await parts(page).button("Play").click();
+    await toHome(page);
+    await bar(page).getByRole("button", { name: "Pause First Song" }).waitFor();
+    await page.evaluate(() => { history.pushState({}, "", "/admin"); dispatchEvent(new PopStateEvent("popstate")); });
+    await page.getByRole("heading", { name: "Login required" }).waitFor();
+    await bar(page).waitFor({ state: "hidden" });
+    assert.deepEqual(await playing(page), []);
+    await page.close();
+  },
+
+  async "the music page asks again after a failure"(browser) {
+    const state = { ...newState(), down: true };
+    const page = await open(browser, state);
+    await page.getByText("Music is not available right now.").waitFor();
+    state.down = false;
+    await toHome(page);
+    await toMusic(page);
+    await parts(page).button("Play").waitFor();
+    await page.close();
+  },
+
+  async "bar layouts and axe"(browser) {
+    for (const width of [360, 768, 1280]) {
+      for (const source of ["music", "radio"]) {
+        const page = await open(browser, newState(), { width, route: source === "music" ? "/music" : "/", reducedMotion: "reduce" });
+        if (source === "music") {
+          await parts(page).button("Play").click();
+          await toHome(page);
+        } else await page.locator(".radio-panel").getByRole("button", { name: "Play Test FM" }).click();
+        await bar(page).getByRole("button", { name: /^Pause / }).waitFor();
+        await page.getByRole("heading", { name: "Markets" }).waitFor();
+        await page.waitForFunction(() => ["home-grid", "now-playing"].every((name) => getComputedStyle(document.querySelector(`.${name}`)).opacity === "1"));
+        const label = `${source} bar at ${width}`;
+        await scan(page, label);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${label}: no sideways scroll`);
+        if (process.env.MUSIC_SHOTS) await page.screenshot({ path: path.join(process.env.MUSIC_SHOTS, `t2.07-${source}-${width}.png`) });
+        // Every control reached with Tab, down to the end of the page, stays clear of the bar.
+        for (let i = 0; i < 80; i += 1) {
+          await page.keyboard.press("Tab");
+          const place = await page.evaluate(() => new Promise((resolve) => setTimeout(() => {
+            const el = document.activeElement;
+            const box = document.querySelector(".now-playing");
+            resolve({ inBar: box.contains(el), text: el.textContent, bottom: el.getBoundingClientRect().bottom, top: box.getBoundingClientRect().top });
+          }, 30)));
+          if (place.inBar) break;
+          assert.ok(place.bottom <= place.top, `${label}: "${place.text}" is under the bar`);
+          assert.ok(i < 79, "Tab reaches the bar");
+        }
+        await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+        assert.ok(await page.evaluate(() => document.querySelector("footer").getBoundingClientRect().bottom <= document.querySelector(".now-playing").getBoundingClientRect().top), `${label}: covers the footer`);
+        await page.close();
+      }
+    }
+  },
+
+  async "a failed track's long message does not cover the footer"(browser) {
+    const state = newState();
+    const page = await open(browser, state, { width: 360, reducedMotion: "reduce" });
+    const p = parts(page);
+    await p.button("Play").waitFor();
+    state.oldest = Infinity;
+    await p.button("Play").click();
+    await p.says("This track cannot be played right now.");
+    await toHome(page);
+    await bar(page).getByRole("button", { name: "Play First Song" }).waitFor();
+    await page.getByRole("heading", { name: "Markets" }).waitFor();
+    await scan(page, "failed track at 360");
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    assert.ok(await page.evaluate(() => document.querySelector("footer").getBoundingClientRect().bottom <= document.querySelector(".now-playing").getBoundingClientRect().top));
     await page.close();
   },
 
