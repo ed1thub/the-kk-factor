@@ -1,7 +1,6 @@
 const { Router } = require('express')
 const authenticate = require('../middleware/authenticate')
 const authorize = require('../middleware/authorize')
-const validateOrigin = require('../middleware/validateOrigin')
 const { validateStationId, validateFeaturedStation } = require('../middleware/validateRadio')
 const {
   checkAdminAccess,
@@ -25,11 +24,9 @@ router.get(
   checkAdminAccess,
 )
 
-// Featured radio stations (T2.01). Admin only; the Origin is checked first because
-// these requests change data.
+// Featured radio stations (T2.01). Admin only.
 router.post(
   '/radio/stations',
-  validateOrigin,
   authenticate,
   authorize('admin'),
   validateFeaturedStation,
@@ -38,7 +35,6 @@ router.post(
 
 router.delete(
   '/radio/stations/:id',
-  validateOrigin,
   authenticate,
   authorize('admin'),
   validateStationId,
@@ -48,7 +44,7 @@ router.delete(
 // User accounts and roles (T2.28, US-16). Admin only.
 router.get('/users', authenticate, authorize('admin'), validateUserQuery, listUsers)
 
-const userWrite = [validateOrigin, authenticate, authorize('admin'), validateUserId]
+const userWrite = [authenticate, authorize('admin'), validateUserId]
 router.patch('/users/:id', userWrite, validateRoleChange, updateUserRole)
 router.put('/users/:id/suspension', userWrite, refuseOwnAccount, validateSuspension, suspendUser)
 router.delete('/users/:id/suspension', userWrite, liftSuspension)

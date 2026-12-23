@@ -98,7 +98,7 @@ test('T2.17 cover image from upload to public article to deletion', { timeout: 6
     article = '/api/admin/articles/' + draft.body.id
     publicPath = '/api/articles/' + draft.body.id
 
-    const preview = await send(editor, 'get', article + '/preview')
+    const preview = await send(editor, 'get', article)
     assert.equal(preview.status, 200)
     assert.equal(preview.body.image, first.id)
     assert.equal(preview.body.content, '<p>Safe</p>')

@@ -16,7 +16,7 @@ info:
     role-based access control (T1.11).
 
     Every endpoint can answer 429 (TooManyRequests) when one IP address sends
-    more than 300 requests a minute (T2.15); the endpoints with lower limits
+    more than 3000 requests a minute (T2.15); the endpoints with lower limits
     list the response.
     The T2.10 CMS read endpoints are implemented on the feature branch;
     deployment and write endpoints are not yet confirmed.
@@ -1297,6 +1297,9 @@ paths:
         author and editorial status. Supplied HTML content is sanitised
         before persistence. Actual changes are recorded in editorial
         history. Unchanged requests do not create history entries.
+        Send updatedAt from the copy that was edited: when someone else has
+        saved the article since, the request is refused with 409 and nothing
+        changes. Without updatedAt the last save wins.
         The request must include an allowed Origin.
       operationId: updateCmsArticle
       security:
@@ -1339,51 +1342,14 @@ paths:
                     type: string
         '404':
           $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
-  /admin/articles/{id}/preview:
-    get:
-      tags:
-        - CMS
-      summary: Preview an editorial article
-      description: Requires an authenticated Admin or Editor. Returns saved article content without changing its publication status or publication date.
-      operationId: previewCmsArticle
-      security:
-        - accessCookie: []
-      x-allowed-roles:
-        - admin
-        - editor
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: MongoDB article ObjectId
-          schema:
-            type: string
-            pattern: ^[a-fA-F0-9]{24}$
-      responses:
-        '200':
-          description: CMS article retrieved successfully
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                example: no-store
+        '409':
+          description: Someone else changed the article since updatedAt
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CmsArticle'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1618,7 +1584,7 @@ paths:
         One Guardian article for the portal's own article page (T2.22). No login is needed.
         The stored copy is used when there is a current one. Otherwise the server fetches the
         article from the provider once and stores it for less than 24 hours, within a daily
-        limit, so older articles can still be read. The body is sanitised HTML: text
+        limit for everyone and a smaller one for each address, so older articles can still be read. The body is sanitised HTML: text
         formatting, links, figures and HTTPS images only.
 
         404 when the provider has no such article or it has no readable body (for example a
@@ -1866,7 +1832,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: The radio directory is unavailable, or the proxy is relaying its maximum number of streams (with Retry-After)
+          description: The radio directory is unavailable, or the proxy is relaying its maximum number of streams, in total (20) or for this address (5), with Retry-After
           content:
             application/json:
               schema:
@@ -2192,6 +2158,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The reader already has 100 playlists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
   /playlists/{id}:
@@ -2572,6 +2544,37 @@ components:
           description: True when an Editor has flagged the article as breaking news (requirements Q8)
           example: false
 
+    ArticleSummary:
+      type: object
+      description: An article in a list. Everything in Article except content; read one article for its body.
+      required: [id, title, summary, imageUrl, category, author, publishedAt, isBreaking]
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439013
+        title:
+          type: string
+          example: Latest Technology News
+        summary:
+          type: string
+          example: Latest developments in technology.
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Read-only SAS URL (15 minutes from generation), or null if no active image can be signed.
+        category:
+          $ref: '#/components/schemas/Category'
+        author:
+          type: string
+          example: News Editor
+        publishedAt:
+          type: string
+          format: date-time
+        isBreaking:
+          type: boolean
+          example: false
+
     ArticleList:
       type: object
       required:
@@ -2581,7 +2584,7 @@ components:
         articles:
           type: array
           items:
-            $ref: '#/components/schemas/Article'
+            $ref: '#/components/schemas/ArticleSummary'
         pagination:
           type: object
           properties:
@@ -2619,7 +2622,7 @@ components:
 
     Media:
       type: object
-      required: [id, originalName, kind, contentType, sizeBytes, altText, uploadedBy, createdAt, updatedAt, url]
+      required: [id, originalName, kind, contentType, sizeBytes, altText, deleting, uploadedBy, createdAt, updatedAt, url]
       properties:
         id:
           type: string
@@ -2641,6 +2644,9 @@ components:
         altText:
           type: string
           maxLength: 500
+        deleting:
+          type: boolean
+          description: True when a deletion started but did not finish. Listed so that it can be deleted again; it cannot be used in an article or a track.
         uploadedBy:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
@@ -2684,6 +2690,7 @@ components:
               minimum: 0
 
     CmsArticleCreateRequest:
+      description: The update fields without updatedAt, which is refused with 400.
       allOf:
         - $ref: '#/components/schemas/CmsArticleUpdateRequest'
         - type: object
@@ -2731,6 +2738,12 @@ components:
           description: >
             Breaking news flag. Defaults to false when creating
             a draft if omitted.
+        updatedAt:
+          type: string
+          format: date-time
+          description: >
+            Updates only. CmsArticle.updatedAt of the copy that was edited.
+            It is not a change by itself: at least one other field is needed.
 
     CmsArticle:
       type: object
@@ -3170,8 +3183,8 @@ components:
 
     TooManyRequests:
       description: |
-        Too many requests from this IP address (T2.15). Every /api request is limited to 300 a
-        minute per address; registration to 20 an hour; radio search, radio stream starts and
+        Too many requests from this IP address (T2.15). Every /api request is limited to 3000 a
+        minute per address; registration to 60 an hour; radio search, radio stream starts and
         Guardian articles by ID to 30 a minute each, counted separately. Counts reset at the end
         of each window.
       headers:

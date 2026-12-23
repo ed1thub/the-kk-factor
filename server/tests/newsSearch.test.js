@@ -100,7 +100,7 @@ test('combines keyword, category and time on portal articles, published only (TC
     $text: { $search: '"budget"' },
     publishedAt: { $gte: expect.any(Date) },
   }
-  expect(Article.find).toHaveBeenCalledWith(filter)
+  expect(Article.find).toHaveBeenCalledWith(filter, '-content')
   expect(Article.countDocuments).toHaveBeenCalledWith(filter)
   expect(articleQuery.sort).toHaveBeenCalledWith({ publishedAt: -1, _id: -1 })
   expect(articleQuery.skip).toHaveBeenCalledWith(5)

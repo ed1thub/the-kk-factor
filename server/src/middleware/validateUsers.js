@@ -1,4 +1,5 @@
 const { validateCmsQuery } = require('./validateCmsQuery')
+const { isObjectId } = require('../utils/listQuery')
 
 // Input validation for user management (T2.28), matching server/docs/openapi.yaml.
 const LIST_FIELDS = ['role', 'search', 'page', 'limit']
@@ -16,7 +17,7 @@ function validateUserQuery(req, res, next) {
 }
 
 function validateUserId(req, res, next) {
-  if (!/^[a-fA-F0-9]{24}$/.test(req.params.id)) {
+  if (!isObjectId(req.params.id)) {
     return res.status(400).json({ error: 'Invalid user ID' })
   }
   return next()

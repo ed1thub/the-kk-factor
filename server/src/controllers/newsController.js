@@ -6,6 +6,7 @@ const storage = require('../services/blobStorage')
 const {
   activeMediaFilter,
 } = require('../services/mediaReferences')
+const { buildPagination } = require('../utils/listQuery')
 
 const { toArticleResponse } = Article
 const { toCategoryResponse } = Category
@@ -29,15 +30,6 @@ function populateForResponse(query) {
     .populate('category', 'name slug')
     .populate('author', 'name')
     .lean()
-}
-
-function buildPagination(page, limit, total) {
-  return {
-    page,
-    limit,
-    total,
-    totalPages: Math.ceil(total / limit),
-  }
 }
 
 // Resolve image references for published articles (T2.12).
@@ -149,8 +141,9 @@ async function listArticles(req, res) {
   }
 
   const [articles, total] = await Promise.all([
+    // The body is left out: no list shows it, and 50 long ones would add megabytes.
     populateForResponse(
-      Article.find(filter)
+      Article.find(filter, '-content')
         .sort(NEWEST_FIRST)
         .skip((page - 1) * limit)
         .limit(limit),

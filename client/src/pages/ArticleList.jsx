@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { listArticles } from "../lib/articles";
-
-const formatDate = (value) => new Date(value).toLocaleDateString("en-AU", { dateStyle: "medium" });
+import { formatDate } from "../lib/dates";
 
 // CMS articles in every status, last changed first, so a saved draft can be opened again (T2.11).
 export default function ArticleList() {

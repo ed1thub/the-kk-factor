@@ -43,7 +43,7 @@ portal (T1.22), extended as Sprint 2 endpoints are implemented.
 | POST /api/admin/radio/stations, DELETE /api/admin/radio/stations/{id} (Admin only) | T2.01 | Implemented |
 | GET /api/radio/stream/{id} (HTTPS stream proxy) | T2.03 | Implemented |
 | GET /api/radio/stations/{id}/now-playing | T2.02 | Implemented |
-| GET, POST /api/admin/articles; GET, PATCH /api/admin/articles/{id}; GET .../preview; POST .../publish | T2.10 | Implemented (Admin/Editor) |
+| GET, POST /api/admin/articles; GET, PATCH /api/admin/articles/{id}; POST .../publish | T2.10 | Implemented (Admin/Editor) |
 | POST /api/admin/articles/{id}/unpublish, DELETE /api/admin/articles/{id} | T2.10 | Implemented (Admin only) |
 | GET /api/admin/users; PATCH, DELETE /api/admin/users/{id}; PUT, DELETE .../suspension | T2.28 | Implemented (Admin only) |
 | GET /api/tracks, GET /api/tracks/{id} | T2.05 | Implemented (public) |
@@ -84,7 +84,7 @@ See [media-setup.md](./media-setup.md) for local Azurite, upload validation, sig
 
 - Login attempts are counted atomically before the password is checked, so parallel requests get at most five password checks per email address.
 - Refresh token reuse ends the session (30-second grace for two tabs); a session ends seven days after login.
-- Per-IP rate limits (`src/middleware/rateLimit.js`): 300 requests a minute on every route, 20 registrations an hour, 30 radio searches, 30 radio stream starts, 30 now-playing requests, 30 weather requests with a location and 30 Guardian article requests a minute, each counted separately. IPv6 addresses count per /64 network; an unreadable address gets 400. 429 with `Retry-After` (`TooManyRequests` in the contract).
+- Per-IP rate limits (`src/middleware/rateLimit.js`): 3,000 requests a minute on every route, 60 registrations an hour, 30 radio searches, 30 radio stream starts, 30 now-playing requests, 30 weather requests with a location and 30 Guardian article requests a minute, each counted separately. IPv6 addresses count per /64 network; an unreadable address gets 400. 429 with `Retry-After` (`TooManyRequests` in the contract).
 - Helmet headers with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` on the JSON API. The site's own headers are in `client/public/staticwebapp.config.json` (see `docs/staging.md` Section 3).
 - `/api/health` returns the deployed short commit, so the deploy smoke test waits for the new release.
 

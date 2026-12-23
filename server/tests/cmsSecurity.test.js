@@ -21,7 +21,6 @@ const articleId = '507f1f77bcf86cd799439013'
 
 const basePath = '/api/admin/articles'
 const detailPath = `${basePath}/${articleId}`
-const previewPath = `${detailPath}/preview`
 
 function makeArticle() {
   return {
@@ -105,10 +104,8 @@ describe('CMS JWT authentication and RBAC (T2.10)', () => {
   test.each([
     ['admin', basePath],
     ['admin', detailPath],
-    ['admin', previewPath],
     ['editor', basePath],
     ['editor', detailPath],
-    ['editor', previewPath],
   ])('allows %s to access %s', async (role, path) => {
     User.findById.mockResolvedValue({
       _id: userId,
@@ -147,7 +144,6 @@ describe('CMS JWT authentication and RBAC (T2.10)', () => {
   test.each([
     basePath,
     detailPath,
-    previewPath,
   ])('rejects Reader access to %s', async path => {
     User.findById.mockResolvedValue({
       _id: userId,
@@ -202,7 +198,7 @@ describe('CMS JWT authentication and RBAC (T2.10)', () => {
     )
 
     const response = await authenticatedGet(
-      previewPath,
+      detailPath,
       token,
     )
 
@@ -219,7 +215,7 @@ describe('CMS JWT authentication and RBAC (T2.10)', () => {
     )
 
     const response = await authenticatedGet(
-      previewPath,
+      detailPath,
       token,
     )
 

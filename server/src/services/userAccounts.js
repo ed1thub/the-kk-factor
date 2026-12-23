@@ -3,7 +3,7 @@ const Playlist = require('../models/Playlist')
 const RefreshSession = require('../models/RefreshSession')
 const User = require('../models/User')
 const UserChange = require('../models/UserChange')
-const { articleError: httpError } = require('./articleService')
+const httpError = require('../utils/httpError')
 const { TRANSACTION_OPTIONS } = require('./mediaReferences')
 
 const DAY_MS = 24 * 60 * 60 * 1000

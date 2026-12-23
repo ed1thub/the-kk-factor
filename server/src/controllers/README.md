@@ -35,7 +35,7 @@ authentication cookies and protect user sessions.
   - Sends a click to Radio Browser for a known station, at most once per station per day.
   - Lets an Admin add a featured station by its Radio Browser UUID, or remove one.
   - Relays HTTP-only stations over HTTPS (T2.03) and reads the current song title (T2.02).
-- `cmsController.js` and `cmsWriteController.js` (T2.10): CMS article list, detail, preview, create, edit, publish, unpublish and delete.
+- `cmsController.js` and `cmsWriteController.js` (T2.10): CMS article list, detail, create, edit, publish, unpublish and delete.
 - `mediaController.js` (T2.12, T2.13): media upload, list, detail and delete.
 
 Tracks and playlists (`musicRoutes.js`, T2.05) and weather (`weatherRoutes.js`, T2.25) keep their handlers in the route files.

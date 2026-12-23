@@ -1,0 +1,52 @@
+# Browser checks (Chromium, mocked API) on every pull request.
+# Runs every script in client/e2e, so a new one needs no change here. There is no path filter:
+# a required check that is skipped by a filter would block the pull request for good.
+name: Browser checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Browser checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm install --prefix /tmp/browser --no-save --package-lock=false playwright@1.58.2 axe-core@4.14.1
+      - run: /tmp/browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: npm run build
+      # Every script runs even when an earlier one fails, so one run shows every problem.
+      - name: Run every script in client/e2e
+        env:
+          NODE_PATH: /tmp/browser/node_modules
+        run: |
+          npm run preview -- --host localhost --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:4173 -o /dev/null
+          failed=''
+          for script in e2e/*.cjs; do
+            echo "::group::$script"
+            node "$script" || failed="$failed $script"
+            echo '::endgroup::'
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Failed:$failed"
+            exit 1
+          fi

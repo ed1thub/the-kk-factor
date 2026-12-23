@@ -3,12 +3,7 @@ const Category = require('../models/Category')
 
 const { buildHistoryEntry } = require('./articleHistory')
 const { withMediaReference } = require('./mediaReferences')
-
-function articleError(status, message) {
-  const error = new Error(message)
-  error.status = status
-  return error
-}
+const httpError = require('../utils/httpError')
 
 async function ensureCategoryExists(categoryId, session = null) {
   const query = Category.exists({
@@ -20,7 +15,7 @@ async function ensureCategoryExists(categoryId, session = null) {
     : await query
 
   if (!category) {
-    throw articleError(
+    throw httpError(
       400,
       'Invalid article category',
     )
@@ -96,7 +91,6 @@ async function persistSanitisedDraft(
 }
 
 module.exports = {
-  articleError,
   ensureCategoryExists,
   buildDraftArticle,
   persistSanitisedDraft,

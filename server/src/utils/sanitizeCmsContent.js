@@ -4,9 +4,7 @@ const {
   sanitizeArticleHtml,
 } = require('./sanitizeHtml')
 
-const {
-  articleError,
-} = require('../services/articleService')
+const httpError = require('./httpError')
 
 function sanitizeCmsContent(content) {
   const sanitized = sanitizeArticleHtml(content)
@@ -17,14 +15,14 @@ function sanitizeCmsContent(content) {
     .trim()
 
   if (!text) {
-    throw articleError(
+    throw httpError(
       400,
       'Article content cannot be empty after sanitisation',
     )
   }
 
   if (sanitized.length > 50000) {
-    throw articleError(
+    throw httpError(
       400,
       'Sanitised article content exceeds the maximum length',
     )

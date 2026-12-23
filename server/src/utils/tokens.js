@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken')
 const crypto = require('node:crypto')
 const env = require('../config/env')
+const { isObjectId } = require('./listQuery')
 
 function validateJwtSecrets() {
   if (
@@ -19,7 +20,6 @@ function validateJwtSecrets() {
   }
 }
 
-const OBJECT_ID = /^[a-fA-F0-9]{24}$/
 
 const TOKEN_TYPES = {
   access: { secret: () => env.jwtAccessSecret, lifetime: () => env.accessTokenLifetime, badSession: 'Invalid session ID' },
@@ -33,7 +33,7 @@ function signToken(type, userId, sessionId) {
   validateJwtSecrets()
   const config = TOKEN_TYPES[type]
 
-  if (!OBJECT_ID.test(String(sessionId))) {
+  if (!isObjectId(String(sessionId))) {
     throw new Error(config.badSession)
   }
 
@@ -55,9 +55,9 @@ function verifyToken(type, token) {
   if (
     payload.type !== type ||
     typeof payload.sub !== 'string' ||
-    !OBJECT_ID.test(payload.sub) ||
+    !isObjectId(payload.sub) ||
     typeof payload.sid !== 'string' ||
-    !OBJECT_ID.test(payload.sid) ||
+    !isObjectId(payload.sid) ||
     !Number.isInteger(payload.exp)
   ) {
     throw new Error(`Invalid ${type} token`)

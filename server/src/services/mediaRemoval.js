@@ -1,12 +1,7 @@
 const Media = require('../models/Media')
 const storage = require('./blobStorage')
 const deletion = require('./mediaDeletion')
-
-function removalError(status, message) {
-  const error = new Error(message)
-  error.status = status
-  return error
-}
+const httpError = require('../utils/httpError')
 
 // Behind DELETE /api/media/:id (T2.13). Every writer of Article.image and
 // Track.audio must use mediaReferences.js, or a file in use could be deleted.
@@ -20,7 +15,7 @@ async function removeMedia(mediaId) {
       throw error
     }
 
-    throw removalError(
+    throw httpError(
       503,
       'Unable to prepare media deletion',
     )
@@ -34,7 +29,7 @@ async function removeMedia(mediaId) {
     await storage.deleteBlob(prepared.blobName)
   } catch {
     // Preserve metadata and deleting state for a safe retry.
-    throw removalError(
+    throw httpError(
       503,
       'Unable to remove media file',
     )
@@ -54,7 +49,7 @@ async function removeMedia(mediaId) {
       })
 
       if (existing) {
-        throw removalError(
+        throw httpError(
           503,
           'Unable to remove media metadata',
         )
@@ -63,7 +58,7 @@ async function removeMedia(mediaId) {
   } catch {
     // If cleanup fails, retrying the operation can remove
     // the remaining metadata without recreating the blob.
-    throw removalError(
+    throw httpError(
       503,
       'Unable to remove media metadata',
     )

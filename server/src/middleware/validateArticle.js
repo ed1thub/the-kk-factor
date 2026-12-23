@@ -1,3 +1,6 @@
+const httpError = require('../utils/httpError')
+const { isObjectId } = require('../utils/listQuery')
+
 const ALLOWED_FIELDS = [
   'title',
   'summary',
@@ -6,6 +9,9 @@ const ALLOWED_FIELDS = [
   'image',
   'isBreaking',
 ]
+
+// Sent with an update only: the version of the article that the editor started from.
+const VERSION_FIELD = 'updatedAt'
 
 const REQUIRED_FIELDS = [
   'title',
@@ -20,44 +26,33 @@ const FIELD_LIMITS = {
   content: 50000,
 }
 
-function validationError(message) {
-  const error = new Error(message)
-  error.status = 400
-  return error
-}
-
-function isValidObjectId(value) {
-  return (
-    typeof value === 'string' &&
-    /^[a-fA-F0-9]{24}$/.test(value)
-  )
-}
-
 function validateArticleBody(body, partial = false) {
   if (
     !body ||
     typeof body !== 'object' ||
     Array.isArray(body)
   ) {
-    throw validationError('Invalid article body')
+    throw httpError(400, 'Invalid article body')
   }
 
-  const keys = Object.keys(body)
+  const keys = Object.keys(body).filter(
+    key => !(partial && key === VERSION_FIELD),
+  )
 
   if (keys.length === 0) {
-    throw validationError('Article body cannot be empty')
+    throw httpError(400, 'Article body cannot be empty')
   }
 
   for (const key of keys) {
     if (!ALLOWED_FIELDS.includes(key)) {
-      throw validationError(`Unknown article field: ${key}`)
+      throw httpError(400, `Unknown article field: ${key}`)
     }
   }
 
   if (!partial) {
     for (const field of REQUIRED_FIELDS) {
       if (!Object.hasOwn(body, field)) {
-        throw validationError(`${field} is required`)
+        throw httpError(400, `${field} is required`)
       }
     }
   }
@@ -76,15 +71,15 @@ function validateArticleBody(body, partial = false) {
       !value.trim() ||
       value.trim().length > FIELD_LIMITS[field]
     ) {
-      throw validationError(`Invalid ${field}`)
+      throw httpError(400, `Invalid ${field}`)
     }
 
     validated[field] = value.trim()
   }
 
   if (Object.hasOwn(body, 'category')) {
-    if (!isValidObjectId(body.category)) {
-      throw validationError('Invalid category ID')
+    if (!isObjectId(body.category)) {
+      throw httpError(400, 'Invalid category ID')
     }
 
     validated.category = body.category
@@ -93,9 +88,9 @@ function validateArticleBody(body, partial = false) {
   if (Object.hasOwn(body, 'image')) {
     if (
       body.image !== null &&
-      !isValidObjectId(body.image)
+      !isObjectId(body.image)
     ) {
-      throw validationError('Invalid image ID')
+      throw httpError(400, 'Invalid image ID')
     }
 
     validated.image = body.image
@@ -103,10 +98,23 @@ function validateArticleBody(body, partial = false) {
 
   if (Object.hasOwn(body, 'isBreaking')) {
     if (typeof body.isBreaking !== 'boolean') {
-      throw validationError('Invalid isBreaking value')
+      throw httpError(400, 'Invalid isBreaking value')
     }
 
     validated.isBreaking = body.isBreaking
+  }
+
+  if (partial && Object.hasOwn(body, VERSION_FIELD)) {
+    const version = new Date(body[VERSION_FIELD])
+
+    if (
+      typeof body[VERSION_FIELD] !== 'string' ||
+      Number.isNaN(version.getTime())
+    ) {
+      throw httpError(400, 'Invalid updatedAt')
+    }
+
+    validated[VERSION_FIELD] = version
   }
 
   return validated

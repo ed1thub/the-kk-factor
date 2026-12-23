@@ -506,6 +506,23 @@ describe('GET /api/external-news/article', () => {
     expect(fetchArticle).toHaveBeenCalledTimes(2)
   })
 
+  test('one address cannot use up the daily limit for everyone (T1.20)', async () => {
+    env.externalNewsOnDemandDailyLimit = 150
+    mockFindOne(null)
+    const fetchArticle = jest.spyOn(guardian, 'fetchArticle').mockRejectedValue(new guardian.GuardianNotFoundError('Not found'))
+    const { getExternalArticle } = require('../src/controllers/externalNewsController')
+    const open = async (ip) => {
+      const res = { locals: { externalArticleQuery: { id: ID } }, status: jest.fn(() => res), json: jest.fn() }
+      await getExternalArticle({ ip, headers: {}, socket: {}, get: () => undefined }, res)
+      return res.status.mock.calls[0]?.[0]
+    }
+
+    for (let i = 0; i < 30; i += 1) expect(await open('203.0.113.1')).toBe(404)
+    expect(await open('203.0.113.1')).toBe(503)
+    expect(await open('203.0.113.2')).toBe(404)
+    expect(fetchArticle).toHaveBeenCalledTimes(31)
+  })
+
   test('returns 503 without calling the provider when no key is set', async () => {
     env.guardianApiKey = ''
     mockFindOne(null)

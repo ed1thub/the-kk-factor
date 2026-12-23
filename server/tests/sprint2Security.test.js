@@ -243,7 +243,6 @@ test.each([
   ['get', '/api/admin/access'],
   ['get', cms],
   ['get', cmsDetail],
-  ['get', cmsDetail + '/preview'],
   ['post', '/api/admin/radio/stations'],
   ['delete', '/api/admin/radio/stations/' + stationUuid],
 ])('T2.19 protected admin route denies visitor and Reader %s %s', async (method, path) => {
@@ -260,7 +259,7 @@ test.each([
   ['admin', '/api/media?limit=51'],
   ['admin', '/api/media?page=0'],
   ['admin', '/api/media?limit=1&limit=2'],
-  ['admin', cms + '/not-an-id/preview'],
+  ['admin', cms + '/not-an-id'],
   ['admin', cms + '?limit=101'],
   ['admin', cms + '?page=1001'],
   ['admin', cms + '?status=invalid'],

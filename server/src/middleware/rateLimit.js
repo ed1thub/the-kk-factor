@@ -53,12 +53,13 @@ function resetRateLimits() {
 
 const MINUTE = 60 * 1000
 
-// Every API request: generous for a reader (a page load makes about five calls), but stops a
-// single address from flooding the API and the database.
-const apiLimit = rateLimit({ windowMs: MINUTE, max: 300 })
+// Every API request. A campus or office shares one address and the home page makes 14 calls, so
+// this fits about 200 home page views a minute, but still stops one address flooding the API.
+const apiLimit = rateLimit({ windowMs: MINUTE, max: 3000 })
 
 // Account creation: slows down automated sign-ups and email enumeration (threat model).
-const registerLimit = rateLimit({ windowMs: 60 * MINUTE, max: 20 })
+// Room for a whole class behind one address.
+const registerLimit = rateLimit({ windowMs: 60 * MINUTE, max: 60 })
 
 // Endpoints that call an outside provider when the answer is not cached or stored. Each has its
 // own count, so searching for stations does not use up a reader's Guardian or stream requests.

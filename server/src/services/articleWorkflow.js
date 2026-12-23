@@ -5,10 +5,6 @@ const {
 } = require('../utils/sanitizeCmsContent')
 
 const {
-  articleError,
-} = require('./articleService')
-
-const {
   buildHistoryEntry,
   withArticleHistory,
 } = require('./articleHistory')
@@ -16,6 +12,7 @@ const {
 const {
   TRANSACTION_OPTIONS,
 } = require('./mediaReferences')
+const httpError = require('../utils/httpError')
 
 function buildPublishTransition(now = new Date()) {
   return {
@@ -91,10 +88,10 @@ async function applyArticleTransition(
         }).session(session)
 
         if (!exists) {
-          throw articleError(404, 'Not found')
+          throw httpError(404, 'Not found')
         }
 
-        throw articleError(
+        throw httpError(
           409,
           'Invalid article status transition',
         )
@@ -141,7 +138,7 @@ async function applyArticleTransition(
       ).lean()
 
       if (!updated) {
-        throw articleError(
+        throw httpError(
           409,
           'Invalid article status transition',
         )

@@ -282,4 +282,15 @@ describe('Article validation middleware (T2.10)', () => {
       }),
     )
   })
+
+  test('accepts updatedAt with an update only, never by itself (T1.20)', () => {
+    const updatedAt = '2026-12-23T01:02:03.456Z'
+
+    expect(validateArticleBody({ title: 'New', updatedAt }, true))
+      .toEqual({ title: 'New', updatedAt: new Date(updatedAt) })
+    expect(() => validateArticleBody({ updatedAt }, true)).toThrow('Article body cannot be empty')
+    expect(() => validateArticleBody({ title: 'New', updatedAt: 'yesterday' }, true)).toThrow('Invalid updatedAt')
+    expect(() => validateArticleBody({ title: 'New', updatedAt: null }, true)).toThrow('Invalid updatedAt')
+    expect(() => validateArticleBody({ title: 'New', updatedAt })).toThrow('Unknown article field: updatedAt')
+  })
 })
