@@ -2,7 +2,6 @@ const { Router } = require('express')
 
 const authenticate = require('../middleware/authenticate')
 const authorize = require('../middleware/authorize')
-const validateOrigin = require('../middleware/validateOrigin')
 
 const {
   validateArticleId,
@@ -49,16 +48,8 @@ router.get(
 // Create a new draft article.
 router.post(
   '/',
-  validateOrigin,
   validateCreateArticle,
   createCmsArticle,
-)
-
-// Preview an article without publishing it.
-router.get(
-  '/:id/preview',
-  validateArticleId,
-  getCmsArticle,
 )
 
 // Retrieve an article for editing.
@@ -71,7 +62,6 @@ router.get(
 // Update an existing article.
 router.patch(
   '/:id',
-  validateOrigin,
   validateArticleId,
   validateUpdateArticle,
   updateCmsArticle,
@@ -80,7 +70,6 @@ router.patch(
 // Admin and Editor only.
 router.post(
   '/:id/publish',
-  validateOrigin,
   validateArticleId,
   publishCmsArticle,
 )
@@ -88,7 +77,6 @@ router.post(
 // Admin only.
 router.post(
   '/:id/unpublish',
-  validateOrigin,
   authorize('admin'),
   validateArticleId,
   unpublishCmsArticle,
@@ -98,7 +86,6 @@ router.post(
 // Admin only.
 router.delete(
   '/:id',
-  validateOrigin,
   authorize('admin'),
   validateArticleId,
   deleteCmsArticle,

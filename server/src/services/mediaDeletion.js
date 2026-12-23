@@ -5,12 +5,7 @@ const Article = require('../models/Article')
 const {
   TRANSACTION_OPTIONS,
 } = require('./mediaReferences')
-
-function deletionError(status, message) {
-  const error = new Error(message)
-  error.status = status
-  return error
-}
+const httpError = require('../utils/httpError')
 
 // Prepare media for deletion using the same transactional
 // write guard used by article and track reference creation.
@@ -18,7 +13,7 @@ function deletionError(status, message) {
 // This function does not delete blobs or expose an API endpoint.
 async function prepareMediaDeletion(mediaId) {
   if (!mongoose.isObjectIdOrHexString(mediaId)) {
-    throw deletionError(400, 'Invalid media ID')
+    throw httpError(400, 'Invalid media ID')
   }
 
   return Media.db.transaction(
@@ -41,7 +36,7 @@ async function prepareMediaDeletion(mediaId) {
         .lean()
 
       if (!media) {
-        throw deletionError(404, 'Not found')
+        throw httpError(404, 'Not found')
       }
 
       // Protect media referenced by any article,
@@ -51,7 +46,7 @@ async function prepareMediaDeletion(mediaId) {
       }).session(session)
 
       if (articleReference) {
-        throw deletionError(
+        throw httpError(
           409,
           'Media is referenced by an article',
         )
@@ -70,7 +65,7 @@ async function prepareMediaDeletion(mediaId) {
         )
 
       if (trackReference) {
-        throw deletionError(
+        throw httpError(
           409,
           'Media is referenced by a music track',
         )

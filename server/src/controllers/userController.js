@@ -1,6 +1,6 @@
 const User = require('../models/User')
 const accounts = require('../services/userAccounts')
-const { buildPagination, escapeRegex } = require('./cmsController')
+const { buildPagination, escapeRegex } = require('../utils/listQuery')
 
 // Admin user and role management (T2.28, US-16). Only these fields ever leave the API.
 function toUserResponse(user) {

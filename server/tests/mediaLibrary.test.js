@@ -57,7 +57,7 @@ function fakeQuery(result) {
     },
   }
 
-  for (const method of ['sort', 'skip', 'limit', 'lean']) {
+  for (const method of ['select', 'sort', 'skip', 'limit', 'lean']) {
     query[method] = jest.fn((value) => {
       calls[method] = value
       return query
@@ -154,10 +154,10 @@ describe('GET /api/media (T2.12)', () => {
       })
 
       expect(Media.find)
-        .toHaveBeenCalledWith(expectedActiveFilter)
+        .toHaveBeenCalledWith({})
 
       expect(Media.countDocuments)
-        .toHaveBeenCalledWith(expectedActiveFilter)
+        .toHaveBeenCalledWith({})
 
       expect(query.calls.sort).toEqual({
         createdAt: -1,
@@ -190,7 +190,6 @@ describe('GET /api/media (T2.12)', () => {
 
     // Special regex characters must be treated literally.
      const expectedFilter = {
-      ...expectedActiveFilter,
       kind: { $eq: 'image' },
       originalName: {
         $regex: 'news\\.\\*',
@@ -380,16 +379,30 @@ describe('GET /api/media/:id (T2.12)', () => {
 })
 
 describe('Media lifecycle protection (T2.12)', () => {
-  test('applies lifecycle filtering to listing and pagination', async () => {
+  test('lists a file whose deletion did not finish, so it can be deleted again (T1.20)', async () => {
+    const query = fakeQuery([
+      makeMedia({ deletionState: 'deleting' }),
+      makeMedia({ deletionState: 'active' }),
+      makeMedia(),
+    ])
+    Media.find.mockReturnValue(query)
+
+    const response = await authenticatedGet()
+
+    expect(query.calls.select).toBe('+deletionState')
+    expect(response.body.media.map((item) => item.deleting)).toEqual([true, false, false])
+  })
+
+  test('lists and counts every file', async () => {
     const response = await authenticatedGet()
 
     expect(response.status).toBe(200)
 
     expect(Media.find)
-      .toHaveBeenCalledWith(expectedActiveFilter)
+      .toHaveBeenCalledWith({})
 
     expect(Media.countDocuments)
-      .toHaveBeenCalledWith(expectedActiveFilter)
+      .toHaveBeenCalledWith({})
   })
 
   test('returns active media without exposing lifecycle fields', async () => {
@@ -466,7 +479,7 @@ describe('Media lifecycle protection (T2.12)', () => {
     expect(response.body.pagination.total).toBe(0)
 
     expect(Media.find)
-      .toHaveBeenCalledWith(expectedActiveFilter)
+      .toHaveBeenCalledWith({})
 
     expect(storage.generateReadUrl)
       .not.toHaveBeenCalled()

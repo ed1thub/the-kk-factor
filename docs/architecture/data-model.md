@@ -243,7 +243,6 @@ and verified through real MongoDB integration tests.
 | --- | --- | --- |
 | GET | `/api/admin/articles` | Admin, Editor |
 | GET | `/api/admin/articles/:id` | Admin, Editor |
-| GET | `/api/admin/articles/:id/preview` | Admin, Editor |
 | POST | `/api/admin/articles` | Admin, Editor |
 | PATCH | `/api/admin/articles/:id` | Admin, Editor |
 | POST | `/api/admin/articles/:id/publish` | Admin, Editor |
@@ -294,7 +293,7 @@ Automatic scheduled publication remains within T3.07.
 | `sizeBytes` | Number | Required positive safe integer; upload applies type-specific size limits |
 | `altText` | String | Trimmed, default empty string; upload allows up to 500 characters after trimming (NFR-06) |
 | `uploadedBy` | Ref User | Required; authenticated Editor or Admin (Q6) |
-| `deletionState` | String | Internal, `active` or `deleting`, default `active`, `select: false`; legacy records without the field are active |
+| `deletionState` | String | Internal, `active` or `deleting`, default `active`, `select: false`; legacy records without the field are active. The API shows it as `deleting` (true or false) |
 | `referenceVersion` | Number | Internal, default 0, minimum 0, `select: false`; incremented to acquire the common transactional write guard |
 
 Upload policy: JPEG (`.jpg`, `.jpeg`), PNG and WebP images up to 5 MiB; MP3 audio up to the 20 MiB parser ceiling (exact ceiling acceptance not verified). File signature validation is not malware scanning. File bytes are held in private Blob Storage. Media ID is the persistent reference; SAS URLs are generated on demand, valid for 15 minutes from generation, and are not stored. Azure delegation keys are cached per API process, not in MongoDB. Listing and retrieval exclude `deleting` records; listing uses a stable `{ createdAt: -1, _id: -1 }` sort and literal case-insensitive filename search.

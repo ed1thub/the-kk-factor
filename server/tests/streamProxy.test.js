@@ -8,7 +8,7 @@ const env = require('../src/config/env')
 const Station = require('../src/models/Station')
 const radioBrowser = require('../src/services/radioBrowserClient')
 const streamProxy = require('../src/services/streamProxy')
-const { resetStreamCount, MAX_ACTIVE_STREAMS } = require('../src/controllers/radioController')
+const { resetStreamCount, MAX_ACTIVE_STREAMS, MAX_STREAMS_PER_ADDRESS } = require('../src/controllers/radioController')
 const { resetRateLimits } = require('../src/middleware/rateLimit')
 
 // Tests for the HTTPS stream proxy (T2.03). The stream client is tested against a local
@@ -343,6 +343,36 @@ describe('GET /api/radio/stream/:id (T2.03)', () => {
     expect(activeStreamCount()).toBe(0)
   })
 
+  test(`one address gets ${MAX_STREAMS_PER_ADDRESS} streams at most, others can still listen, and a finished one frees its place (T1.20)`, async () => {
+    knownStation()
+    app.set('trust proxy', 1)
+    const bodies = []
+    jest.spyOn(streamProxy, 'openStream').mockImplementation(async () => {
+      const body = new PassThrough()
+      bodies.push(body)
+      return { contentType: 'audio/mpeg', body }
+    })
+    const server = app.listen(0)
+    const { port } = server.address()
+    const listen = (ip) => new Promise((resolve) => require('node:http').get(
+      `http://127.0.0.1:${port}${endpoint}`, { agent: false, headers: { 'X-Forwarded-For': ip } }, resolve))
+    try {
+      for (let i = 0; i < MAX_STREAMS_PER_ADDRESS; i += 1) expect((await listen('203.0.113.1')).statusCode).toBe(200)
+      expect((await listen('203.0.113.1')).statusCode).toBe(503)
+      expect((await listen('203.0.113.2')).statusCode).toBe(200)
+
+      bodies[0].destroy()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect((await listen('203.0.113.1')).statusCode).toBe(200)
+      expect((await listen('203.0.113.1')).statusCode).toBe(503)
+    } finally {
+      app.set('trust proxy', false)
+      for (const body of bodies) body.destroy()
+      server.closeAllConnections()
+      await new Promise((resolve) => server.close(resolve))
+    }
+  })
+
   test(`answers 503 with Retry-After once ${MAX_ACTIVE_STREAMS} streams are playing, and frees a slot when one ends`, async () => {
     knownStation()
     const bodies = []
@@ -352,14 +382,16 @@ describe('GET /api/radio/stream/:id (T2.03)', () => {
       return { contentType: 'audio/mpeg', body }
     })
 
-    // Open MAX_ACTIVE_STREAMS streams and keep them playing.
+    // Open MAX_ACTIVE_STREAMS streams, each from its own address, and keep them playing.
+    app.set('trust proxy', 1)
     const server = app.listen(0)
     const { port } = server.address()
     const http = require('node:http')
     const open = []
     for (let i = 0; i < MAX_ACTIVE_STREAMS; i += 1) {
-      open.push(await new Promise((resolve) => http.get(`http://127.0.0.1:${port}${endpoint}`, { agent: false }, resolve)))
+      open.push(await new Promise((resolve) => http.get(`http://127.0.0.1:${port}${endpoint}`, { agent: false, headers: { 'X-Forwarded-For': `203.0.113.${i + 1}` } }, resolve)))
     }
+    app.set('trust proxy', false)
 
     const refused = await request(server).get(endpoint)
     expect(refused.status).toBe(503)

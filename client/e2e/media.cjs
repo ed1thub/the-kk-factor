@@ -34,6 +34,7 @@ async function open(browser, width, api) {
     if (route.request().method() === "DELETE") {
       const id = url.pathname.split("/").pop();
       api.deletes.push(id);
+      if (api.deleteStatus === 503) api.files.find((file) => file.id === id).deleting = true;
       if (api.deleteStatus) return route.fulfill({ status: api.deleteStatus, json: { error: "Refused" } });
       api.files = api.files.filter((file) => file.id !== id);
       return route.fulfill({ status: 204 });
@@ -182,6 +183,20 @@ async function scan(page, label) {
       await page.getByRole("button", { name: "Delete permanently" }).click();
       await says("photo-13.png deleted. 12 files");
       assert.equal(await page.locator(".cms-media-item").count(), LIMIT);
+
+      // Storage fails during a deletion (T1.20): the file stays listed, says so, and can be deleted again.
+      api.deleteStatus = 503;
+      await page.getByRole("button", { name: "Delete photo-1.png", exact: true }).click();
+      await page.getByRole("button", { name: "Delete permanently" }).click();
+      await card("photo-1.png").getByRole("alert").waitFor();
+      await page.reload();
+      await card("photo-1.png").getByText("Deleting this file did not finish. Delete it again.").waitFor();
+      await scan(page, `unfinished deletion at ${width}`);
+      await fits();
+      api.deleteStatus = 0;
+      await page.getByRole("button", { name: "Delete photo-1.png", exact: true }).click();
+      await page.getByRole("button", { name: "Delete permanently" }).click();
+      await says("photo-1.png deleted.");
 
       // Empty library, then an API failure and recovery.
       api.files = [];

@@ -124,7 +124,7 @@ export default function ArticleEditor() {
   }
 
   async function save() {
-    const stored = await saveArticle(article?.id, article ? changedFields(form, saved) : form);
+    const stored = await saveArticle(article, article ? changedFields(form, saved) : form);
     const next = toForm(stored);
     setArticle(stored);
     setSaved(next);

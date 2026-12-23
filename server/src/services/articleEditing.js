@@ -1,7 +1,6 @@
 const Article = require('../models/Article')
 
 const {
-  articleError,
   ensureCategoryExists,
 } = require('./articleService')
 
@@ -14,6 +13,7 @@ const {
   acquireMediaReference,
   TRANSACTION_OPTIONS,
 } = require('./mediaReferences')
+const httpError = require('../utils/httpError')
 
 const EDITABLE_FIELDS = [
   'title',
@@ -73,7 +73,7 @@ async function updateSanitisedArticle(
       }).session(session).lean()
 
       if (!article) {
-        throw articleError(404, 'Not found')
+        throw httpError(404, 'Not found')
       }
 
       const changes = buildArticleChanges(
@@ -86,6 +86,19 @@ async function updateSanitisedArticle(
       // Avoid creating history for an unchanged article.
       if (fields.length === 0) {
         return article
+      }
+
+      // Someone else saved since this editor opened the article. Earlier text is not kept, so
+      // refuse instead of replacing theirs. Checked after the unchanged case, so sending the
+      // same save again after a lost answer still succeeds.
+      if (
+        body.updatedAt &&
+        body.updatedAt.getTime() !== article.updatedAt.getTime()
+      ) {
+        throw httpError(
+          409,
+          'Article changed since it was opened',
+        )
       }
 
       if (Object.hasOwn(changes, 'category')) {

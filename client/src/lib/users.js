@@ -1,4 +1,4 @@
-import { apiFetch, apiGet } from "./api.js";
+import { apiSend, apiGet } from "./api.js";
 
 // User accounts and roles for Admins (T2.28). Shapes follow server/docs/openapi.yaml.
 const PATH = "/api/admin/users";
@@ -18,17 +18,10 @@ const ERRORS = {
   404: "This account no longer exists.",
   409: "There must be at least one Admin. Make someone else an Admin first.",
   429: "Too many requests. Wait a minute, then try again.",
+  other: "The server could not be reached. Please try again.",
 };
 
-// Throws an Error whose message can be shown to the user.
-async function send(method, id, path = "", body) {
-  const response = await apiFetch(`${PATH}/${encodeURIComponent(id)}${path}`, {
-    method,
-    ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-  }).catch(() => null);
-  if (response?.ok) return response.status === 204 ? null : response.json();
-  throw new Error(ERRORS[response?.status] ?? "The server could not be reached. Please try again.");
-}
+const send = (method, id, path = "", body) => apiSend(`${PATH}/${encodeURIComponent(id)}${path}`, method, body, ERRORS);
 
 export const changeRole = (id, role) => send("PATCH", id, "", { role });
 // days from now, or null for no end date

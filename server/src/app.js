@@ -53,7 +53,8 @@ app.use('/api', apiLimit)
 // links and the radio stream's audio element keep working.
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 app.use('/api', (req, res, next) => (SAFE_METHODS.has(req.method) ? next() : validateOrigin(req, res, next)))
-app.use(express.json({ limit: '100kb' }))
+// An article body may have 50,000 characters, and scripts such as Bangla need 3 bytes for each.
+app.use(express.json({ limit: '300kb' }))
 app.use(cookieParser())
 
 app.use('/api', routes)

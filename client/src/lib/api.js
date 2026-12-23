@@ -42,3 +42,19 @@ export async function apiGet(path) {
   }
   return response.json()
 }
+
+// Sends a change and returns the stored item (null for an empty answer). A failure throws an Error
+// whose message can be shown to the user: `errors` holds one per status, and `other` for the rest.
+export async function apiSend(path, method, body, errors) {
+  const response = await apiFetch(path, {
+    method,
+    ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  }).catch(() => null)
+  if (response?.ok) return response.status === 204 ? null : response.json()
+  throw Object.assign(new Error(errors[response?.status] ?? errors.other), { status: response?.status })
+}
+
+// For deletions: 404 means someone else already deleted it, which is what was asked for.
+export const ignoreMissing = (error) => {
+  if (error.status !== 404) throw error
+}

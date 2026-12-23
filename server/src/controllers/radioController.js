@@ -2,6 +2,7 @@ const Station = require('../models/Station')
 const radioBrowser = require('../services/radioBrowserClient')
 const streamProxy = require('../services/streamProxy')
 const nowPlaying = require('../services/nowPlaying')
+const { limitKey } = require('../middleware/rateLimit')
 
 const { toStationResponse } = Station
 const UNAVAILABLE = { error: 'The radio directory is not available right now' }
@@ -88,9 +89,12 @@ async function countStationClick(req, res) {
 // bandwidth (about 16 KB/s at 128 kbps), so the number is capped.
 // shortcut: counted per process, and per-IP limits are weaker on the direct App Service route
 // (the forwarded address is not the one Express trusts there); the cap keeps the cost bounded.
+// One address gets at most five, so one listener with many tabs cannot shut everyone else out.
 // Move to a shared count with the per-IP fix if the API is scaled out.
 const MAX_ACTIVE_STREAMS = 20
+const MAX_STREAMS_PER_ADDRESS = 5
 let activeStreams = 0
+const streamsByAddress = new Map()
 
 // GET /api/radio/stream/:id (T2.03)
 // Relays a station that has no working HTTPS stream. The address comes from Radio Browser,
@@ -100,7 +104,9 @@ async function streamStation(req, res) {
   if (!(await isKnownStation(id))) {
     return res.status(404).json({ error: 'Not found' })
   }
-  if (activeStreams >= MAX_ACTIVE_STREAMS) {
+  const address = limitKey(req)
+  const own = streamsByAddress.get(address) ?? 0
+  if (activeStreams >= MAX_ACTIVE_STREAMS || own >= MAX_STREAMS_PER_ADDRESS) {
     res.set('Retry-After', '30')
     return res.status(503).json({ error: 'Too many stations are playing through the proxy. Please try again shortly.' })
   }
@@ -111,6 +117,7 @@ async function streamStation(req, res) {
   // connecting aborts the connection, and the slot is freed only once that attempt has settled,
   // so quick open-and-close requests cannot pile up outbound connections.
   activeStreams += 1
+  streamsByAddress.set(address, own + 1)
   let body = null
   let released = false
   const listenerLeft = new AbortController()
@@ -118,6 +125,9 @@ async function streamStation(req, res) {
     if (released) return
     released = true
     activeStreams -= 1
+    const left = streamsByAddress.get(address) - 1
+    if (left > 0) streamsByAddress.set(address, left)
+    else streamsByAddress.delete(address)
     body?.destroy()
   }
   res.on('close', () => {
@@ -141,17 +151,17 @@ async function streamStation(req, res) {
     }
 
     const raw = found.raw
-    const address = raw.url_resolved || raw.url
+    const streamUrl = raw.url_resolved || raw.url
     if (raw.hls === 1 || raw.hls === true) {
       return res.status(400).json({ error: 'HLS stations are not relayed' })
     }
-    if (typeof address !== 'string' || !address.startsWith('http://')) {
+    if (typeof streamUrl !== 'string' || !streamUrl.startsWith('http://')) {
       return res.status(400).json({ error: 'This station plays directly over HTTPS' })
     }
 
     let stream
     try {
-      stream = await streamProxy.openStream(address, { signal: listenerLeft.signal })
+      stream = await streamProxy.openStream(streamUrl, { signal: listenerLeft.signal })
     } catch (err) {
       if (listenerLeft.signal.aborted) return undefined
       if (err instanceof streamProxy.StreamError) {
@@ -195,6 +205,7 @@ async function streamStation(req, res) {
 
 function resetStreamCount() {
   activeStreams = 0
+  streamsByAddress.clear()
 }
 
 function activeStreamCount() {
@@ -289,4 +300,5 @@ module.exports = {
   resetStreamCount,
   activeStreamCount,
   MAX_ACTIVE_STREAMS,
+  MAX_STREAMS_PER_ADDRESS,
 }

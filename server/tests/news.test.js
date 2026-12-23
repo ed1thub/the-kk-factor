@@ -92,7 +92,7 @@ describe('GET /api/categories', () => {
 
 describe('GET /api/articles', () => {
   it('returns published articles newest first with default pagination', async () => {
-    const query = fakeQuery([makeArticle()])
+    const query = fakeQuery([makeArticle({ content: undefined })])
     const findMock = jest.spyOn(Article, 'find').mockReturnValue(query)
     const countMock = jest.spyOn(Article, 'countDocuments').mockResolvedValue(1)
 
@@ -105,7 +105,6 @@ describe('GET /api/articles', () => {
           id: '507f1f77bcf86cd799439013',
           title: 'Latest Technology News',
           summary: 'Latest developments in technology.',
-          content: '<p>Body</p>',
           imageUrl: null,
           category: { id: '507f1f77bcf86cd799439012', name: 'Technology', slug: 'technology' },
           author: 'News Editor',
@@ -116,7 +115,7 @@ describe('GET /api/articles', () => {
       pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
     })
 
-    expect(findMock).toHaveBeenCalledWith({ status: 'published' })
+    expect(findMock).toHaveBeenCalledWith({ status: 'published' }, '-content')
     expect(countMock).toHaveBeenCalledWith({ status: 'published' })
     expect(query.calls.sort).toEqual({ publishedAt: -1, _id: -1 })
     expect(query.calls.skip).toBe(0)
@@ -144,7 +143,7 @@ describe('GET /api/articles', () => {
 
     expect(res.status).toBe(200)
     expect(findOneMock).toHaveBeenCalledWith({ slug: { $eq: 'technology' } })
-    expect(findMock).toHaveBeenCalledWith({ status: 'published', category: technology._id })
+    expect(findMock).toHaveBeenCalledWith({ status: 'published', category: technology._id }, '-content')
     expect(query.calls.skip).toBe(10)
     expect(query.calls.limit).toBe(5)
     expect(res.body.pagination).toEqual({ page: 3, limit: 5, total: 25, totalPages: 5 })
@@ -158,7 +157,7 @@ describe('GET /api/articles', () => {
     const res = await request(app).get('/api/articles?breaking=true&limit=5')
 
     expect(res.status).toBe(200)
-    expect(findMock).toHaveBeenCalledWith({ status: 'published', isBreaking: true })
+    expect(findMock).toHaveBeenCalledWith({ status: 'published', isBreaking: true }, '-content')
     expect(countMock).toHaveBeenCalledWith({ status: 'published', isBreaking: true })
     expect(res.body.articles[0].isBreaking).toBe(true)
     expect(query.calls.limit).toBe(5)
@@ -176,7 +175,7 @@ describe('GET /api/articles', () => {
       status: 'published',
       isBreaking: true,
       category: technology._id,
-    })
+    }, '-content')
   })
 
   it('returns an empty list for an unknown category without querying articles', async () => {
@@ -268,7 +267,7 @@ describe('GET /api/articles', () => {
     const res = await request(app).get('/api/articles?category[$ne]=x')
 
     expect(res.status).toBe(200)
-    expect(findMock).toHaveBeenCalledWith({ status: 'published' })
+    expect(findMock).toHaveBeenCalledWith({ status: 'published' }, '-content')
   })
 
   it('hides database error details in production responses', async () => {

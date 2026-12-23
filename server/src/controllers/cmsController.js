@@ -1,12 +1,9 @@
 const Article = require('../models/Article')
+const { buildPagination, escapeRegex } = require('../utils/listQuery')
 
 const NEWEST_FIRST = {
   updatedAt: -1,
   _id: -1,
-}
-
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 function populateForCms(query) {
@@ -59,15 +56,6 @@ function toCmsArticleResponse(article) {
       article.createdAt?.toISOString() ?? null,
     updatedAt:
       article.updatedAt?.toISOString() ?? null,
-  }
-}
-
-function buildPagination(page, limit, total) {
-  return {
-    page,
-    limit,
-    total,
-    totalPages: Math.ceil(total / limit),
   }
 }
 
@@ -151,6 +139,4 @@ module.exports = {
   listCmsArticles,
   getCmsArticle,
   toCmsArticleResponse,
-  buildPagination,
-  escapeRegex,
 }

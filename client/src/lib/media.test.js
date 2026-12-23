@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deleteMedia, formatSize, listMedia, uploadMedia } from "./media.js";
+import { deleteMedia, formatSize, listImages, listMedia, uploadMedia } from "./media.js";
 
 function fakeFetch(status, body) {
   const calls = [];
@@ -10,6 +10,11 @@ function fakeFetch(status, body) {
   };
   return calls;
 }
+
+test("the cover picker leaves out files whose deletion did not finish", async () => {
+  fakeFetch(200, { media: [{ id: "a", deleting: true }, { id: "b", deleting: false }] });
+  assert.deepEqual(await listImages(), [{ id: "b", deleting: false }]);
+});
 
 test("listMedia sends the search text encoded, with the page", async () => {
   const calls = fakeFetch(200, { media: [] });

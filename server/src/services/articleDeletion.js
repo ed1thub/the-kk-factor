@@ -1,13 +1,10 @@
 const Article = require('../models/Article')
 
 const {
-  articleError,
-} = require('./articleService')
-
-const {
   withMediaReference,
   TRANSACTION_OPTIONS,
 } = require('./mediaReferences')
+const httpError = require('../utils/httpError')
 
 const DELETABLE_STATUSES = [
   'draft',
@@ -17,11 +14,11 @@ const DELETABLE_STATUSES = [
 
 function ensureDeletable(article) {
   if (!article) {
-    throw articleError(404, 'Not found')
+    throw httpError(404, 'Not found')
   }
 
   if (!DELETABLE_STATUSES.includes(article.status)) {
-    throw articleError(
+    throw httpError(
       409,
       'Published articles must be unpublished before deletion',
     )
@@ -54,7 +51,7 @@ async function deleteArticle(articleId, adminId) {
 
     // Do not delete using an outdated image reference.
     if (imageReference(article) !== expectedImage) {
-      throw articleError(
+      throw httpError(
         409,
         'Article image changed; retry deletion',
       )
@@ -72,7 +69,7 @@ async function deleteArticle(articleId, adminId) {
     )
 
     if (result.deletedCount !== 1) {
-      throw articleError(
+      throw httpError(
         409,
         'Article changed; retry deletion',
       )

@@ -190,9 +190,9 @@ test('Editor can retrieve a real draft article', async () => {
   assert.equal(response.headers['cache-control'], 'no-store')
 })
 
-test('Admin can preview a draft without publishing it', async () => {
+test('Reading a draft does not publish it', async () => {
   const response = await authenticatedGet(
-    `${basePath}/${articles.draft._id}/preview`,
+    `${basePath}/${articles.draft._id}`,
     'admin',
   )
 
@@ -211,7 +211,6 @@ test('Reader cannot access protected CMS routes', async () => {
   const paths = [
     basePath,
     `${basePath}/${articles.draft._id}`,
-    `${basePath}/${articles.draft._id}/preview`,
   ]
 
   for (const path of paths) {
@@ -363,7 +362,7 @@ test('CMS search treats regex characters as literal text', async () => {
 
 test('Revoked sessions cannot access private CMS content', async () => {
   const response = await authenticatedGet(
-    `${basePath}/${articles.draft._id}/preview`,
+    `${basePath}/${articles.draft._id}`,
     'revoked',
   )
 
@@ -732,6 +731,52 @@ test('Failed article validation rolls back the media reference guard', async () 
   } finally {
     await Article.deleteMany({ image: media._id })
     await Media.deleteOne({ _id: media._id })
+  }
+})
+
+test('A save from an older copy is refused and changes nothing (T1.20)', async () => {
+  const article = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+
+  try {
+    const opened = article.updatedAt
+    const save = (title, updatedAt, user) => updateSanitisedArticle(
+      article._id,
+      { title, updatedAt },
+      user,
+    )
+
+    const first = await save('First editor', opened, users.editor)
+
+    await assert.rejects(
+      save('Second editor', opened, users.admin),
+      { status: 409 },
+    )
+
+    // The same save sent again after a lost answer is not a conflict.
+    await save('First editor', opened, users.editor)
+
+    const stored = await Article.findById(article._id).lean()
+    assert.equal(stored.title, 'First editor')
+    assert.equal(stored.editHistory.length, 2)
+
+    // Two saves from the same copy at the same moment: only one gets through.
+    const results = await Promise.allSettled([
+      save('Left', first.updatedAt, users.editor),
+      save('Right', first.updatedAt, users.admin),
+    ])
+    assert.deepEqual(
+      results.map(({ status }) => status).sort(),
+      ['fulfilled', 'rejected'],
+    )
+    assert.equal(
+      results.find(({ status }) => status === 'rejected').reason.status,
+      409,
+    )
+  } finally {
+    await Article.deleteOne({ _id: article._id })
   }
 })
 
@@ -2758,7 +2803,7 @@ test('T2.19 cross-editor audit and stored content through public API', async () 
     assert.equal(stored.editHistory[1].action, 'edited')
     assert.equal(String(stored.editHistory[1].user), String(secondEditor))
     assert.ok(Number.isFinite(stored.editHistory[1].at.getTime()))
-    const preview = await authenticatedGet(`${path}/preview`, 'secondEditor')
+    const preview = await authenticatedGet(path, 'secondEditor')
     assert.equal(preview.status, 200)
     assert.equal(preview.body.content, expected)
     const published = await authenticatedWrite('post', `${path}/publish`, 'secondEditor')

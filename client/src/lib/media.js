@@ -1,4 +1,4 @@
-import { apiFetch, apiGet } from "./api.js";
+import { apiFetch, apiGet, apiSend, ignoreMissing } from "./api.js";
 
 const PAGE_SIZE = 12;
 
@@ -10,7 +10,7 @@ export function listMedia({ search, page }) {
 // Images for the article editor's cover picker, newest first.
 // shortcut: only the newest 50 (the API's page limit); add a search box when editors need older ones.
 export function listImages() {
-  return apiGet("/api/media?kind=image&limit=50").then(({ media }) => media);
+  return apiGet("/api/media?kind=image&limit=50").then(({ media }) => media.filter((item) => !item.deleting));
 }
 
 const MB = 1024 * 1024;
@@ -43,14 +43,11 @@ const DELETE_ERRORS = {
   401: "Your session has ended. Log in again to delete files.",
   403: "Your account is not allowed to delete files.",
   409: "This file is used by an article or a music track, so it cannot be deleted.",
+  other: "The file could not be deleted. Please try again.",
 };
 
-// Throws an Error whose message can be shown to the user. A 404 counts as deleted:
-// someone else has already removed the file.
-export async function deleteMedia(id) {
-  const response = await apiFetch(`/api/media/${id}`, { method: "DELETE" }).catch(() => null);
-  if (response?.ok || response?.status === 404) return;
-  throw new Error(DELETE_ERRORS[response?.status] ?? "The file could not be deleted. Please try again.");
+export function deleteMedia(id) {
+  return apiSend(`/api/media/${id}`, "DELETE", undefined, DELETE_ERRORS).catch(ignoreMissing);
 }
 
 export function formatSize(bytes) {
