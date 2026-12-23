@@ -1,0 +1,126 @@
+# Deployment to production (T3.14). See docs/production.md.
+# Started by hand from the Actions tab, so a merge to main never reaches production by itself.
+# It deploys the commit at the tip of main, and only if CI passed for that commit.
+# The order and the checks are the same as in deploy.yml (staging): API first, then the client.
+name: Deploy to production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy client and API to production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Holds the production secrets and variables. The Azure identity trusts only this environment.
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    permissions:
+      contents: read
+      checks: read # needed to read the CI result of the commit
+      id-token: write # needed to request the OpenID Connect token for Azure sign-in
+    env:
+      # Set in the GitHub environment "production"; not secrets.
+      SITE: ${{ vars.SITE_URL }}
+      API_APP: ${{ vars.API_APP_NAME }}
+      SHA: ${{ github.sha }}
+
+    steps:
+      - name: Check the production variables
+        run: |
+          case "$SITE" in
+            https://*/) echo "::error::SITE_URL must not end with a slash."; exit 1 ;;
+            https://?*) ;;
+            *) echo "::error::Set SITE_URL (https address) in the production environment."; exit 1 ;;
+          esac
+          [ -n "$API_APP" ] || { echo "::error::Set API_APP_NAME in the production environment."; exit 1; }
+
+      - name: Check that CI passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for check in "Lint, test and build" "Secret scan (Gitleaks)"; do
+            result=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" \
+              -f check_name="$check" -f filter=latest \
+              --jq 'if (.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success") then "success" else "missing or failed" end')
+            echo "$check: $result"
+            if [ "$result" != "success" ]; then
+              echo "::error::$check has not passed for ${SHA::7}."
+              exit 1
+            fi
+          done
+
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build client
+        run: npm run build
+
+      - name: Package API
+        run: bash scripts/package-api.sh "$SHA"
+
+      - name: Sign in to Azure (OpenID Connect)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy API to Azure App Service
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
+        with:
+          app-name: ${{ vars.API_APP_NAME }}
+          package: api.zip
+
+      # The old container answers for a few minutes, so wait for this release's commit (as in deploy.yml).
+      - name: Check the deployed API over HTTPS
+        run: |
+          for attempt in $(seq 1 30); do
+            body=$(curl -sS "$SITE/api/health" || true)
+            echo "Attempt $attempt: $body"
+            if echo "$body" | grep -q '"database":"connected"' && echo "$body" | grep -q "\"commit\":\"${SHA::7}\""; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The API did not report commit ${SHA::7} with a database connection within 5 minutes."
+          exit 1
+
+      - name: Check that the API refuses direct requests
+        run: |
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "https://$API_APP.azurewebsites.net/api/health")
+          echo "Direct request: $status"
+          [ "$status" = "401" ] || { echo "::error::Expected 401. Check the link between the static web app and the API."; exit 1; }
+
+      - name: Deploy client to Azure Static Web Apps
+        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: client/dist
+          output_location: ''
+          skip_app_build: true
+
+      - name: Check the deployed site over HTTPS
+        run: curl -sSf -o /dev/null "$SITE/"

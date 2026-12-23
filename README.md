@@ -57,6 +57,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22, extended by each Sprint 2 API task) |
 | [server/docs/media-setup.md](server/docs/media-setup.md) | Private media storage, local Azurite setup and integration tests (T2.12) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
+| [docs/production.md](docs/production.md) | Production environment: design, setup steps, deployment and release checks (T3.14) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
 | [docs/test-plan.md](docs/test-plan.md) | Test plan (T1.20): Sprint 1 test cases, and Sprint 2 test cases with their results so far |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
