@@ -1,4 +1,5 @@
 const { MEDIA_KINDS } = require('../models/Media')
+const { isObjectId, readPositiveInteger } = require('../utils/listQuery')
 
 const DEFAULT_PAGE = 1
 const DEFAULT_LIMIT = 10
@@ -6,27 +7,6 @@ const MAX_LIMIT = 50
 const MAX_PAGE = 1000
 const MAX_SEARCH_LENGTH = 100
 
-const OBJECT_ID_PATTERN = /^[a-fA-F0-9]{24}$/
-const POSITIVE_INTEGER_PATTERN = /^[1-9][0-9]*$/
-
-function readPositiveInteger(value, defaultValue) {
-  if (value === undefined) {
-    return defaultValue
-  }
-
-  if (
-    typeof value !== 'string' ||
-    !POSITIVE_INTEGER_PATTERN.test(value)
-  ) {
-    return null
-  }
-
-  const number = Number(value)
-
-  return Number.isSafeInteger(number)
-    ? number
-    : null
-}
 
 // GET /api/media?kind=&search=&page=&limit=
 function validateMediaQuery(req, res, next) {
@@ -117,7 +97,7 @@ function validateMediaQuery(req, res, next) {
 function validateMediaId(req, res, next) {
   if (
     typeof req.params.id !== 'string' ||
-    !OBJECT_ID_PATTERN.test(req.params.id)
+    !isObjectId(req.params.id)
   ) {
     return res.status(400).json({
       error: 'Invalid media ID',

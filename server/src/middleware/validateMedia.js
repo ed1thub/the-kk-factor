@@ -1,4 +1,5 @@
 const path = require('node:path')
+const httpError = require('../utils/httpError')
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024
@@ -24,12 +25,6 @@ const ALLOWED_TYPES = {
     extensions: ['.mp3'],
     maxBytes: MAX_AUDIO_BYTES,
   },
-}
-
-function validationError(status, message) {
-  const error = new Error(message)
-  error.status = status
-  return error
 }
 
 async function detectFileType(buffer) {
@@ -61,25 +56,25 @@ async function validateMediaFile(
     !Buffer.isBuffer(file.buffer) ||
     file.buffer.length === 0
   ) {
-    throw validationError(400, 'A non-empty file is required')
+    throw httpError(400, 'A non-empty file is required')
   }
 
   const sizeBytes = file.buffer.length
 
   if (sizeBytes > MAX_AUDIO_BYTES) {
-    throw validationError(413, 'File exceeds the maximum upload size')
+    throw httpError(413, 'File exceeds the maximum upload size')
   }
 
   // Only these optional metadata fields are accepted.
   const allowedFields = ['kind', 'altText']
 
   if (Object.keys(body).some((key) => !allowedFields.includes(key))) {
-    throw validationError(400, 'Unsupported media metadata field')
+    throw httpError(400, 'Unsupported media metadata field')
   }
 
   // Validate the original filename for display purposes.
   if (typeof file.originalname !== 'string') {
-    throw validationError(400, 'Invalid original filename')
+    throw httpError(400, 'Invalid original filename')
   }
 
   const originalName = file.originalname.trim()
@@ -91,7 +86,7 @@ async function validateMediaFile(
     originalName.includes('\\') ||
     hasControlCharacters(originalName)
   ) {
-    throw validationError(400, 'Invalid original filename')
+    throw httpError(400, 'Invalid original filename')
   }
 
   // Reject unsupported declared MIME types.
@@ -100,7 +95,7 @@ async function validateMediaFile(
     : ''
 
   if (!Object.hasOwn(ALLOWED_TYPES, declaredType)) {
-    throw validationError(415, 'Unsupported media type')
+    throw httpError(415, 'Unsupported media type')
   }
 
   // Check the actual binary format rather than trusting the filename.
@@ -110,24 +105,24 @@ async function validateMediaFile(
     !detected ||
     !Object.hasOwn(ALLOWED_TYPES, detected.mime)
   ) {
-    throw validationError(415, 'Unsupported or invalid file content')
+    throw httpError(415, 'Unsupported or invalid file content')
   }
 
   const contentType = detected.mime
   const policy = ALLOWED_TYPES[contentType]
 
   if (declaredType !== contentType) {
-    throw validationError(415, 'Declared file type does not match its content')
+    throw httpError(415, 'Declared file type does not match its content')
   }
 
   const extension = path.extname(originalName).toLowerCase()
 
   if (!policy.extensions.includes(extension)) {
-    throw validationError(415, 'File extension does not match its content')
+    throw httpError(415, 'File extension does not match its content')
   }
 
   if (sizeBytes > policy.maxBytes) {
-    throw validationError(
+    throw httpError(
       413,
       `${policy.kind === 'image' ? 'Image' : 'Audio'} exceeds the permitted file size`,
     )
@@ -137,7 +132,7 @@ async function validateMediaFile(
   const kind = policy.kind
 
   if (body.kind !== undefined && body.kind !== kind) {
-    throw validationError(400, 'Media kind does not match the file content')
+    throw httpError(400, 'Media kind does not match the file content')
   }
 
   // Validate optional alternative text.
@@ -145,7 +140,7 @@ async function validateMediaFile(
 
   if (body.altText !== undefined) {
     if (typeof body.altText !== 'string') {
-      throw validationError(400, 'Alternative text must be a string')
+      throw httpError(400, 'Alternative text must be a string')
     }
 
     altText = body.altText.trim()
@@ -154,7 +149,7 @@ async function validateMediaFile(
       altText.length > 500 ||
       hasControlCharacters(altText)
     ) {
-      throw validationError(400, 'Invalid alternative text')
+      throw httpError(400, 'Invalid alternative text')
     }
   }
 

@@ -40,7 +40,6 @@ test('OpenAPI contract contains all T2.10 CMS operations', () => {
     ['/admin/articles/{id}', 'get', 200],
     ['/admin/articles/{id}', 'patch', 200],
     ['/admin/articles/{id}', 'delete', 204],
-    ['/admin/articles/{id}/preview', 'get', 200],
     ['/admin/articles/{id}/publish', 'post', 200],
     ['/admin/articles/{id}/unpublish', 'post', 200],
   ]

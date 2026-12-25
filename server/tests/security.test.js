@@ -91,6 +91,14 @@ describe('Origin check on requests that change data', () => {
     expect(res.body).toEqual({ error: 'Forbidden origin' })
   })
 
+  // The routes no longer repeat the check (T1.20), so a real one is tried as well.
+  it.each([
+    ['post', '/api/auth/login'], ['post', '/api/admin/articles'], ['delete', '/api/media/507f1f77bcf86cd799439013'],
+    ['patch', '/api/admin/users/507f1f77bcf86cd799439013'], ['post', '/api/tracks'], ['post', '/api/playlists'],
+  ])('refuses %s %s with no Origin before anything else runs', async (method, path) => {
+    expect((await request(app)[method](path)).status).toBe(403)
+  })
+
   it('refuses a request from another site', async () => {
     const res = await request(app).post('/api/not-a-route').set('Origin', 'https://attacker.example')
 
@@ -180,11 +188,11 @@ describe('Rate limiting', () => {
     }
   })
 
-  it('limits registration to 20 a hour per address', async () => {
-    // An empty body stops at validation (400) before any database call; the 21st is refused
+  it('limits registration to 60 an hour per address', async () => {
+    // An empty body stops at validation (400) before any database call; the 61st is refused
     // by the limit first.
     const register = () => request(app).post('/api/auth/register').set('Origin', allowedOrigin).send({})
-    for (let attempt = 0; attempt < 20; attempt++) {
+    for (let attempt = 0; attempt < 60; attempt++) {
       expect((await register()).status).toBe(400)
     }
 
@@ -227,13 +235,26 @@ describe('Rate limiting', () => {
     expect((await request(app).get('/api/external-news/article?id=bad')).status).toBe(400)
   })
 
-  it('limits every API route to 300 a minute per address', async () => {
-    for (let attempt = 0; attempt < 300; attempt++) {
-      await request(app).get('/api/does-not-exist')
-    }
+  it('limits every API route to 3000 a minute per address, in one shared count', async () => {
+    const first = await request(app).get('/api/does-not-exist')
+    const second = await request(app).get('/api/health')
 
-    const refused = await request(app).get('/api/health')
-    expect(refused.status).toBe(429)
-    expect(refused.headers['retry-after']).toBeDefined()
+    // The headers show the limit without sending 3000 requests; refusal itself is tested above.
+    expect(first.headers['ratelimit-policy']).toMatch(/3000.*60/)
+    expect(first.headers.ratelimit).toMatch(/2999/)
+    expect(second.headers.ratelimit).toMatch(/2998/)
+  })
+})
+
+describe('Request body size', () => {
+  const save = (letters) => request(app).post('/api/admin/articles').set('Origin', allowedOrigin)
+    .send({ content: 'ক'.repeat(letters) })
+
+  it('lets a full-length article in a 3-byte script reach the login check (T1.20)', async () => {
+    expect((await save(50_000)).status).toBe(401)
+  })
+
+  it('refuses a larger body with 413', async () => {
+    expect((await save(110_000)).status).toBe(413)
   })
 })

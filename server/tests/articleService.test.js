@@ -1,10 +1,10 @@
 const Category = require('../src/models/Category')
 
 const {
-  articleError,
   ensureCategoryExists,
   buildDraftArticle,
 } = require('../src/services/articleService')
+const httpError = require('../src/utils/httpError')
 
 const categoryId = '507f1f77bcf86cd799439012'
 const authorId = '507f1f77bcf86cd799439013'
@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('Article service errors (T2.10)', () => {
   test('creates an error with HTTP status', () => {
-    const error = articleError(
+    const error = httpError(
       400,
       'Invalid article category',
     )

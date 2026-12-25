@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import MediaUpload from "../components/MediaUpload";
 import Toast from "../components/Toast";
 import { deleteMedia, formatSize, listMedia } from "../lib/media";
+import { formatDate } from "../lib/dates";
 
-const formatDate = (value) => new Date(value).toLocaleDateString("en-AU", { dateStyle: "medium" });
 
 function MediaCard({ item, onDeleted }) {
   const [confirming, setConfirming] = useState(false);
@@ -43,6 +43,7 @@ function MediaCard({ item, onDeleted }) {
       <p>Alt text: {item.altText || "none"}</p>
       <p>{item.contentType} | {formatSize(item.sizeBytes)}</p>
       <p>Uploaded {formatDate(item.createdAt)}</p>
+      {item.deleting && <p className="cms-media-error">Deleting this file did not finish. Delete it again.</p>}
       <button type="button" ref={deleteButton} aria-expanded={confirming} onClick={() => setConfirming(true)}>
         Delete<span className="visually-hidden"> {item.originalName}</span>
       </button>

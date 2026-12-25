@@ -1,5 +1,6 @@
 const mongoose = require('mongoose')
 const Media = require('../models/Media')
+const httpError = require('../utils/httpError')
 
 const TRANSACTION_OPTIONS = {
   readPreference: 'primary',
@@ -9,12 +10,6 @@ const TRANSACTION_OPTIONS = {
   writeConcern: {
     w: 'majority',
   },
-}
-
-function referenceError(status, message) {
-  const error = new Error(message)
-  error.status = status
-  return error
 }
 
 // Existing records created before the lifecycle field
@@ -42,7 +37,7 @@ async function acquireMediaReference(
     !mongoose.isObjectIdOrHexString(mediaId) ||
     !Media.MEDIA_KINDS.includes(kind)
   ) {
-    throw referenceError(
+    throw httpError(
       400,
       'Invalid media reference',
     )
@@ -66,7 +61,7 @@ async function acquireMediaReference(
   )
 
   if (result.matchedCount !== 1) {
-    throw referenceError(
+    throw httpError(
       400,
       'Invalid or unavailable media reference',
     )

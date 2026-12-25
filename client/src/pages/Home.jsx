@@ -4,6 +4,7 @@ import ArticleCard from "../components/ArticleCard";
 import HeadlineList from "../components/HeadlineList";
 import TopStories from "../components/TopStories";
 import RadioMiniPlayer from "../components/RadioMiniPlayer";
+import MarketsPanel from "../components/MarketsPanel";
 import LoadingState from "../components/LoadingState";
 import { loadHome } from "../lib/feed";
 
@@ -109,10 +110,7 @@ export default function Home() {
             <RadioMiniPlayer />
           </section>
 
-          <section className="music-panel" id="markets">
-            <h2>Markets</h2>
-            <span className="byline">COMING SOON</span>
-          </section>
+          <MarketsPanel />
         </aside>
       </div>
     </>

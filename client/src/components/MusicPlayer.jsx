@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { formatTime } from "../lib/music";
+import { MUSIC_STATUS, formatTime } from "../lib/music";
 import { tileColour } from "../lib/radio";
 import { Equaliser, StationArt } from "./StationTile";
 
@@ -13,13 +13,15 @@ const LINES = {
   shuffle: "M3 7h3.2c2 0 3.2 1 4.2 2.7l2.4 4.6c1 1.7 2.2 2.7 4.2 2.7H21M3 17h3.2c1.5 0 2.6-.6 3.4-1.6M13.6 8.6C14.4 7.6 15.5 7 17 7h4M18 4l3 3-3 3M18 14l3 3-3 3",
   repeat: "M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3",
   remove: "M7 7l10 10M17 7L7 17",
+  up: "M6 14.5l6-6 6 6",
+  down: "M6 9.5l6 6 6-6",
   speaker: "M4 9.5v5h3.5l4.5 4v-13l-4.5 4z",
   low: "M15.2 9.2a4 4 0 0 1 0 5.6",
   high: "M17.8 6.6a7.6 7.6 0 0 1 0 10.8",
   off: "M15.5 9.5l5 5M20.5 9.5l-5 5",
 };
 
-function Icon({ names }) {
+export function Icon({ names }) {
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
       {names.map((name) => (
@@ -30,7 +32,7 @@ function Icon({ names }) {
 }
 
 // An icon whose name pops up on hover, on keyboard focus, and while a finger holds it.
-function IconButton({ label, tip = label, className = "", children, ...props }) {
+export function IconButton({ label, tip = label, className = "", children, ...props }) {
   return (
     <button type="button" aria-label={label} className={`music-icon ${className}`} {...props}>
       {children}
@@ -80,10 +82,8 @@ function useGlide(queue) {
   return listRef;
 }
 
-const STATUS = { connecting: "Loading", playing: "Playing", paused: "Paused", idle: "Ready to play" };
-
-// Draws the player; everything it knows or does comes from useMusicPlayer.
-export default function MusicPlayer({ player }) {
+// Draws the player; everything it knows or does comes from useMusicPlayer. Children go beside the queue.
+export default function MusicPlayer({ player, children }) {
   const { queue, track, state, live, time, duration, volume, muted, repeat } = player;
   const now = Math.min(time, duration);
   const loud = muted ? 0 : Math.round(volume * 100);
@@ -94,6 +94,12 @@ export default function MusicPlayer({ player }) {
     const row = event.currentTarget.closest("li");
     (row.nextElementSibling ?? row.previousElementSibling).querySelector("button").focus();
     player.remove(item);
+  }
+
+  // The pressed button goes away, so focus moves to a track.
+  function showAll(event) {
+    event.currentTarget.closest("section").querySelector(".music-pick").focus();
+    player.showAll();
   }
 
   return (
@@ -118,7 +124,7 @@ export default function MusicPlayer({ player }) {
             <p>{track.artist}</p>
           </div>
           <p className={player.message ? "music-status" : "music-status visually-hidden"} role="status">
-            {player.message || `${STATUS[state]}: ${track.title}`}
+            {player.message || `${MUSIC_STATUS[state]}: ${track.title}`}
           </p>
 
           <Slider
@@ -166,40 +172,46 @@ export default function MusicPlayer({ player }) {
         </div>
       </section>
 
-      <section className="music-queue" aria-labelledby="music-queue-title">
-        <h2 id="music-queue-title">Queue</h2>
-        {/* The role looks redundant, but VoiceOver in Safari drops the list when it has no markers. */}
-        <ol ref={listRef} role="list">
-          {queue.map((item) => (
-            <li key={item.id} data-id={item.id}>
-              <button
-                type="button"
-                className="music-pick"
-                aria-current={item === track ? "true" : undefined}
-                onClick={() => player.play(item)}
-              >
-                <span className="music-thumbnail">
-                  <StationArt station={{ name: item.title }} />
-                  {item === track && state === "playing" && <Equaliser />}
-                </span>
-                <span className="music-pick-text">
-                  <strong>{item.title}</strong>
-                  <small>{item.artist}</small>
-                </span>
-                <span className="music-length">{formatTime(item.durationSeconds)}</span>
-              </button>
-              <IconButton
-                label={`Remove ${item.title} from queue`}
-                tip="Remove"
-                disabled={queue.length < 2}
-                onClick={(event) => remove(event, item)}
-              >
-                <Icon names={["remove"]} />
-              </IconButton>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <div className="music-lists">
+        <section className="music-queue" aria-labelledby="music-queue-title">
+          <h2 id="music-queue-title">Queue</h2>
+          {/* The role looks redundant, but VoiceOver in Safari drops the list when it has no markers. */}
+          <ol ref={listRef} role="list">
+            {queue.map((item) => (
+              <li key={item.id} data-id={item.id}>
+                <button
+                  type="button"
+                  className="music-pick"
+                  aria-current={item === track ? "true" : undefined}
+                  onClick={() => player.play(item)}
+                >
+                  <span className="music-thumbnail">
+                    <StationArt station={{ name: item.title }} />
+                    {item === track && state === "playing" && <Equaliser />}
+                  </span>
+                  <span className="music-pick-text">
+                    <strong>{item.title}</strong>
+                    <small>{item.artist}</small>
+                  </span>
+                  <span className="music-length">{formatTime(item.durationSeconds)}</span>
+                </button>
+                <IconButton
+                  label={`Remove ${item.title} from queue`}
+                  tip="Remove"
+                  disabled={queue.length < 2}
+                  onClick={(event) => remove(event, item)}
+                >
+                  <Icon names={["remove"]} />
+                </IconButton>
+              </li>
+            ))}
+          </ol>
+          {queue.length < player.tracks.length && (
+            <button type="button" className="music-button" onClick={showAll}>Show all music</button>
+          )}
+        </section>
+        {children}
+      </div>
     </>
   );
 }

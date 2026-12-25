@@ -48,6 +48,13 @@ async function authenticate(req, res, next) {
       })
     }
 
+    // Suspending ends every session. This catches a login that was under way at that moment.
+    if (User.isSuspended(user)) {
+      return res.status(401).json({
+        error: 'Session has ended',
+      })
+    }
+
     req.user = user
 
     return next()

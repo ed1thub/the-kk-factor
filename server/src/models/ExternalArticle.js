@@ -52,6 +52,8 @@ const externalArticleSchema = new mongoose.Schema(
 externalArticleSchema.index({ source: 1, externalId: 1, category: 1 }, { unique: true })
 // Category pages and the home page: newest first.
 externalArticleSchema.index({ category: 1, publishedAt: -1 })
+// Keyword search (T2.14).
+externalArticleSchema.index({ title: 'text', summary: 'text' })
 // Deletes each item at expiresAt.
 externalArticleSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 

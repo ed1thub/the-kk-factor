@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import AuthForm, { AuthField } from "../components/AuthForm";
 import { useAuth } from "../context/AuthContext";
 import { validateLogin } from "../lib/authValidation";
+import { suspensionEnd } from "../lib/users";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -57,6 +58,9 @@ export default function Login() {
     } catch (err) {
       if (err.status === 401) {
         setError("Invalid email or password.");
+      } else if (err.suspendedUntil !== undefined) {
+        const end = err.suspendedUntil ? ` ${suspensionEnd(err.suspendedUntil)}` : "";
+        setError(`This account is suspended${end}. Contact The KK Factor if you think this is a mistake.`);
       } else if (err.status === 429) {
         const minutes = Math.ceil(err.retryAfter / 60);
 

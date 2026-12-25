@@ -1,4 +1,4 @@
-import { apiFetch, apiGet } from "./api.js";
+import { apiSend, apiGet } from "./api.js";
 import { articleBodyHtml } from "./articleHtml.js";
 
 // CMS articles (T2.10 API, T2.11 editor). Shapes follow CmsArticle in server/docs/openapi.yaml.
@@ -37,7 +37,7 @@ export function toForm(article) {
   };
 }
 
-// Only these are sent, so two people editing different fields do not undo each other.
+// Only these are sent, so the article's history names the fields that really changed.
 export function changedFields(form, saved) {
   return Object.fromEntries(Object.entries(form).filter(([field, value]) => value !== saved[field]));
 }
@@ -47,24 +47,20 @@ const ERRORS = {
   401: "Your session has ended. Log in again in another browser tab, then come back and retry. Your text is still here.",
   403: "Your account is not allowed to do this.",
   404: "This article no longer exists.",
-  409: "The article's status was changed by someone else. Copy any unsaved text, then reload the page.",
+  409: "The article was changed by someone else. Copy any unsaved text, then reload the page.",
   413: "The article body is too long.",
   429: "Too many requests. Wait a minute, then try again.",
+  other: "The server could not be reached. Your text is still here; please try again.",
 };
 
-// Throws an Error whose message can be shown to the user.
-async function send(path, method, body) {
-  const response = await apiFetch(path, {
-    method,
-    ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-  }).catch(() => null);
-  if (response?.ok) return response.json();
-  throw new Error(ERRORS[response?.status] ?? "The server could not be reached. Your text is still here; please try again.");
-}
+const send = (path, method, body) => apiSend(path, method, body, ERRORS);
 
-// Creates a draft when there is no ID yet. Returns the article as the server stored it.
-export function saveArticle(id, fields) {
-  return id ? send(`${PATH}/${id}`, "PATCH", fields) : send(PATH, "POST", fields);
+// Creates a draft when there is no article yet. Returns the article as the server stored it.
+// updatedAt lets the API refuse (409) when someone else saved the article in the meantime.
+export function saveArticle(article, fields) {
+  return article
+    ? send(`${PATH}/${article.id}`, "PATCH", { ...fields, updatedAt: article.updatedAt })
+    : send(PATH, "POST", fields);
 }
 
 export function setPublished(id, published) {

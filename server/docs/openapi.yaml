@@ -16,7 +16,7 @@ info:
     role-based access control (T1.11).
 
     Every endpoint can answer 429 (TooManyRequests) when one IP address sends
-    more than 300 requests a minute (T2.15); the endpoints with lower limits
+    more than 3000 requests a minute (T2.15); the endpoints with lower limits
     list the response.
     The T2.10 CMS read endpoints are implemented on the feature branch;
     deployment and write endpoints are not yet confirmed.
@@ -44,6 +44,8 @@ tags:
 
   - name: CMS
     description: Protected editorial article management for Admins and Editors
+  - name: Users
+    description: User accounts and roles, for Admins (T2.28)
 
 paths:
   /weather:
@@ -91,6 +93,46 @@ paths:
           description: Weather request budget exhausted
         '503':
           description: Weather provider unavailable
+
+  /markets:
+    get:
+      summary: Daily exchange rates or 10-year government bond yields
+      description: >-
+        Figures from central banks and treasuries, one per business day. The API refreshes each
+        source at most every 6 hours. After a failure it tries again after 30 seconds, then waits
+        twice as long each time, up to 15 minutes.
+      operationId: getMarkets
+      parameters:
+        - name: group
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [fx, rates]
+      responses:
+        '200':
+          description: >-
+            Always five rows in a fixed order. A row whose source has no figures has a null value
+            and no points.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [group, rows]
+                properties:
+                  group:
+                    type: string
+                    enum: [fx, rates]
+                  rows:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketRow'
+        '400':
+          description: Missing or unknown group
+        '429':
+          description: Too many requests
+        '503':
+          description: No source has figures
 
 
   /health:
@@ -192,7 +234,23 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ForbiddenOrigin'
+          description: Missing or untrusted request Origin, or the right password for a suspended account (T2.28)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+                  suspendedUntil:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    description: Only for a suspended account. null means no end date.
+              example:
+                error: This account is suspended
+                suspendedUntil: '2026-12-30T09:00:00.000Z'
         '429':
           description: Login cooldown active after five email failures or twenty IP failures
           headers:
@@ -342,6 +400,7 @@ paths:
         if no image is available or signing fails (T2.12). Responses use no-store.
         Articles without a category are omitted; totals may still count them.
         breaking=true returns only articles flagged as breaking news (Breaking News page and ticker).
+        category, breaking, q and days can be combined; an article must meet all of them.
       operationId: getArticles
       parameters:
         - name: category
@@ -378,6 +437,30 @@ paths:
           schema:
             type: string
             enum: ['true']
+
+        - name: q
+          in: query
+          required: false
+          description: |
+            Keyword search (T2.14, US-09). Every word must appear in the title, the summary or the text.
+            Capital letters and accents make no difference. Punctuation is ignored,
+            and very common English words such as "the" find nothing on their own.
+            At least one letter or number is needed.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          example: climate policy
+
+        - name: days
+          in: query
+          required: false
+          description: Only stories published in the last this many days. Combines with every other parameter.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+          example: 7
 
       responses:
         '200':
@@ -684,6 +767,305 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /admin/users:
+    get:
+      tags:
+        - Users
+      summary: List and search user accounts
+      description: |
+        Admin only (T2.28, US-16). Returns the name, email, role and suspension of each account, in
+        alphabetical order of name. role lists one role only. search matches part of a name or email as plain text,
+        whatever the capital letters. Unknown and duplicate query parameters are rejected.
+      operationId: listUsers
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [admin, editor, reader]
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: User accounts retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, pagination]
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ManagedUser'
+                  pagination:
+                    type: object
+                    required: [page, limit, total, totalPages]
+                    properties:
+                      page:
+                        type: integer
+                        example: 1
+                      limit:
+                        type: integer
+                        example: 10
+                      total:
+                        type: integer
+                        example: 25
+                      totalPages:
+                        type: integer
+                        example: 3
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/users/{id}:
+    patch:
+      tags:
+        - Users
+      summary: Change a user's role
+      description: |
+        Admin only (T2.28, US-16). The new role applies from the user's next request, because
+        every request reads the role from the database. Each change is recorded: who made it,
+        whose role changed, the old and new role, and when. Sending the role the user already
+        has changes nothing and records nothing. The last Admin who
+        is not suspended cannot be given another role.
+      operationId: updateUserRole
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  enum: [admin, editor, reader]
+            example:
+              role: editor
+      responses:
+        '200':
+          description: The account with its new role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: This is the last Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: There must be at least one Admin
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - Users
+      summary: Delete an account permanently
+      description: |
+        Admin only (T2.28, US-16). Cannot be undone. Removes the account, its sessions and its
+        playlists. Articles stay and keep the author's name; uploaded media, tracks and stations
+        stay. The deletion is recorded without the name or email.
+      operationId: deleteUser
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      responses:
+        '204':
+          description: Account deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Your own account, or the last Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: You cannot suspend or delete your own account
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/users/{id}/suspension:
+    put:
+      tags:
+        - Users
+      summary: Suspend an account, or change its suspension
+      description: |
+        Admin only (T2.28, US-16). Ends every session of the account at once and refuses its login
+        until the suspension ends. days counts from now; null means no end date.
+      operationId: suspendUser
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [days]
+              properties:
+                days:
+                  type: integer
+                  nullable: true
+                  minimum: 1
+                  maximum: 3650
+            example:
+              days: 7
+      responses:
+        '200':
+          description: The suspended account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Your own account, or the last Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: You cannot suspend or delete your own account
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - Users
+      summary: Lift a suspension
+      description: Admin only (T2.28, US-16). The user can log in again. Changes nothing for an account that is not suspended.
+      operationId: liftSuspension
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /admin/articles:
     get:
       tags:
@@ -915,6 +1297,9 @@ paths:
         author and editorial status. Supplied HTML content is sanitised
         before persistence. Actual changes are recorded in editorial
         history. Unchanged requests do not create history entries.
+        Send updatedAt from the copy that was edited: when someone else has
+        saved the article since, the request is refused with 409 and nothing
+        changes. Without updatedAt the last save wins.
         The request must include an allowed Origin.
       operationId: updateCmsArticle
       security:
@@ -957,51 +1342,14 @@ paths:
                     type: string
         '404':
           $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
-  /admin/articles/{id}/preview:
-    get:
-      tags:
-        - CMS
-      summary: Preview an editorial article
-      description: Requires an authenticated Admin or Editor. Returns saved article content without changing its publication status or publication date.
-      operationId: previewCmsArticle
-      security:
-        - accessCookie: []
-      x-allowed-roles:
-        - admin
-        - editor
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: MongoDB article ObjectId
-          schema:
-            type: string
-            pattern: ^[a-fA-F0-9]{24}$
-      responses:
-        '200':
-          description: CMS article retrieved successfully
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                example: no-store
+        '409':
+          description: Someone else changed the article since updatedAt
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CmsArticle'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1191,6 +1539,30 @@ paths:
             maximum: 50
             default: 10
 
+        - name: q
+          in: query
+          required: false
+          description: |
+            Keyword search (T2.14, US-09). Every word must appear in the headline or the trail text.
+            Capital letters and accents make no difference. Punctuation is ignored,
+            and very common English words such as "the" find nothing on their own.
+            At least one letter or number is needed.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          example: climate policy
+
+        - name: days
+          in: query
+          required: false
+          description: Only stories published in the last this many days. Combines with every other parameter.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+          example: 7
+
       responses:
         '200':
           description: External headlines retrieved successfully (possibly an empty list)
@@ -1212,7 +1584,7 @@ paths:
         One Guardian article for the portal's own article page (T2.22). No login is needed.
         The stored copy is used when there is a current one. Otherwise the server fetches the
         article from the provider once and stores it for less than 24 hours, within a daily
-        limit, so older articles can still be read. The body is sanitised HTML: text
+        limit for everyone and a smaller one for each address, so older articles can still be read. The body is sanitised HTML: text
         formatting, links, figures and HTTPS images only.
 
         404 when the provider has no such article or it has no readable body (for example a
@@ -1460,7 +1832,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: The radio directory is unavailable, or the proxy is relaying its maximum number of streams (with Retry-After)
+          description: The radio directory is unavailable, or the proxy is relaying its maximum number of streams, in total (20) or for this address (5), with Retry-After
           content:
             application/json:
               schema:
@@ -1786,6 +2158,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The reader already has 100 playlists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
   /playlists/{id}:
@@ -1908,6 +2286,59 @@ components:
         Only the SHA-256 token hash, not the raw token, is stored in MongoDB.
 
   schemas:
+    MarketRow:
+      type: object
+      required: [id, symbol, name, source, value, change, changePercent, asOf, stale, points]
+      properties:
+        id:
+          type: string
+          example: us-10-year
+        symbol:
+          type: string
+          example: US10Y
+          description: Short label for the first line of the row, not a ticker of any exchange
+        name:
+          type: string
+          example: U.S. 10 YR
+        source:
+          type: object
+          required: [name, url]
+          properties:
+            name:
+              type: string
+            url:
+              type: string
+              format: uri
+        value:
+          type: number
+          nullable: true
+        change:
+          type: number
+          nullable: true
+          description: Change from the previous published figure
+        changePercent:
+          type: number
+          nullable: true
+        asOf:
+          type: string
+          format: date
+          nullable: true
+          description: Date of the newest figure, set by the publisher
+        stale:
+          type: boolean
+          description: The last refresh is overdue, so a newer figure may exist
+        points:
+          type: array
+          description: Up to 10 years of figures, oldest first. Daily for the newest 400 days, one a week before that
+          items:
+            type: object
+            required: [date, value]
+            properties:
+              date:
+                type: string
+                format: date
+              value:
+                type: number
     TrackCreate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"required":["title","artist","audio","licence"]}
     TrackUpdate: {"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}}},"minProperties":1}
     Track: {"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"title":{"type":"string","minLength":1,"maxLength":200},"artist":{"type":"string","minLength":1,"maxLength":200},"durationSeconds":{"type":"number","minimum":0,"nullable":true},"audio":{"type":"string","pattern":"^[a-fA-F0-9]{24}$"},"licence":{"type":"object","additionalProperties":false,"required":["name","sourceUrl","attribution"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"sourceUrl":{"type":"string","format":"uri","pattern":"^https://","maxLength":2048},"attribution":{"type":"string","maxLength":1000}}},"audioUrl":{"type":"string","nullable":true,"format":"uri"}}}
@@ -2008,6 +2439,23 @@ components:
             - reader
           example: reader
 
+    ManagedUser:
+      description: An account as an Admin sees it (T2.28)
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          required: [suspended, suspendedUntil]
+          properties:
+            suspended:
+              type: boolean
+              example: false
+            suspendedUntil:
+              type: string
+              format: date-time
+              nullable: true
+              description: null when the account is not suspended, or is suspended with no end date.
+              example: null
+
     AuthResponse:
       type: object
       required:
@@ -2096,6 +2544,37 @@ components:
           description: True when an Editor has flagged the article as breaking news (requirements Q8)
           example: false
 
+    ArticleSummary:
+      type: object
+      description: An article in a list. Everything in Article except content; read one article for its body.
+      required: [id, title, summary, imageUrl, category, author, publishedAt, isBreaking]
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439013
+        title:
+          type: string
+          example: Latest Technology News
+        summary:
+          type: string
+          example: Latest developments in technology.
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Read-only SAS URL (15 minutes from generation), or null if no active image can be signed.
+        category:
+          $ref: '#/components/schemas/Category'
+        author:
+          type: string
+          example: News Editor
+        publishedAt:
+          type: string
+          format: date-time
+        isBreaking:
+          type: boolean
+          example: false
+
     ArticleList:
       type: object
       required:
@@ -2105,7 +2584,7 @@ components:
         articles:
           type: array
           items:
-            $ref: '#/components/schemas/Article'
+            $ref: '#/components/schemas/ArticleSummary'
         pagination:
           type: object
           properties:
@@ -2143,7 +2622,7 @@ components:
 
     Media:
       type: object
-      required: [id, originalName, kind, contentType, sizeBytes, altText, uploadedBy, createdAt, updatedAt, url]
+      required: [id, originalName, kind, contentType, sizeBytes, altText, deleting, uploadedBy, createdAt, updatedAt, url]
       properties:
         id:
           type: string
@@ -2165,6 +2644,9 @@ components:
         altText:
           type: string
           maxLength: 500
+        deleting:
+          type: boolean
+          description: True when a deletion started but did not finish. Listed so that it can be deleted again; it cannot be used in an article or a track.
         uploadedBy:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
@@ -2208,6 +2690,7 @@ components:
               minimum: 0
 
     CmsArticleCreateRequest:
+      description: The update fields without updatedAt, which is refused with 400.
       allOf:
         - $ref: '#/components/schemas/CmsArticleUpdateRequest'
         - type: object
@@ -2255,6 +2738,12 @@ components:
           description: >
             Breaking news flag. Defaults to false when creating
             a draft if omitted.
+        updatedAt:
+          type: string
+          format: date-time
+          description: >
+            Updates only. CmsArticle.updatedAt of the copy that was edited.
+            It is not a change by itself: at least one other field is needed.
 
     CmsArticle:
       type: object
@@ -2319,6 +2808,8 @@ components:
           properties:
             id:
               type: string
+              nullable: true
+              description: null when the account was deleted (T2.28)
             name:
               type: string
               example: News Editor
@@ -2692,8 +3183,8 @@ components:
 
     TooManyRequests:
       description: |
-        Too many requests from this IP address (T2.15). Every /api request is limited to 300 a
-        minute per address; registration to 20 an hour; radio search, radio stream starts and
+        Too many requests from this IP address (T2.15). Every /api request is limited to 3000 a
+        minute per address; registration to 60 an hour; radio search, radio stream starts and
         Guardian articles by ID to 30 a minute each, counted separately. Counts reset at the end
         of each window.
       headers:

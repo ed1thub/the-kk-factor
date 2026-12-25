@@ -5,6 +5,7 @@ const removal = require('../services/mediaRemoval')
 const {
   activeMediaFilter,
 } = require('../services/mediaReferences')
+const { buildPagination, escapeRegex } = require('../utils/listQuery')
 
 // Only return fields needed by the media library and players.
 // Do not expose storage credentials or a separate blobName field.
@@ -16,6 +17,7 @@ function toMediaResponse(media, url) {
     contentType: media.contentType,
     sizeBytes: media.sizeBytes,
     altText: media.altText,
+    deleting: media.deletionState === 'deleting',
     uploadedBy: String(media.uploadedBy),
     createdAt: media.createdAt,
     updatedAt: media.updatedAt,
@@ -89,21 +91,6 @@ async function createMedia(req, res) {
   )
 }
 
-// Escape user input so searches are treated as literal text,
-// rather than executable regular expression patterns.
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function buildPagination(page, limit, total) {
-  return {
-    page,
-    limit,
-    total,
-    totalPages: Math.ceil(total / limit),
-  }
-}
-
 // Generate a fresh signed URL for a stored media record.
 async function buildSignedMediaResponse(media) {
   const url = await storage.generateReadUrl(
@@ -122,9 +109,9 @@ async function listMedia(req, res) {
     limit,
   } = res.locals.mediaQuery
 
-  // Exclude media undergoing deletion while supporting
-  // legacy records without a deletionState field.
-  const filter = activeMediaFilter()
+  // Files whose deletion did not finish are listed too (deleting: true), so that Delete can
+  // be pressed again. Hidden, they would stay in storage for good.
+  const filter = {}
 
  if (kind) {
   filter.kind = { $eq: kind }
@@ -139,6 +126,7 @@ async function listMedia(req, res) {
 
   const [items, total] = await Promise.all([
     Media.find(filter)
+      .select('+deletionState')
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)

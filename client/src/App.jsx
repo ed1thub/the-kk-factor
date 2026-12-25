@@ -18,8 +18,10 @@ import MediaLibrary from "./pages/MediaLibrary";
 import ArticleList from "./pages/ArticleList";
 import Radio from "./pages/Radio";
 import Music from "./pages/Music";
+import Search from "./pages/Search";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import Users from "./pages/Users";
 import { AdminDashboard } from "./components/AdminShell";
 
 // Loaded only when it is opened, so readers never download the text editor.
@@ -53,6 +55,7 @@ function AppRoutes() {
 
           <Route path="radio" element={<Radio />} />
           <Route path="music" element={<Music />} />
+          <Route path="search" element={<Search />} />
 
           <Route path="admin">
             <Route index element={<AdminDashboard />} />
@@ -62,6 +65,7 @@ function AppRoutes() {
               element={<Suspense fallback={<p role="status">Loading editor...</p>}><ArticleEditor /></Suspense>}
             />
             <Route path="media" element={<MediaLibrary />} />
+            <Route path="users" element={<Users />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
 

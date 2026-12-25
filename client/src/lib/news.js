@@ -4,13 +4,15 @@ import { apiGet } from "./api.js";
 // apiGet throws an Error with the message "HTTP <status>" when a request fails,
 // so pages can tell "not found" (HTTP 404) apart from other errors.
 
-function articlesPath({ category, page, limit, breaking }) {
+function articlesPath({ category, page, limit, breaking, q, days }) {
   const params = new URLSearchParams();
 
   if (category) params.set("category", category);
   if (page) params.set("page", String(page));
   if (limit) params.set("limit", String(limit));
   if (breaking) params.set("breaking", "true");
+  if (q) params.set("q", q);
+  if (days) params.set("days", String(days));
 
   const query = params.toString();
   return query ? `/api/articles?${query}` : "/api/articles";
@@ -21,9 +23,9 @@ export function getCategories() {
   return apiGet("/api/categories");
 }
 
-// GET /api/articles: published articles, newest first, with pagination.
-export function getArticles({ category, page = 1, limit = 10 } = {}) {
-  return apiGet(articlesPath({ category, page, limit }));
+// GET /api/articles: published articles, newest first, with pagination. q and days search (T2.14).
+export function getArticles({ category, page = 1, limit = 10, q, days } = {}) {
+  return apiGet(articlesPath({ category, page, limit, q, days }));
 }
 
 // GET /api/articles/{id}: one published article.
@@ -39,9 +41,11 @@ export async function getBreakingArticles({ limit = 10 } = {}) {
 
 // GET /api/external-news: current headlines from The Guardian (T2.22).
 // Returns { source, items, updatedAt }; items is empty when the feed is unavailable.
-export function getExternalNews({ category, limit = 6 } = {}) {
+export function getExternalNews({ category, limit = 6, q, days } = {}) {
   const params = new URLSearchParams();
   if (category) params.set("category", category);
+  if (q) params.set("q", q);
+  if (days) params.set("days", String(days));
   params.set("limit", String(limit));
   return apiGet(`/api/external-news?${params}`);
 }

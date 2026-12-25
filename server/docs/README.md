@@ -18,7 +18,11 @@ portal (T1.22), extended as Sprint 2 endpoints are implemented.
 - Request and response schemas
 - HTTP status codes and error responses
 - JWT cookie-based authentication
-- Protected media upload, listing and retrieval with temporary signed URLs (T2.12)
+- Protected media upload, listing, retrieval and deletion with temporary signed URLs (T2.12, T2.13)
+- CMS article management (T2.10)
+- Tracks and playlists (T2.05)
+- Radio stations, stream proxy and now-playing titles (T2.01, T2.03, T2.02)
+- External news (T2.22) and weather (T2.25)
 
 ## Implementation status
 
@@ -31,13 +35,21 @@ portal (T1.22), extended as Sprint 2 endpoints are implemented.
 | POST /api/auth/logout | T1.09 | Implemented |
 | GET /api/auth/me | T1.09 | Implemented |
 | GET /api/admin/access | T1.11 | Implemented |
-| GET /api/articles | T1.13 (`breaking=true` filter and `isBreaking` field added in T1.21) | Implemented |
+| GET /api/articles | T1.13 (`breaking=true` filter and `isBreaking` field added in T1.21; `q` and `days` search added in T2.14) | Implemented |
 | GET /api/articles/{id} | T1.13 | Implemented |
 | GET /api/categories | T1.13 | Implemented |
-| GET /api/external-news, GET /api/external-news/article | T2.22 | Implemented |
+| GET /api/external-news, GET /api/external-news/article | T2.22 (`q` and `days` search added in T2.14) | Implemented |
 | GET /api/radio/stations, GET /api/radio/stations/featured, POST /api/radio/stations/{id}/click | T2.01 | Implemented |
 | POST /api/admin/radio/stations, DELETE /api/admin/radio/stations/{id} (Admin only) | T2.01 | Implemented |
 | GET /api/radio/stream/{id} (HTTPS stream proxy) | T2.03 | Implemented |
+| GET /api/radio/stations/{id}/now-playing | T2.02 | Implemented |
+| GET, POST /api/admin/articles; GET, PATCH /api/admin/articles/{id}; POST .../publish | T2.10 | Implemented (Admin/Editor) |
+| POST /api/admin/articles/{id}/unpublish, DELETE /api/admin/articles/{id} | T2.10 | Implemented (Admin only) |
+| GET /api/admin/users; PATCH, DELETE /api/admin/users/{id}; PUT, DELETE .../suspension | T2.28 | Implemented (Admin only) |
+| GET /api/tracks, GET /api/tracks/{id} | T2.05 | Implemented (public) |
+| POST /api/tracks, PATCH and DELETE /api/tracks/{id} | T2.05 | Implemented (Admin only) |
+| GET, POST /api/playlists; GET, PATCH, DELETE /api/playlists/{id} | T2.05 | Implemented (Reader only, own playlists); used by the music page (T2.08) |
+| GET /api/weather | T2.25 | Implemented |
 | POST /api/media | T2.12 | Implemented (Admin/Editor) |
 | GET /api/media | T2.12 | Implemented (Admin/Editor) |
 | GET /api/media/{id} | T2.12 | Implemented (Admin/Editor) |
@@ -45,7 +57,7 @@ portal (T1.22), extended as Sprint 2 endpoints are implemented.
 
 ## Media (T2.12)
 
-See [media-setup.md](./media-setup.md) for local Azurite, upload validation, signed URL expiry, staging configuration and integration testing. Storage defaults to disabled. Uploads and deletions require an allowlisted Origin and all four operations require an active Admin/Editor session. Deletion (T2.13) refuses files used by an article or track. Azure deployment verification is pending.
+See [media-setup.md](./media-setup.md) for local Azurite, upload validation, signed URL expiry, staging configuration and integration testing. Storage defaults to disabled. Uploads and deletions require an allowlisted Origin and all four operations require an active Admin/Editor session. Deletion (T2.13) refuses files used by an article or track. Checked on Azure staging on 13/12/2026 ([T2.12 evidence](../../docs/test-evidence/sprint-2/t2.12-media-staging.md)).
 
 ## Authentication and security (T1.09)
 
@@ -72,16 +84,9 @@ See [media-setup.md](./media-setup.md) for local Azurite, upload validation, sig
 
 - Login attempts are counted atomically before the password is checked, so parallel requests get at most five password checks per email address.
 - Refresh token reuse ends the session (30-second grace for two tabs); a session ends seven days after login.
-- Per-IP rate limits (`src/middleware/rateLimit.js`): 300 requests a minute on every route, 20 registrations an hour, 30 radio searches, 30 radio stream starts and 30 Guardian article requests a minute, each counted separately. IPv6 addresses count per /64 network; an unreadable address gets 400. 429 with `Retry-After` (`TooManyRequests` in the contract).
+- Per-IP rate limits (`src/middleware/rateLimit.js`): 3,000 requests a minute on every route, 60 registrations an hour, 30 radio searches, 30 radio stream starts, 30 now-playing requests, 30 weather requests with a location and 30 Guardian article requests a minute, each counted separately. IPv6 addresses count per /64 network; an unreadable address gets 400. 429 with `Retry-After` (`TooManyRequests` in the contract).
 - Helmet headers with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` on the JSON API. The site's own headers are in `client/public/staticwebapp.config.json` (see `docs/staging.md` Section 3).
 - `/api/health` returns the deployed short commit, so the deploy smoke test waits for the new release.
-
-### Known limitation
-
-Counter updates are atomic, but simultaneous login requests
-admitted before the threshold is reached may exceed the
-configured failure limits. Subsequent requests are blocked
-once the cooldown is activated.
 
 ## Role-based access control (T1.11)
 
@@ -101,8 +106,8 @@ once the cooldown is activated.
 | --- | --- | --- | --- | --- |
 | GET /api/admin/access | 200 | 200 | 403 | 401 |
 
-The authorisation middleware can also be reused by future
-CMS and administrative endpoints.
+The same middleware protects the CMS, media, track and featured
+station endpoints. There is no endpoint to change a user's role yet.
 
 ## API environments
 

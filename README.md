@@ -36,7 +36,7 @@ From the project proposal:
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
 - Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build, an `npm audit` dependency scan, a Gitleaks secret scan and CodeQL static analysis on every pull request; merges to `main` deploy to Azure staging)
 
-Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio page and player (T2.01 to T2.04) and the music player (T2.06) are in place; Socket.IO (Sprint 3) is added later. This README is updated as each one lands.
+Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio page and player (T2.01 to T2.04), the music player with playlists and playback across pages (T2.06 to T2.08), the CMS (T2.09 to T2.13, T2.26 to T2.28), keyword search (T2.14) and the home page with news, weather and markets (T2.22 to T2.25) are in place; Socket.IO (Sprint 3) is added later. This README is updated as each one lands.
 
 ## Repository structure
 
@@ -54,15 +54,16 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
 | [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
-| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22; external news T2.22, radio T2.01/T2.03, media T2.12) |
+| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22, extended by each Sprint 2 API task) |
 | [server/docs/media-setup.md](server/docs/media-setup.md) | Private media storage, local Azurite setup and integration tests (T2.12) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
+| [docs/production.md](docs/production.md) | Production environment: design, setup steps, deployment and release checks (T3.14) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | STRIDE threat model and security test cases (T1.23) |
-| [docs/test-plan.md](docs/test-plan.md) | Sprint 1 test plan (T1.20); the Sprint 2 test cases are not added yet (Section 1 of the plan) |
+| [docs/test-plan.md](docs/test-plan.md) | Test plan (T1.20): Sprint 1 test cases, and Sprint 2 test cases with their results so far |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | Definition of Ready and Definition of Done with checklists (T1.20) |
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
-| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, and the T2.05 demo seed preparation |
+| [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, T2.05 demo tracks, T2.02 radio page, T2.04 radio reconnect, T2.06 music player, T2.07 background playback, T2.08 playlists, T2.10 CMS API on staging, T2.11 article editor, T2.17 CMS and media integration tests, T2.19 security tests, T2.20 security summary, T2.21 staging regression and axe fixes, T2.14 search, T2.24 markets panel, T2.26 media upload, T2.27 CMS pop-up and T2.28 user and role management |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 | [docs/wireframes/sprint-2.html](docs/wireframes/sprint-2.html) | Low-fidelity clickable wireframes of the radio, music player, home page, Business market panel and CMS screens (T2.18). Download the file and open it in a browser |
 
@@ -100,7 +101,7 @@ The home page shows the latest news from the API. Run `npm run seed` first, or t
 | `npm run db:up` / `npm run db:down` | Starts or stops the local MongoDB container (MongoDB 8.0, the same release series as staging Atlas) |
 | `npm run test-accounts -- create` / `remove` | Creates (or resets) or removes the three synthetic role test accounts for security testing; prints new passwords once (see `server/scripts/README.md`) |
 | `npm run seed` | Loads the six categories and labelled sample articles into the local database (safe to run again; see `server/scripts/README.md`) |
-| `npm test` | Runs the API tests (Jest and Supertest) |
+| `npm test` | Runs the API tests (Jest and Supertest) and the client unit tests (Node's test runner) |
 | `npm run lint` | Lints the client and server (warnings fail the check) |
 | `npm run build` | Builds the client for production |
 
@@ -124,14 +125,14 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, admin, news, external news, radio, media, tracks and playlists)
-    controllers/    Request handlers (health, auth, admin, news, external news, radio and media)
+    routes/         Route files, mounted under /api (health, auth, admin including user management, news, external news, radio, media, tracks, playlists, CMS articles, weather and markets)
+    controllers/    Request handlers (health, auth, admin, users, news, external news, radio, media and CMS articles; tracks, playlists, weather and markets are handled in their route files)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
-    models/         Mongoose schemas (User, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track and Playlist)
-    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); blob storage and media reference/removal services (T2.12)
-    utils/          JWT tokens, cookies, refresh sessions, login throttling and client IP normalisation
+    models/         Mongoose schemas (User, UserChange, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track and Playlist)
+    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); song titles (T2.02); CMS article workflow (T2.10); weather client (T2.25); blob storage and media reference/removal services (T2.12); market figures from central banks and treasuries (T2.24); user accounts, roles and suspension (T2.28)
+    utils/          JWT tokens, cookies, refresh sessions, login throttling, client IP normalisation, HTML sanitising and news search parameters (T2.14)
   scripts/          One-off scripts such as the database seed
-  integration/      Authentication and security tests against a real MongoDB (T1.12/T1.24), run in CI
+  integration/      Tests against a real MongoDB (and Azurite) run in CI: authentication and security (T1.12/T1.24), CMS, CMS and media, news search (T2.14) and user accounts (T2.28)
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
 ```
@@ -175,13 +176,13 @@ Public and read-only; no login needed. Only published articles are returned.
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/api/categories` | List categories in navigation order |
-| GET | `/api/articles?category=&page=&limit=&breaking=` | List published articles, newest first; filter by category slug; `limit` 1 to 100 (default 10); `breaking=true` returns only breaking news (any other value returns 400) |
+| GET | `/api/articles?category=&page=&limit=&breaking=&q=&days=` | List published articles, newest first; `q` finds articles that contain every word and `days` keeps the last 1 to 365 days (T2.14); filter by category slug; `limit` 1 to 100 (default 10); `breaking=true` returns only breaking news (any other value returns 400) |
 | GET | `/api/articles/{id}` | Read one published article (404 if missing or not published) |
 
 ### CMS article management (T2.10)
 
 The CMS API provides protected editorial workflows for creating,
-editing, previewing, publishing, unpublishing and deleting articles.
+editing, publishing, unpublishing and deleting articles.
 
 | Method | Endpoint | Allowed roles | Description |
 | --- | --- | --- | --- |
@@ -189,10 +190,14 @@ editing, previewing, publishing, unpublishing and deleting articles.
 | POST | `/api/admin/articles` | Admin, Editor | Create a draft article |
 | GET | `/api/admin/articles/:id` | Admin, Editor | Retrieve an article for editing |
 | PATCH | `/api/admin/articles/:id` | Admin, Editor | Update an existing article |
-| GET | `/api/admin/articles/:id/preview` | Admin, Editor | Preview an article without publishing |
 | POST | `/api/admin/articles/:id/publish` | Admin, Editor | Publish a draft or unpublished article |
 | POST | `/api/admin/articles/:id/unpublish` | Admin | Unpublish a published article |
 | DELETE | `/api/admin/articles/:id` | Admin | Permanently delete an eligible article |
+| GET | `/api/admin/users?role=&search=&page=&limit=` | Admin | List and search user accounts: name, email, role and suspension only |
+| PATCH | `/api/admin/users/:id` | Admin | Change a user's role; 409 for the last Admin |
+| PUT | `/api/admin/users/:id/suspension` | Admin | Suspend an account for a number of days, or with no end date |
+| DELETE | `/api/admin/users/:id/suspension` | Admin | Lift a suspension |
+| DELETE | `/api/admin/users/:id` | Admin | Delete an account permanently |
 
 **Editorial rules and security:**
 
@@ -236,8 +241,9 @@ Core API for authorised Admins and Editors; storage defaults to disabled until c
 - Files live in a private container; MongoDB stores metadata. Clients store Media IDs, not SAS URLs. Public published-article responses use signed `imageUrl` or null if no active image can be signed. Signed responses use `Cache-Control: no-store`.
 - Azure SAS URLs are HTTPS-only, read-only and valid for 15 minutes from generation. The runtime managed identity obtains a delegation key cached per server process; concurrent requests share key retrieval. Local Azurite uses its development key.
 - Configure `AZURE_STORAGE_MODE`, `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_CONTAINER` in the existing local `server/.env` or App Service settings. See [local media setup and tests](server/docs/media-setup.md) and [staging configuration](docs/staging.md). Applied and checked on staging on 13/12/2026 ([T2.12 staging evidence](docs/test-evidence/sprint-2/t2.12-media-staging.md)).
-- The CMS media library (`/admin/media`, T2.13) lists, searches and deletes files. Browser check: `client/e2e/media.cjs`. It has no upload form yet; uploads use the API.
+- The CMS media library (`/admin/media`, T2.13) lists, searches and deletes files. Browser check: `client/e2e/media.cjs`. Its upload form (T2.26) is also in the article editor.
 - The article editor (`/admin/edit`, T2.11) writes, previews and publishes articles; `/admin/articles` lists them. Browser check: `client/e2e/editor.cjs`. The editor code loads only on that page.
+- The Users page (`/admin/users`, T2.28) lets an Admin find an account by role, change the role, and suspend or delete the account. Browser check: `client/e2e/users.cjs`.
 
 ### External news (T2.22)
 
@@ -245,11 +251,11 @@ Current headlines from The Guardian Open Platform for the six categories (plus t
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| GET | `/api/external-news?category=&limit=` | Current headlines, newest first, without the body; `category` is one of the six category slugs or the home-page feeds `world` and `australia` (the six categories when left out); `limit` 1 to 50 (default 10). Returns an empty list, not an error, when the feed is unavailable |
+| GET | `/api/external-news?category=&limit=&q=&days=` | Current headlines, newest first, without the body; `q` and `days` search as above; `category` is one of the six category slugs or the home-page feeds `world` and `australia` (the six categories when left out); `limit` 1 to 50 (default 10). Returns an empty list, not an error, when the feed is unavailable |
 | GET | `/api/external-news/article?id=` | One article with its sanitised body. Uses the stored copy, or fetches the article from the provider once (within a daily limit) and stores it for less than 24 hours. 403 if the article is outside the key's tier (see below); 404 if the provider has no readable article; 503 if it cannot be fetched now |
 
 - **Key on the server only.** `GUARDIAN_API_KEY` is set in App Service settings (and in `server/.env` locally). Without it the feature is off and the endpoint returns an empty list. Requests that contain the key are never logged or returned in errors.
-- **Scheduled, not per visitor.** The server refreshes all eight feeds (six categories plus the World and Australia home-page feeds) every `EXTERNAL_NEWS_REFRESH_MINUTES` (default 40, so 288 requests a day), and the category lists read the stored copies only. Opening an article that is no longer stored fetches it once, up to `EXTERNAL_NEWS_ON_DEMAND_DAILY_LIMIT` a day (default 150), so the refresh keeps most of the daily quota and the article page cannot be used to exhaust it.
+- **Scheduled, not per visitor.** The server refreshes all eight feeds (six categories plus the World and Australia home-page feeds) every `EXTERNAL_NEWS_REFRESH_MINUTES` (default 40, so 288 requests a day), and the category lists read the stored copies only. Opening an article that is no longer stored fetches it once, up to `EXTERNAL_NEWS_ON_DEMAND_DAILY_LIMIT` a day (default 150, and at most 30 for each address), so the refresh keeps most of the daily quota and the article page cannot be used to exhaust it.
 - **Open Platform terms.** Each article (headline, trail text, byline, body, thumbnail link, link to the original and publication time) is stored for less than 24 hours, then deleted. The article page shows the headline, byline and body unchanged, the copyright notice, a credit link to the original and "Powered by The Guardian". The terms ask for the official "Powered by The Guardian" logo; the pages show the attribution as text until the logo file is added. See the [data model](docs/architecture/data-model.md), Section 3.14.
 - **Free key tier.** The developer key only reaches recent Guardian articles; an older one answers HTTP 403 ("not permitted ... via your current user tier"), confirmed on 10/12/2026 with a 24/11/2026 article. Everything in the category lists is recent, so it opens in full on the portal. An older article reached another way (for example a link inside an article body) shows "This article can only be read on The Guardian" with a link to the original, and the same article is not requested again that day.
 - **Sanitised body.** The server keeps only text formatting, links, figures and `https` images (DOMPurify allow-list in `server/src/utils/sanitizeHtml.js`, shared with CMS articles since T2.11) before storing the body, and the browser cleans it again with DOMPurify before showing it. Scripts, iframes, embeds, styles and event handlers never reach the page.
@@ -266,7 +272,7 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 | POST | `/api/radio/stations/{id}/click` | Counts a listener starting a station (Radio Browser asks for this). Always 204 after validation |
 | POST | `/api/admin/radio/stations` | Admin only: add a featured station by its Radio Browser UUID (`radioBrowserUuid`, optional `featuredOrder`). The server looks up the station's details itself |
 | DELETE | `/api/admin/radio/stations/{id}` | Admin only: remove a featured station |
-| GET | `/api/radio/stream/{id}` | HTTPS stream proxy (T2.03): relays the audio of a station with no working HTTPS. Opened by the player from `proxyStreamUrl`. 404 for a station the site has not shown, 400 for an https or HLS station, 502 when the station cannot be reached, 503 when 20 streams are already relayed |
+| GET | `/api/radio/stream/{id}` | HTTPS stream proxy (T2.03): relays the audio of a station with no working HTTPS. Opened by the player from `proxyStreamUrl`. 404 for a station the site has not shown, 400 for an https or HLS station, 502 when the station cannot be reached, 503 when 20 streams are already relayed, or 5 for the same address |
 
 - **HTTPS only.** Every `streamUrl` is `https`, so the site never requests `http` content. An `http` stream on the default port is rewritten to `https` (`streamUpgraded: true`), because 12 of 15 such stations served HTTPS in the T1.16 spike; if it does not play, the player uses `proxyStreamUrl`. Stations on an IP address or a non-standard port have `streamUrl: null` and play only through `proxyStreamUrl`. HLS over `http` is left out. Logos are kept only when they are `https`.
 - **Stream proxy (T2.03).** The browser sends only the station ID; the server looks the station up in Radio Browser and relays its own `http` address, so it is not an open proxy. It connects only to public IP addresses (no private, loopback or cloud metadata addresses), does not follow redirects, relays only audio types, reads SHOUTcast's `ICY 200` answers, and frees a stream after 30 s of silence. Static Web Apps ends every `/api` request after 45 seconds, so on Azure `STREAM_PROXY_ORIGIN` points `proxyStreamUrl` at the App Service's own address (`docs/staging.md`).
@@ -292,7 +298,7 @@ Live radio comes from the public [Radio Browser](https://www.radio-browser.info)
 - Twenty failed login attempts per IP address trigger a 15-minute cooldown.
 - Each attempt is counted atomically before the password is checked, so parallel requests get at most five password checks per email address (T2.15). A successful login gives back its IP attempt and clears the email counter, unless other failures were counted after it.
 - HTTP 429 responses include a Retry-After header.
-- Per-IP rate limits (T2.15; built on express-rate-limit since the T1.20 audit, with `RateLimit` and `RateLimit-Policy` headers): 300 requests a minute on every API route, 20 registrations an hour, 30 radio searches, 30 radio stream starts and 30 Guardian article requests a minute, each counted separately.
+- Per-IP rate limits (T2.15; built on express-rate-limit since the T1.20 audit, with `RateLimit` and `RateLimit-Policy` headers): 3,000 requests a minute on every API route, 60 registrations an hour, 30 radio searches, 30 radio stream starts, 30 now-playing requests, 30 weather requests with a location and 30 Guardian article requests a minute, each counted separately.
 - Security headers (T2.15): a Content-Security-Policy without inline code, HSTS, frame, referrer and permissions policies on the site; a deny-all CSP on the JSON API. Details in [docs/staging.md](docs/staging.md) Section 3.
 - MongoDB unique and TTL indexes.
 
@@ -307,8 +313,8 @@ browser localStorage.
 
 Article bodies arrive from the API as HTML. The article page cleans them with
 DOMPurify and an allow-list of formatting tags before display
-(`client/src/lib/articleHtml.js`, PR #58). This is an extra layer; the API must
-still sanitise article HTML when Editors save it (US-07, Sprint 2).
+(`client/src/lib/articleHtml.js`, PR #58). This is an extra layer: the API
+already sanitises article HTML on create, edit and publish (T2.10, tested in T2.11).
 
 ### Security considerations
 
@@ -323,12 +329,11 @@ concurrently.
 A previously rotated but still valid refresh token can revoke
 its own session but cannot be used to obtain new tokens.
 
-Counter updates are atomic, but simultaneous login requests
-admitted before the threshold is reached may exceed the
-configured failure limits. Local testing confirmed that six
-simultaneous failed login requests returned HTTP 401, while
-the subsequent request returned HTTP 429 with a Retry-After
-value of 900 seconds.
+Until T2.15, simultaneous login requests could exceed the
+failure limits (six returned HTTP 401 in a local T1.09 test).
+Attempts are now counted before the password is checked, and
+ten parallel wrong logins give exactly five 401 and five 429
+answers in the CI integration tests.
 
 Production deployments require HTTPS, secured MongoDB access,
 separate JWT signing secrets and NODE_ENV=production.
@@ -353,7 +358,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (14/12/2026, after T2.05 and the T2.23 home page polish, Node 24): locally, `npm test` passes 536 server tests with 17 skipped, across 25 of 30 test suites (the 5 skipped suites need a database or Azurite and run only when their variables are set), and 36 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI also runs the MongoDB integration cases (13 after T2.15). The 17 skipped tests sit in the 5 integration suites: `auth`, `music` and `mediaReferences` run in CI (the last two against a MongoDB replica set). Since T2.17 (20/12/2026) the CI job is also set up to run `media`, `mediaRemoval` and the Azurite case in `blobStorage`, plus one test that follows an article cover from upload to deletion (`server/integration/cmsMedia.integration.cjs`), with MongoDB and Azurite (`server/docs/media-setup.md`). Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 evidence). The counts in the task sections below are the figures recorded when each task was merged.
+Current status (23/12/2026, `main` at `7878e8c`, Node 24.24): locally, `npm test` passes 1,015 server tests with 22 skipped, across 45 of 53 test suites (the 8 skipped suites need a database or Azurite and run only when their variables are set), and 93 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI on the same commit ([run 51127060029](https://github.com/ed1thub/the-kk-factor/actions/runs/51127060029)) passes 1,016 server tests with 21 skipped, because it also runs the MongoDB authentication suite (13 cases), and then runs the other database and Azurite suites: 26 Jest tests in eight suites (music, media references, CMS, media, media removal, blob storage, news search and user accounts; the CMS, news search and user accounts suites each start a script with 55, 6 and 12 cases of its own, which are not added to the 26), then the article cover test from upload to deletion (`server/integration/cmsMedia.integration.cjs`, 7) and the media isolation check (5), with MongoDB and Azurite (`server/docs/media-setup.md`). Browser checks (`client/e2e/`) run in their own workflow, `.github/workflows/browser.yml`, on every pull request. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 and Sprint 2 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
@@ -413,7 +418,7 @@ The backend implements reusable role-based access control
 - Zero skipped or failed tests in the integration-enabled run.
 
 The reusable authorisation middleware provides the foundation
-for protected CMS and administrative functionality in future sprints.
+for the protected CMS and administrative endpoints.
 
 Staging verification passed on 02/12/2026: Reader 403, unauthenticated 401, Admin and Editor 200 (see [US-03 test evidence](docs/test-evidence/sprint-1/us-03.md)).
 

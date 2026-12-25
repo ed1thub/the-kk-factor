@@ -57,6 +57,28 @@
 .cms-article-list a { font-weight: 700; }
 .cms-article-list p { margin: 4px 0 0; font-size: 14px; }
 
+/* Users and roles (T2.28) */
+.cms-user { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.cms-user > div:first-child { flex: 1 1 220px; min-width: 0; }
+.cms-user h2 { margin: 0; font-size: 16px; }
+.cms-user-controls { align-items: center; }
+.cms-user-controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.cms-user select, .cms-days input { min-height: 44px; padding: 8px 12px; border: 1px solid #767676; border-radius: 0; background: white; color: inherit; font: inherit; font-size: 16px; }
+.cms-user-confirm { flex: 1 1 100%; padding: 12px; border: 1px solid #999; }
+.cms-article-list .cms-user-confirm p { margin: 0 0 12px; }
+.cms-article-list .cms-suspended { color: #a3201b; font-weight: 700; }
+.cms-actions .cms-delete { border-color: #a3201b; color: #a3201b; }
+.cms-actions .cms-danger { border-color: #a3201b; background: #a3201b; color: white; }
+.cms-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.cms-choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.cms-days { align-items: center; margin: 4px 0 16px; }
+.cms-days button { min-width: 44px; }
+.cms-days label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.cms-days input { width: 96px; }
+.cms-tabs { display: flex; margin: 20px 0 0; border-bottom: 1px solid #999; }
+.cms-tabs button { min-height: 44px; padding: 8px 20px; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
+.cms-tabs button[aria-selected="true"] { border-bottom-color: var(--ink); font-weight: 700; }
+
 /* Confirmation pop-up (T2.27). At the top, so a phone keyboard never covers it; clicks go through it. */
 .cms-toast { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 40; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 12px 20px 12px 14px; border-radius: 12px; background: var(--ink); color: white; box-shadow: 0 8px 24px rgb(0 0 0 / .25); overflow-wrap: anywhere; pointer-events: none; transform: translateX(-50%); animation: cms-toast 4s both; }
 .cms-toast svg { flex: none; }

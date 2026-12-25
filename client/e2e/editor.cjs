@@ -58,6 +58,7 @@ async function open(browser, width, api, route) {
     api.writes.push({ method, action, body: request.postDataJSON() });
     const refused = api.refuse?.(method, action);
     if (refused) return handler.fulfill({ status: refused, json: { error: "Refused" } });
+    if (method === "PATCH") assert.equal(request.postDataJSON().updatedAt, api.article.updatedAt, "the save names the copy it started from");
     if (action === "publish" || action === "unpublish") api.article = { ...api.article, status: `${action}ed` };
     else api.article = stored({ ...api.article, ...request.postDataJSON(), category: CATEGORY });
     return handler.fulfill({ status: method === "POST" && action === "articles" ? 201 : 200, json: api.article });
@@ -162,7 +163,16 @@ async function scan(page, label) {
       api.refuse = null;
       await button("Save changes").click();
       await says("Changes saved.");
-      assert.deepEqual(api.writes.at(-1).body, { title: "Second title" });
+      assert.deepEqual(api.writes.at(-1).body, { title: "Second title", updatedAt: api.article.updatedAt });
+
+      // Someone else saved the article meanwhile (T1.20): the save is refused and the text stays.
+      api.refuse = () => 409;
+      await page.getByLabel("Title").fill("Third title");
+      await button("Save changes").click();
+      await says("changed by someone else");
+      assert.equal(await page.getByLabel("Title").inputValue(), "Third title");
+      await page.getByLabel("Title").fill("Second title");
+      api.refuse = null;
 
       // Preview shows what readers get.
       await button("Preview").click();
@@ -206,13 +216,20 @@ async function scan(page, label) {
       await fits();
       await button("Save changes").click();
       await says("Changes saved.");
-      assert.deepEqual(api.writes.at(-1).body, { image: "c".repeat(24) });
+      assert.deepEqual(api.writes.at(-1).body, { image: "c".repeat(24), updatedAt: api.article.updatedAt });
 
       // An upload that finishes after moving to another article does not change that article.
       api.hold = new Promise((resolve) => { release = resolve; });
       await picker.setInputFiles({ name: "late.png", mimeType: "image/png", buffer: Buffer.from(PNG.split(",")[1], "base64") });
       await button("Upload").click();
       await page.getByText("Uploading...").waitFor();
+      // The new page gets its categories at once, so its loading message may never be drawn.
+      await page.evaluate((category) => {
+        const real = window.fetch;
+        window.fetch = (url, options) => (String(url).endsWith("/api/categories")
+          ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([category]) })
+          : real(url, options));
+      }, CATEGORY);
       await page.getByRole("navigation", { name: "CMS" }).getByRole("link", { name: "New article" }).click();
       await page.getByRole("heading", { name: "New article" }).waitFor();
       await cover.waitFor();

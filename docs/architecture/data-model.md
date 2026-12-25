@@ -6,6 +6,8 @@ The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. T
 
 ![Entity relationship diagram](data-model-erd.png)
 
+**Note (23/12/2026, T1.20 audit).** `data-model-erd.png` was exported on 23/12/2026 from the updated `data-model-erd.drawio`.
+
 *Figure 1: Entity relationship diagram of The KK Factor (source: created by the team).*
 
 Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalArticle (T2.22) or the Station fields added in T2.01 and Media lifecycle fields added in T2.12; the tables in Section 3 are the current model until the diagram is redrawn.
@@ -22,18 +24,19 @@ Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalA
 
 ## 2. Entities
 
-Fourteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 12/12/2026.
+Fifteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 23/12/2026 (UserChange added in T2.28).
 
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |
 | User | Accounts and roles (Admin, Editor, Reader) | O6, FR-01, Section 5 of the requirements | T1.08 (S1) | Implemented (`User.js`) |
 | RefreshSession | Server-side record of each login session, so refresh tokens can be rotated and revoked | FR-01 | T1.09 (S1) | Implemented (`RefreshSession.js`) |
+| UserChange | Record of every account change made by an Admin | FR-11 | T2.28 (S2) | Implemented (`UserChange.js`) |
 | LoginAttempt | Failed-login counters for throttling | FR-01: throttled after five failures | T1.09 (S1) | Implemented (`LoginAttempt.js`) |
 | Category | The six news categories | O1, Q2 | T1.13 (S1), seeded in T1.14 | Implemented (`Category.js`) |
 | Article | News articles and their publishing state | O1, O4, FR-02, FR-05, Q1, Q3, Q8 | T1.13 (S1); the CMS uses the workflow fields from T2.10 (S2) | Implemented (`Article.js`) |
 | Media | Uploaded images and audio files in Blob Storage | O4, FR-06, Q6 | T2.12 (S2) | Implemented (`Media.js`); upload and listing verified on staging 13/12/2026; deletion route added in T2.13 |
 | Station | Featured radio stations picked by an Admin | O2, FR-03, Q7 | T2.01 (S2) | Implemented (`Station.js`) |
-| Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Implemented (`Track.js`, PR #79); no tracks imported yet |
+| Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Implemented (`Track.js`, PR #79); ten CC BY 4.0 demo tracks on staging since 23/12/2026 (the first two since 14/12/2026) |
 | Playlist | A Reader's playlists | O3, FR-04, Q5 | T2.05 (S2) | Implemented (`Playlist.js`, PR #79) |
 | SavedArticle | Articles a Reader saves to read later | Q5 (new backlog item) | Sprint 2 or 3, when the client prioritises it | Planned |
 | LiveStory | A developing story with active or closed status | O1, FR-08, Q8 | T3.01 (S3) | Planned |
@@ -54,9 +57,11 @@ The radio directory itself is not stored. Visitors search the Radio Browser API 
 | `name` | String | Required, trimmed, 2 to 100 characters |
 | `email` | String | Required, unique, stored in lowercase, trimmed |
 | `passwordHash` | String | Required; bcrypt hash with 12 salt rounds; `select: false` |
-| `role` | String | `admin`, `editor` or `reader`; default `reader`. Public registration always creates a Reader; only an Admin assigns other roles. No role-management endpoint exists yet, so the synthetic role test accounts come from `server/scripts/testAccounts.js` (T1.24) |
+| `role` | String | `admin`, `editor` or `reader`; default `reader`. Public registration always creates a Reader; only an Admin assigns other roles. An Admin changes roles with `PATCH /api/admin/users/{id}` (T2.28); the last Admin cannot be given another role. The synthetic role test accounts come from `server/scripts/testAccounts.js` (T1.24) |
+| `suspendedAt`, `suspendedUntil` | Date | Default null. A suspended account cannot log in and its sessions end at once. No end date means until an Admin lifts it; after the end date the account works again by itself (T2.28) |
+| `adminVersion` | Number | Internal, `select: false`. Increased on every other active Admin when an Admin is demoted, suspended or deleted, so two such changes at once cannot leave no Admin (T2.28) |
 
-The API returns only `id`, `name`, `email` and `role` (the `User` schema in the contract).
+The API returns only `id`, `name`, `email` and `role` (the `User` schema in the contract). Admins also see whether an account is suspended and until when (`ManagedUser`).
 
 The seed script (T1.14) creates one Editor, `The KK Factor Newsroom` (`seed.newsroom@example.com`), that the sample articles are credited to. It cannot log in, because its password is random and never stored.
 
@@ -107,6 +112,7 @@ transactional article operations and protected CMS endpoints.
 | `image` | Ref Media | Optional; active image reference or null | Q3, T2.12 |
 | `category` | Ref Category | Required; must reference an existing category | Q3 |
 | `author` | Ref User | Required; original authenticated creator. Preserved during subsequent edits. | Q3 |
+| `authorName` | String | The author's name, set only when their account is deleted, so the byline stays (T2.28) | Q3 |
 | `publishedAt` | Date | Required when published. Updated on publication and republication. | Q3 |
 | `status` | String | `draft`, `scheduled`, `published` or `unpublished`; default `draft` | Q1 |
 | `scheduledFor` | Date | Required when status is scheduled | Q9 |
@@ -204,7 +210,7 @@ transactional or durable audit database.
 | `id` | `_id` |
 | `title`, `summary`, `content`, `publishedAt` | Same fields |
 | `category` | Referenced Category containing id, name and slug |
-| `author` | Referenced User name, or The KK Factor when unavailable |
+| `author` | Referenced User name, `authorName` once that account is deleted, or The KK Factor when neither is available |
 | `imageUrl` | Temporary read-only SAS URL for an active image, or null when unavailable |
 | `isBreaking` | Stored breaking-news flag |
 
@@ -237,7 +243,6 @@ and verified through real MongoDB integration tests.
 | --- | --- | --- |
 | GET | `/api/admin/articles` | Admin, Editor |
 | GET | `/api/admin/articles/:id` | Admin, Editor |
-| GET | `/api/admin/articles/:id/preview` | Admin, Editor |
 | POST | `/api/admin/articles` | Admin, Editor |
 | PATCH | `/api/admin/articles/:id` | Admin, Editor |
 | POST | `/api/admin/articles/:id/publish` | Admin, Editor |
@@ -272,8 +277,8 @@ Existing legacy records are not migrated automatically by this
 operation.
 
 The server implementation has been verified locally using Node 24,
-DOMPurify 3.5.1 and jsdom 31.3.0. Dependency alignment with T2.11
-and final peer and security reviews remain required before merge.
+DOMPurify 3.5.1 and jsdom 31.3.0. It was merged in PR #84 on
+14/12/2026; T2.11 uses the same sanitiser.
 
 Automatic scheduled publication remains within T3.07.
 
@@ -288,7 +293,7 @@ Automatic scheduled publication remains within T3.07.
 | `sizeBytes` | Number | Required positive safe integer; upload applies type-specific size limits |
 | `altText` | String | Trimmed, default empty string; upload allows up to 500 characters after trimming (NFR-06) |
 | `uploadedBy` | Ref User | Required; authenticated Editor or Admin (Q6) |
-| `deletionState` | String | Internal, `active` or `deleting`, default `active`, `select: false`; legacy records without the field are active |
+| `deletionState` | String | Internal, `active` or `deleting`, default `active`, `select: false`; legacy records without the field are active. The API shows it as `deleting` (true or false) |
 | `referenceVersion` | Number | Internal, default 0, minimum 0, `select: false`; incremented to acquire the common transactional write guard |
 
 Upload policy: JPEG (`.jpg`, `.jpeg`), PNG and WebP images up to 5 MiB; MP3 audio up to the 20 MiB parser ceiling (exact ceiling acceptance not verified). File signature validation is not malware scanning. File bytes are held in private Blob Storage. Media ID is the persistent reference; SAS URLs are generated on demand, valid for 15 minutes from generation, and are not stored. Azure delegation keys are cached per API process, not in MongoDB. Listing and retrieval exclude `deleting` records; listing uses a stable `{ createdAt: -1, _id: -1 }` sort and literal case-insensitive filename search.
@@ -399,6 +404,19 @@ Article publish times are not copied here. They stay in `Article.scheduledFor`, 
 
 Readers read the full article on the portal. The Guardian Open Platform terms allow the developer key's content, including the full text, to be shown to readers for personal, non-commercial use, unchanged, with the headline, byline and copyright notice kept, a link to the original article and the official "Powered by The Guardian" logo on the same page (shown as text until the logo file is added), and require every item to be replaced or deleted within 24 hours of retrieval [8]. The scheduled refresh replaces each item it still receives, and the TTL index deletes the rest [4]. An article that is no longer stored is fetched again from the provider and stored under the same 24-hour rule, so there is no long-term archive of provider content. The free developer key only reaches recent articles: older ones are refused by the provider (HTTP 403) and can only be read on its own site. ExternalArticle has no reference to Category: it stores the slug, so a missing or renamed category never breaks the feed.
 
+### 3.15 UserChange (implemented in T2.28)
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `changedBy` | Ref User | Required; the Admin who made the change |
+| `user` | Ref User | Required; whose account changed. The reference stays after a deletion |
+| `action` | String | Required; `role`, `suspend`, `unsuspend` or `delete` |
+| `from`, `to` | String | The old and new role; for a deletion only `from` |
+| `until` | Date | End of a suspension; null means no end date |
+| `at` | Date | Required |
+
+Written in the same transaction as the change itself, so neither exists without the other. Records are only added, and no endpoint returns them yet.
+
 ## 4. Relationships and indexes
 
 Figure 1 draws the relationships in crow's foot notation. To keep it readable, it does not draw the record-keeping references (`addedBy`, `uploadedBy`, `createdBy`, and `author` on LiveUpdate); they are listed in the schemas above.
@@ -406,6 +424,7 @@ Figure 1 draws the relationships in crow's foot notation. To keep it readable, i
 | From | To | Cardinality | Field |
 | --- | --- | --- | --- |
 | User | RefreshSession | One user has zero or more sessions | `RefreshSession.userId` |
+| User | UserChange | One user has zero or more account changes, made or received | `UserChange.changedBy`, `UserChange.user` |
 | User | Article | One Editor or Admin writes zero or more articles | `Article.author` |
 | Category | Article | One category has zero or more articles; each article has exactly one category | `Article.category` |
 | Media | Article | One image can be used by zero or more articles; an article has zero or one image | `Article.image` |
@@ -432,6 +451,7 @@ Indexes, apart from the unique index MongoDB creates on every `_id`:
 | Article | `{ status, scheduledFor }` | The scheduler finding articles due to publish (FR-09) |
 | Article | `{ status, isBreaking, publishedAt: -1 }` | Breaking News page and ticker (FR-08) |
 | Article | Text index on `title`, `summary` and `content` | Keyword search (FR-07, T2.14). A collection can have only one text index [5] |
+| ExternalArticle | Text index on `title` and `summary` | Keyword search across the stored Guardian stories (T2.14) |
 | Media | `blobName` (unique) | Creating SAS URLs |
 | Station | `radioBrowserUuid` (unique); `featuredOrder` | No duplicate stations; featured list order |
 | Playlist | `owner` | A Reader's playlists |
@@ -459,15 +479,15 @@ Because MongoDB does not check references, the API applies these rules:
 
 **Media reference integrity (T2.12).** `mediaReferences.js` provides `withMediaReference(mediaId, kind, operation)` and `acquireMediaReference(mediaId, kind, session)`. Reference creation and deletion preparation increment the same Media document's `referenceVersion` in a transaction; all dependent writes must use the same session. A replica set or other transaction-capable MongoDB deployment is required. `mediaRemoval.js` handles blob deletion and metadata cleanup with a recoverable `deleting` state, behind `DELETE /api/media/:id` (T2.13). Article and Track writes use the guard; it does not protect writes that bypass it. Reference lookups have no index yet and scan both collections.
 
-No story in the plan deletes user accounts. If one is added, its rules are agreed and added here first.
+**Deleting a user account (T2.28).** In one transaction: the account, its refresh sessions and its playlists are removed; its articles get `authorName`; a `UserChange` record is added. References to the user in media, tracks, stations and edit history stay as they are. The rules are the team lead's (23/12/2026); the Product Owner has not confirmed them yet.
 
 ## 6. Open points
 
 | Point | Settled by |
 | --- | --- |
-| Which Radio Browser fields to keep for featured stations | Spike T1.16 suggests adding `favicon`, `codec`, `hls` and `lastcheckok`; decided in T2.01 |
+| Which Radio Browser fields to keep for featured stations | Settled in T2.01: the four fields spike T1.16 suggested (`favicon`, `codec`, `hls`, `lastcheckok`) are kept (Section 3.7) |
 | Indexes on `Article.image` and `Track.audio` for media deletion checks | When either collection grows large (deletion itself was enabled in T2.13) |
-| Whether keyword search uses a text index (as planned) or Atlas Search | T2.14 |
+| Whether keyword search uses a text index (as planned) or Atlas Search | Settled in T2.14: a text index. It works locally and in CI, and answers in under 1 s across 1,000 articles |
 | Whether overlap checks also apply between a radio show and a live coverage slot, or only within one kind (this model assumes within one kind) | Confirm with the client before T3.07 |
 | Which sprint builds saved articles | The client, when prioritising the Product Backlog |
 

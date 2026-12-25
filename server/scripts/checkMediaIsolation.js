@@ -122,7 +122,7 @@ test('T2.19 private media and response isolation', { timeout: 90000 }, async t =
         assert.equal(res.headers['cache-control'], 'no-store')
         const item = path === detail ? res.body : res.body.media[0]
         assert.deepEqual(Object.keys(item).sort(), [
-          'altText', 'contentType', 'createdAt', 'id', 'kind', 'originalName',
+          'altText', 'contentType', 'createdAt', 'deleting', 'id', 'kind', 'originalName',
           'sizeBytes', 'updatedAt', 'uploadedBy', 'url',
         ])
         assert.equal(item.id, created.body.id)

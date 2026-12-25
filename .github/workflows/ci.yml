@@ -93,12 +93,14 @@ jobs:
             http://127.0.0.1:10000/ -o /dev/null
 
       - name: Run music, media and CMS integration tests
-        run: npm test -w server -- --runInBand tests/music.integration.test.js tests/mediaReferences.integration.test.js tests/cms.integration.test.js tests/media.integration.test.js tests/mediaRemoval.integration.test.js tests/blobStorage.test.js
+        run: npm test -w server -- --runInBand tests/music.integration.test.js tests/mediaReferences.integration.test.js tests/cms.integration.test.js tests/media.integration.test.js tests/mediaRemoval.integration.test.js tests/blobStorage.test.js tests/newsSearch.integration.test.js tests/userAccounts.integration.test.js
         env:
           NODE_ENV: test
           RUN_MUSIC_INTEGRATION: '1'
           RUN_MEDIA_REFERENCE_INTEGRATION: '1'
           RUN_CMS_INTEGRATION: '1'
+          RUN_SEARCH_INTEGRATION: '1'
+          RUN_USER_ACCOUNTS_INTEGRATION: '1'
           RUN_MEDIA_API_INTEGRATION: '1'
           RUN_MEDIA_REMOVAL_INTEGRATION: '1'
           RUN_MEDIA_INTEGRATION: '1'

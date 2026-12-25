@@ -1,4 +1,4 @@
-// T2.02 header checks: the "Listen live" link and the avatar account menu, in Chromium against a mocked API.
+// T2.02 header checks: the "Live radio" link and the avatar account menu, in Chromium against a mocked API.
 // Run from client/: npm run build -w client, then npx vite preview --port 4173 --strictPort,
 // then node e2e/account.cjs (Playwright installed). ACCOUNT_SHOTS=<folder> also saves header screenshots.
 const { chromium } = require("playwright");
@@ -10,6 +10,7 @@ const SHOTS = process.env.ACCOUNT_SHOTS;
 
 async function open(browser, { width = 1280, role = null, name = "KK Staging Admin", holdSession = false } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
+  await page.clock.setFixedTime(new Date("2026-09-30T12:00:00")); // the longest date
   const calls = { logout: 0 };
   let signedIn = Boolean(role);
   await page.route("**/*", (route) => {
@@ -46,7 +47,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     // Admin at 1280: avatar, panel contents, Escape, outside click, route change.
     {
       const { page, calls } = await open(browser, { role: "admin" });
-      const button = page.getByRole("button", { name: "Account menu for KK Staging Admin", exact: true });
+      const button = page.getByRole("button", { name: "KS, account menu for KK Staging Admin", exact: true });
       await button.waitFor();
       assert.equal(await button.innerText(), "KS");
       assert.equal(await page.getByText("Welcome,").count(), 0);
@@ -68,7 +69,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       await page.keyboard.press("Escape");
       await panel.waitFor({ state: "hidden" });
       assert.equal(await button.getAttribute("aria-expanded"), "false");
-      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Account menu for KK Staging Admin");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "KS, account menu for KK Staging Admin");
 
       await button.click();
       await panel.waitFor();
@@ -96,22 +97,25 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
     // Reader: no Content manager link.
     {
       const { page } = await open(browser, { role: "reader", name: "Test Reader" });
-      const button = page.getByRole("button", { name: "Account menu for Test Reader" });
+      const button = page.getByRole("button", { name: "TR, account menu for Test Reader" });
       await button.click();
       await page.getByText("reader@example.com · Reader", { exact: true }).waitFor();
       assert.equal(await page.getByRole("link", { name: /Content manager/ }).count(), 0);
       await page.close();
     }
 
-    // Logged out: Log in, no avatar; Listen live goes to /radio and is current there.
+    // Logged out: Log in, no avatar; Live radio goes to /radio and is current there.
     for (const width of [1280, 360]) {
       const { page } = await open(browser, { width });
       await page.getByRole("link", { name: "Log in" }).waitFor();
-      assert.equal(await page.getByRole("button", { name: /^Account menu/ }).count(), 0);
-      const listen = page.locator(".site-header").getByRole("link", { name: "Listen live", exact: true });
+      assert.equal(await page.getByRole("button", { name: /account menu/i }).count(), 0);
+      const listen = page.locator(".site-header").getByRole("link", { name: "Live radio", exact: true });
       assert.equal(await listen.getAttribute("href"), "/radio");
-      assert.equal(await listen.innerText(), width === 360 ? "Live" : "Listen live");
+      assert.equal(await listen.innerText(), width === 360 ? "Radio" : "Live radio");
       assert.ok(await noOverflow(page), `no horizontal overflow at ${width}`);
+      await page.getByText("Melbourne").waitFor();
+      const gap = await page.evaluate(() => document.querySelector(".listen-live").getBoundingClientRect().left - document.querySelector(".today").getBoundingClientRect().right);
+      assert.ok(gap >= 4, `room between the date and the radio link at ${width} (${gap})`);
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `t2.02-header-loggedout-${width}.png`) });
       await listen.click();
       await page.waitForURL(`${BASE}/radio`);
@@ -129,7 +133,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
         const live = document.querySelector(".listen-live").getBoundingClientRect();
         return { dateEnd: date.right, liveStart: live.left };
       });
-      assert.ok(right.dateEnd <= right.liveStart, `date and Live do not overlap (${right.dateEnd}, ${right.liveStart})`);
+      assert.ok(right.dateEnd <= right.liveStart, `date and Radio do not overlap (${right.dateEnd}, ${right.liveStart})`);
       await page.close();
     }
 
@@ -138,7 +142,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       const long = "Maximiliana Alexandrina Featherstonehaugh-Worthington Smythe";
       assert.equal(long.length, 60);
       const { page } = await open(browser, { width: 360, role: "admin", name: long });
-      const button = page.getByRole("button", { name: `Account menu for ${long}` });
+      const button = page.getByRole("button", { name: `MA, account menu for ${long}` });
       await button.waitFor();
       assert.equal(await button.innerText(), "MA");
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "t2.02-header-admin-360.png") });
@@ -151,7 +155,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       assert.ok(await noOverflow(page), "no horizontal overflow with the menu open");
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "t2.02-menu-admin-360.png") });
 
-      // Keyboard route change: Shift+Tab to Listen live and Enter, with no pointer event.
+      // Keyboard route change: Shift+Tab to Live radio and Enter, with no pointer event.
       await page.keyboard.press("Escape");
       await button.click();
       await button.focus();
@@ -162,7 +166,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       await page.close();
     }
 
-    console.log("Account menu checks passed: avatar, panel, Escape, outside click, route change, reader, logged out, Listen live, checking session at 360 px, 360 px long name, log out");
+    console.log("Account menu checks passed: avatar, panel, Escape, outside click, route change, reader, logged out, Live radio, checking session at 360 px, 360 px long name, log out");
   } finally {
     await browser.close();
   }

@@ -1,17 +1,19 @@
 const env = require('../config/env')
 const ExternalArticle = require('../models/ExternalArticle')
 const guardian = require('../services/guardianClient')
+const { limitKey } = require('../middleware/rateLimit')
 
 const { toExternalArticleResponse, toExternalArticleDetail } = ExternalArticle
 const { SOURCE } = guardian
 
-// GET /api/external-news?category=&limit= (T2.22)
+// GET /api/external-news?category=&limit=&q=&days= (T2.22, search T2.14)
 // Public and read-only. Serves the stored copies only: the list never calls the provider,
 // so its traffic does not use the daily quota. The body is left out of the list.
 // Items past their expiry are filtered out even if the TTL monitor has not deleted them yet.
 async function listExternalNews(req, res) {
-  const { category, limit } = res.locals.externalNewsQuery
+  const { category, limit, search } = res.locals.externalNewsQuery
   const filter = {
+    ...search,
     expiresAt: { $gt: new Date() },
     category: category ? { $eq: category } : { $in: guardian.CATEGORIES },
   }
@@ -36,16 +38,22 @@ async function listExternalNews(req, res) {
 // Daily budget for articles fetched one at a time, counted per UTC day in this process.
 // shortcut: per-process; with N App Service instances the budget is N times higher. Keep it
 // in MongoDB if the API is ever scaled out.
-const onDemand = { day: '', used: 0 }
+// Each address also gets only a small share, so made-up IDs from one visitor cannot use up
+// everyone's budget. The map holds at most one entry per counted fetch.
+const onDemand = { day: '', used: 0, byAddress: new Map() }
+const ON_DEMAND_PER_ADDRESS = 30
 
-function takeOnDemandFetch(now = new Date()) {
+function takeOnDemandFetch(address, now = new Date()) {
   const day = now.toISOString().slice(0, 10)
   if (onDemand.day !== day) {
     onDemand.day = day
     onDemand.used = 0
+    onDemand.byAddress.clear()
   }
-  if (onDemand.used >= env.externalNewsOnDemandDailyLimit) return false
+  const own = onDemand.byAddress.get(address) ?? 0
+  if (onDemand.used >= env.externalNewsOnDemandDailyLimit || own >= ON_DEMAND_PER_ADDRESS) return false
   onDemand.used += 1
+  onDemand.byAddress.set(address, own + 1)
   return true
 }
 
@@ -57,6 +65,7 @@ const MAX_TIER_REFUSED = 1000
 function resetOnDemandBudget() {
   onDemand.day = ''
   onDemand.used = 0
+  onDemand.byAddress.clear()
   tierRefused.clear()
 }
 
@@ -89,7 +98,7 @@ async function getExternalArticle(req, res) {
     return res.status(403).json(PROVIDER_ONLY)
   }
 
-  if (!env.guardianApiKey || !takeOnDemandFetch(now)) {
+  if (!env.guardianApiKey || !takeOnDemandFetch(limitKey(req), now)) {
     return res.status(503).json(UNAVAILABLE)
   }
 

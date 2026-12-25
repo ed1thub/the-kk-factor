@@ -4,7 +4,7 @@ The KK Factor | BN304 Industry Based Project 2 | Sprint 2
 
 ## Scope
 
-This branch provides authenticated upload, listing and retrieval of private image and audio files, temporary read-only shared access signature (SAS) URLs, and signed images in public published-article responses. `DELETE /api/media/:id` was added in T2.13, after CMS articles (T2.10) and tracks (T2.05) started using the shared transaction guard.
+The API provides authenticated upload, listing and retrieval of private image and audio files, temporary read-only shared access signature (SAS) URLs, and signed images in public published-article responses. `DELETE /api/media/:id` was added in T2.13, after CMS articles (T2.10) and tracks (T2.05) started using the shared transaction guard.
 
 ## Local development (Windows PowerShell)
 
@@ -64,7 +64,7 @@ SAS URLs are bearer credentials: anyone holding a valid URL can read that partic
 
 Azure mode uses a process-local cache of user delegation keys; each key request asks for approximately 60 minutes of remaining validity. Reuse checks the actual returned start and expiry dates and requires coverage of the SAS validity window plus a two-minute expiry margin. Concurrent cache misses share one pending request; failures clear that pending request so a later request can retry. SAS URLs remain individual, read-only and short-lived. Azurite does not use this cache. The cache is not persisted or shared between server instances. The mock tests demonstrate one Azure key request for 20 concurrent URLs; this is not an Azure staging benchmark.
 
-The API uses the shared 300 requests/minute/IP rate limit (T2.15). A 429 includes `Retry-After`. There is no dedicated upload concurrency limit in this implementation; review memory usage and deployment upload limits before broad rollout.
+The API uses the shared 3,000 requests/minute/IP rate limit (T2.15, raised in T1.20). A 429 includes `Retry-After`. There is no dedicated upload concurrency limit in this implementation; review memory usage and deployment upload limits before broad rollout.
 
 ## Integration tests
 
@@ -89,11 +89,11 @@ npm run lint -w server
 
 Since T2.17 (20/12/2026), the CI job runs these suites too, with its own MongoDB and Azurite. Each suite makes its own storage container, so no `media` container has to exist first.
 
-Reported local verification on 12 December 2026 after the latest main merge and caching change: 494 Jest tests passed, 14 skipped, 0 failed (22 passing suites, four skipped); six mocked caching tests passed, and the separate storage suite passed all six tests with `RUN_MEDIA_INTEGRATION=1` (including a real Azurite test). Lint reported zero warnings and errors. Full post-caching integration and Azure staging verification remain pending. The earlier 11 December integration run passed 440 Jest tests, with one skipped Azurite test; that skip has now been identified.
+Reported local verification on 12 December 2026 after the latest main merge and caching change: 494 Jest tests passed, 14 skipped, 0 failed (22 passing suites, four skipped); six mocked caching tests passed, and the separate storage suite passed all six tests with `RUN_MEDIA_INTEGRATION=1` (including a real Azurite test). Lint reported zero warnings and errors. These are the figures of that day. Azure staging was checked on 13/12/2026 ([T2.12 evidence](../../docs/test-evidence/sprint-2/t2.12-media-staging.md)), and CI has run the integration suites since T2.17. The earlier 11 December integration run passed 440 Jest tests, with one skipped Azurite test; that skip has now been identified.
 
 ## Azure staging checklist (for deployment owner)
 
-Proposed configuration using the implemented managed-identity code path; verify it on the actual Azure resources before marking deployment complete.
+Applied on staging on 13/12/2026; what was checked and what was not is in the [T2.12 evidence](../../docs/test-evidence/sprint-2/t2.12-media-staging.md). Kept as the checklist for the next environment (T3.14).
 
 - Enable the App Service system-assigned runtime managed identity (distinct from the deployment identity) and provision a private storage container (no anonymous blob access).
 - Grant that identity only the blob data permissions it needs and permission to obtain a user delegation key at storage-account scope. A straightforward starting point for a dedicated project storage account is Storage Blob Data Contributor at account scope; review narrower role assignments with the deployment owner.
@@ -115,4 +115,4 @@ AZURE_STORAGE_CONTAINER=media
 
 The shared guard in `server/src/services/mediaReferences.js` must be used for new image/audio references. `withMediaReference(mediaId, kind, operation)` acquires the shared write guard on the active Media document inside a MongoDB transaction; the operation must use the same session for its database write. Keep external side effects outside retryable transaction callbacks. Verify the helper interface against the branch source during integration.
 
-Media removal checks Article and Track references and uses a recoverable deletion state. The DELETE route (T2.13) relies on every writer of `Article.image` and `Track.audio` using the guard, so keep new writers on it. If Blob Storage fails during a deletion, the record stays in the `deleting` state and is hidden from the list; sending the same DELETE again finishes it. `Article.image` and `Track.audio` have no index, so each deletion scans both collections; add indexes if they grow large. Confirm the staging transaction configuration, upload resource limits and real MP3 handling as part of review. This guide does not claim completion of T2.10, T2.05 or cloud deployment.
+Media removal checks Article and Track references and uses a recoverable deletion state. The DELETE route (T2.13) relies on every writer of `Article.image` and `Track.audio` using the guard, so keep new writers on it. If Blob Storage fails during a deletion, the record stays in the `deleting` state. The media library still lists it, marked `deleting: true` (T1.20), so pressing Delete again finishes it; the cover picker leaves it out and it cannot be used in an article or a track. `Article.image` and `Track.audio` have no index, so each deletion scans both collections; add indexes if they grow large. Confirm the staging transaction configuration, upload resource limits and real MP3 handling as part of review. T2.10 and T2.05 are merged and use the guard.

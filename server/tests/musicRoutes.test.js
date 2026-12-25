@@ -22,6 +22,7 @@ function login(role) {
 }
 beforeEach(() => {
   jest.spyOn(RefreshSession, 'exists').mockResolvedValue({ _id: sessionId })
+  jest.spyOn(Playlist, 'countDocuments').mockResolvedValue(0)
 })
 afterEach(() => jest.restoreAllMocks())
 
@@ -30,6 +31,21 @@ test('public track catalogue is accessible', async () => {
     sort: () => ({ limit: () => ({ lean: async () => [] }) }),
   })
   expect((await request(app).get('/api/tracks')).status).toBe(200)
+})
+test('the track list reads its media in one query and keeps the order (T1.20)', async () => {
+  const Media = require('../src/models/Media')
+  const storage = require('../src/services/blobStorage')
+  const id = n => String(n).padStart(24, '0')
+  const tracks = Array.from({ length: 7 }, (_, n) => ({ _id: id(n), title: 'T' + n, audio: id(n + 50), licence: {} }))
+  jest.spyOn(Track, 'find').mockReturnValue({ sort: () => ({ limit: () => ({ lean: async () => tracks }) }) })
+  // The media of track 3 is gone.
+  const lookup = jest.spyOn(Media, 'find').mockReturnValue({
+    lean: async () => tracks.filter((_, n) => n !== 3).reverse().map(track => ({ _id: track.audio, blobName: 'blob-' + track.title })),
+  })
+  jest.spyOn(storage, 'generateReadUrl').mockImplementation(async name => 'https://example.com/' + name)
+  const res = await request(app).get('/api/tracks')
+  expect(lookup).toHaveBeenCalledTimes(1)
+  expect(res.body.map(track => track.audioUrl)).toEqual(tracks.map((track, n) => n === 3 ? null : 'https://example.com/blob-' + track.title))
 })
 test('anonymous playlist access is denied', async () => {
   expect((await request(app).get('/api/playlists')).status).toBe(401)
@@ -83,6 +99,15 @@ test('playlist creation assigns owner on server', async () => {
   expect(res.body).toEqual({ id: itemId, name: 'Test', tracks: [] })
 })
 
+test.each([[99, 201], [100, 409]])('a reader with %i playlists gets %i for a new one', async (count, status) => {
+  const cookie = login('reader')
+  Playlist.countDocuments.mockResolvedValue(count)
+  const create = jest.spyOn(Playlist, 'create').mockResolvedValue({ _id: itemId, name: 'Test', tracks: [] })
+  const res = await request(app).post('/api/playlists').set('Cookie', cookie).set('Origin', origin).send({ name: 'Test' })
+  expect(res.status).toBe(status)
+  expect(Playlist.countDocuments).toHaveBeenCalledWith({ owner: userId })
+  expect(create).toHaveBeenCalledTimes(status === 201 ? 1 : 0)
+})
 test('playlist reference lock and insert share a transaction session', async () => {
   const cookie = login('reader')
   const session = {}
@@ -125,7 +150,7 @@ test('track creation uses shared media transaction and returns a signed URL', as
   const data = { title: 'Test', artist: 'Test', audio: itemId, licence: { name: 'CC BY', sourceUrl: 'https://example.com/licence', attribution: 'Test' } }
   const guard = jest.spyOn(references, 'withMediaReference').mockImplementation((id, kind, fn) => fn(session))
   const create = jest.spyOn(Track, 'create').mockResolvedValue([{ ...data, _id: itemId }])
-  jest.spyOn(Media, 'findOne').mockReturnValue({ lean: async () => ({ blobName: 'test-blob' }) })
+  jest.spyOn(Media, 'find').mockReturnValue({ lean: async () => [{ _id: itemId, blobName: 'test-blob' }] })
   jest.spyOn(storage, 'generateReadUrl').mockResolvedValue('https://example.com/audio?test=1')
   const res = await request(app).post('/api/tracks').set('Cookie', cookie).set('Origin', origin).send(data)
   expect(res.status).toBe(201)
@@ -142,7 +167,7 @@ test('track audio update uses the same transaction session', async () => {
   const session = {}
   const guard = jest.spyOn(references, 'withMediaReference').mockImplementation((id, kind, fn) => fn(session))
   const update = jest.spyOn(Track, 'findByIdAndUpdate').mockResolvedValue({ _id: itemId, audio: itemId, licence: {} })
-  jest.spyOn(Media, 'findOne').mockReturnValue({ lean: async () => null })
+  jest.spyOn(Media, 'find').mockReturnValue({ lean: async () => [] })
   const res = await request(app).patch('/api/tracks/' + itemId).set('Cookie', cookie).set('Origin', origin).send({ audio: itemId })
   expect(res.status).toBe(200)
   expect(guard).toHaveBeenCalledWith(itemId, 'audio', expect.any(Function))
@@ -162,7 +187,7 @@ test('track response does not expose storage metadata when signing fails', async
   const Media = require('../src/models/Media')
   const storage = require('../src/services/blobStorage')
   jest.spyOn(Track, 'findById').mockReturnValue({ lean: async () => ({ _id: itemId, audio: itemId, licence: {}, title: 'Test' }) })
-  jest.spyOn(Media, 'findOne').mockReturnValue({ lean: async () => ({ blobName: 'private-blob' }) })
+  jest.spyOn(Media, 'find').mockReturnValue({ lean: async () => [{ _id: itemId, blobName: 'private-blob' }] })
   jest.spyOn(storage, 'generateReadUrl').mockRejectedValue(Object.assign(new Error('Unavailable'), { status: 503 }))
   const res = await request(app).get('/api/tracks/' + itemId)
   expect(res.status).toBe(200)

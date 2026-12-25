@@ -28,10 +28,10 @@ test("listArticles sends search text encoded, and leaves out an empty search", a
 test("a new article is created, an existing one is updated", async () => {
   const calls = fakeFetch(200, { id: ID });
   await saveArticle(undefined, { title: "A" });
-  await saveArticle(ID, { title: "B" });
+  await saveArticle({ id: ID, updatedAt: "2026-12-23T00:00:00.000Z" }, { title: "B" });
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url, body]), [
     ["POST", "/api/admin/articles", '{"title":"A"}'],
-    ["PATCH", `/api/admin/articles/${ID}`, '{"title":"B"}'],
+    ["PATCH", `/api/admin/articles/${ID}`, '{"title":"B","updatedAt":"2026-12-23T00:00:00.000Z"}'],
   ]);
   assert.equal(calls[0].headers["Content-Type"], "application/json");
 });
@@ -46,10 +46,10 @@ test("publish and unpublish use their own addresses", async () => {
 test("a failed save explains what to do", async () => {
   for (const [status, message] of [[400, /not accepted/], [401, /another browser tab/], [409, /someone else/], [413, /too long/], [500, /try again/]]) {
     fakeFetch(status);
-    await assert.rejects(saveArticle(ID, {}), message);
+    await assert.rejects(saveArticle({ id: ID }, {}), message);
   }
   globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
-  await assert.rejects(saveArticle(ID, {}), /try again/);
+  await assert.rejects(saveArticle({ id: ID }, {}), /try again/);
 });
 
 test("toForm maps the API article, keeps plain-text paragraphs and strips unsafe HTML", () => {

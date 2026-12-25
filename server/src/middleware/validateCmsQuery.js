@@ -1,3 +1,6 @@
+const httpError = require('../utils/httpError')
+const { isObjectId, readPositiveInteger } = require('../utils/listQuery')
+
 const ALLOWED_QUERY_FIELDS = [
   'status',
   'category',
@@ -13,28 +16,11 @@ const ALLOWED_STATUSES = [
   'unpublished',
 ]
 
-function validationError(message) {
-  const error = new Error(message)
-  error.status = 400
-  return error
-}
-
 function parsePositiveInteger(value, field, defaultValue, maximum) {
-  if (value === undefined) {
-    return defaultValue
-  }
+  const parsed = readPositiveInteger(value, defaultValue)
 
-  if (
-    typeof value !== 'string' ||
-    !/^[1-9][0-9]*$/.test(value)
-  ) {
-    throw validationError(`Invalid ${field}`)
-  }
-
-  const parsed = Number(value)
-
-  if (!Number.isSafeInteger(parsed) || parsed > maximum) {
-    throw validationError(`Invalid ${field}`)
+  if (parsed === null || parsed > maximum) {
+    throw httpError(400, `Invalid ${field}`)
   }
 
   return parsed
@@ -43,7 +29,7 @@ function parsePositiveInteger(value, field, defaultValue, maximum) {
 function validateCmsQuery(query = {}) {
   for (const key of Object.keys(query)) {
     if (!ALLOWED_QUERY_FIELDS.includes(key)) {
-      throw validationError(`Unknown query field: ${key}`)
+      throw httpError(400, `Unknown query field: ${key}`)
     }
   }
 
@@ -57,7 +43,7 @@ function validateCmsQuery(query = {}) {
       typeof query.status !== 'string' ||
       !ALLOWED_STATUSES.includes(query.status)
     ) {
-      throw validationError('Invalid article status')
+      throw httpError(400, 'Invalid article status')
     }
 
     validated.status = query.status
@@ -65,10 +51,9 @@ function validateCmsQuery(query = {}) {
 
   if (query.category !== undefined) {
     if (
-      typeof query.category !== 'string' ||
-      !/^[a-fA-F0-9]{24}$/.test(query.category)
+      !isObjectId(query.category)
     ) {
-      throw validationError('Invalid category ID')
+      throw httpError(400, 'Invalid category ID')
     }
 
     validated.category = query.category
@@ -84,7 +69,7 @@ function validateCmsQuery(query = {}) {
         return code <= 31 || code === 127
    })
     ) {
-      throw validationError('Invalid search')
+      throw httpError(400, 'Invalid search')
     }
 
     validated.search = query.search.trim()

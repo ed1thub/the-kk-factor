@@ -2,7 +2,6 @@ const { Router } = require('express')
 
 const authenticate = require('../middleware/authenticate')
 const authorize = require('../middleware/authorize')
-const validateOrigin = require('../middleware/validateOrigin')
 
 const uploadMedia = require('../middleware/uploadMedia')
 const { validateMedia } = require('../middleware/validateMedia')
@@ -45,7 +44,6 @@ router.get(
 // POST /api/media
 router.post(
   '/',
-  validateOrigin,
   uploadMedia,
   validateMedia,
   createMedia,
@@ -54,7 +52,6 @@ router.post(
 // DELETE /api/media/:id
 router.delete(
   '/:id',
-  validateOrigin,
   validateMediaId,
   deleteMedia,
 )

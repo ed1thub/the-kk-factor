@@ -359,16 +359,19 @@ async function run() {
     const deletingListing = await getMediaRequest()
 
     assert.equal(deletingListing.status, 200)
-    assert.equal(deletingListing.body.media.length, 0)
+    assert.deepEqual(
+      deletingListing.body.media.map((item) => item.deleting),
+      [true],
+    )
 
     assert.deepEqual(deletingListing.body.pagination, {
       page: 1,
       limit: 10,
-      total: 0,
-      totalPages: 0,
+      total: 1,
+      totalPages: 1,
     })
 
-    console.log('PASS: Deleting media excluded from library')
+    console.log('PASS: Unfinished deletion listed and marked (T1.20)')
 
     stage = 'Deleting media detail protection'
 
@@ -385,7 +388,7 @@ async function run() {
 
     console.log('PASS: Deleting media detail rejected')
 
-    stage = 'Deleting media search protection'
+    stage = 'Unfinished deletion in search'
 
     const deletingSearch = await getMediaRequest()
       .query({
@@ -394,10 +397,10 @@ async function run() {
       })
 
     assert.equal(deletingSearch.status, 200)
-    assert.equal(deletingSearch.body.media.length, 0)
-    assert.equal(deletingSearch.body.pagination.total, 0)
+    assert.equal(deletingSearch.body.media[0].deleting, true)
+    assert.equal(deletingSearch.body.pagination.total, 1)
 
-    console.log('PASS: Deleting media excluded from search')
+    console.log('PASS: Unfinished deletion found by search')
 
     stage = 'Legacy media compatibility'
 
