@@ -97,7 +97,16 @@ jobs:
                             .replace(/https?:\/\/\S+/g, '[url]')
                             .replace(/[A-Za-z0-9_-]{32,}/g, '[long-id]').slice(0, 140)))
                       })),
-                      incomplete: result.incomplete.map(x => ({id:x.id,impact:x.impact,nodes:x.nodes.length}))
+                      incomplete: result.incomplete.map(x => ({id:x.id,impact:x.impact,nodes:x.nodes.length})),
+                      // For manual review: structural selector, colours and axe's reason, no text or markup.
+                      contrastReview: (result.incomplete.find(x => x.id === 'color-contrast')?.nodes ?? []).map(n => {
+                        const d = (n.any[0] && n.any[0].data) || {};
+                        return {
+                          target: n.target.map(t => String(t).replace(/\[[^\]]+\]/g, '[attribute]').slice(0, 140)).join(' '),
+                          fg: d.fgColor ?? null, bg: d.bgColor ?? null, ratio: d.contrastRatio ?? null,
+                          fontSize: d.fontSize ?? null, fontWeight: d.fontWeight ?? null, reason: d.messageKey ?? null
+                        };
+                      })
                     };
                   }, tags);
                   const layout = await page.evaluate(() => ({
