@@ -54,7 +54,8 @@ jobs:
                   { name: 'Home', path: '/', heading: 'LATEST NEWS' },
                   { name: 'Business', path: '/category/business', heading: 'Business' },
                   { name: 'CMS (signed out)', path: '/admin', heading: 'Login required' },
-                  { name: 'Radio', path: '/radio', heading: 'Listen to the world.' }
+                  { name: 'Radio', path: '/radio', heading: 'Listen to the world.' },
+                  { name: 'Music', path: '/music', heading: 'The listening room.' }
                 ]) {
                   const response = await page.goto(base + target.path, { waitUntil: 'domcontentloaded', timeout: 20000 });
                   assert.equal(response.status(), 200);
@@ -69,6 +70,15 @@ jobs:
                       stations: await page.locator('.station-tile').count(),
                       defaultAustralia: true,
                       directoryError: await page.locator('.radio-note[role="alert"]').count() > 0
+                    });
+                  }
+                  if (target.path === '/music') {
+                    // Signed out: the queue of licensed demo tracks and the player, no playlist writes.
+                    await page.locator('.music-player').waitFor({ timeout: 20000 });
+                    report({ kind: 'music-catalogue', width,
+                      player: await page.locator('.music-player').count(),
+                      queueItems: await page.locator('.music-pick').count(),
+                      unavailable: await page.locator('.radio-note[role="alert"]').count() > 0
                     });
                   }
                   await page.evaluate(() => document.fonts.ready);
@@ -87,7 +97,16 @@ jobs:
                             .replace(/https?:\/\/\S+/g, '[url]')
                             .replace(/[A-Za-z0-9_-]{32,}/g, '[long-id]').slice(0, 140)))
                       })),
-                      incomplete: result.incomplete.map(x => ({id:x.id,impact:x.impact,nodes:x.nodes.length}))
+                      incomplete: result.incomplete.map(x => ({id:x.id,impact:x.impact,nodes:x.nodes.length})),
+                      // For manual review: structural selector, colours and axe's reason, no text or markup.
+                      contrastReview: (result.incomplete.find(x => x.id === 'color-contrast')?.nodes ?? []).map(n => {
+                        const d = (n.any[0] && n.any[0].data) || {};
+                        return {
+                          target: n.target.map(t => String(t).replace(/\[[^\]]+\]/g, '[attribute]').slice(0, 140)).join(' '),
+                          fg: d.fgColor ?? null, bg: d.bgColor ?? null, ratio: d.contrastRatio ?? null,
+                          fontSize: d.fontSize ?? null, fontWeight: d.fontWeight ?? null, reason: d.messageKey ?? null
+                        };
+                      })
                     };
                   }, tags);
                   const layout = await page.evaluate(() => ({
@@ -118,8 +137,25 @@ jobs:
                       report({ kind: 'radio-playback', width, state });
                     } else report({ kind: 'radio-playback', width, state: 'blocked: no featured playable station' });
                   }
+                  if (target.path === '/music' && width === 1280) {
+                    // One short playback attempt of the first demo track. No audio address is recorded.
+                    let state = 'not confirmed within 12 seconds';
+                    try {
+                      await page.locator('.music-player').getByRole('button', { name: 'Play', exact: true }).click({ timeout: 5000 });
+                      await page.waitForFunction(() => [...document.querySelectorAll('audio')]
+                        .some(a => !a.paused && a.currentTime > 0.1), null, { timeout: 12000 });
+                      state = 'audio advanced';
+                      await page.locator('.music-player').getByRole('button', { name: 'Pause', exact: true }).click({ timeout: 5000 });
+                      state = await page.evaluate(() => [...document.querySelectorAll('audio')].every(a => a.paused))
+                        ? 'audio advanced and pause verified' : 'audio advanced; pause not confirmed';
+                    } catch (error) {
+                      report({ kind: 'music-playback-observation', errorName: error.name });
+                    }
+                    report({ kind: 'music-playback', width, state });
+                  }
                   if (target.path === '/') {
-                    for (const section of ['radio', 'music']) {
+                    // The music panel left the home page in #132; music is scanned on /music instead.
+                    for (const section of ['radio']) {
                       const state = await page.locator('#' + section).count()
                         ? ((await page.locator('#' + section).innerText()).toLowerCase().includes('coming soon')
                           ? 'placeholder; interaction blocked' : 'present; requires functional player check')
