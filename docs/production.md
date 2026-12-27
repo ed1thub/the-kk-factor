@@ -2,7 +2,7 @@
 
 Task T3.14 (US-14). This document says how the production environment is set up and released. It contains no secrets: passwords, keys and connection strings live only in Azure App Service settings and in the GitHub `production` environment.
 
-**Status (27/12/2026):** the Azure resources exist, but nothing is deployed and the API app is stopped until the first release. The database, the secrets and the GitHub environment are still to do. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md).
+**Status (27/12/2026):** the Azure resources exist, but nothing is deployed and the API app is stopped until the first release. The database cluster and its access list exist; the database user, the connection string, the Guardian key and the GitHub environment are still to do. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md).
 
 | Resource | Name |
 | --- | --- |
@@ -11,6 +11,7 @@ Task T3.14 (US-14). This document says how the production environment is set up 
 | Static web app | `swa-kkfactor-prd`, https://gray-field-08d19d800.4.azurestaticapps.net |
 | Storage account | `stkkfactorprd26457`, private container `media` |
 | Deployment identity | `id-kkfactor-deploy-prd` |
+| Database | Atlas project and cluster `kkfactor-production` (free, AWS Sydney), database `kkfactor` |
 
 ## 1. Design
 
