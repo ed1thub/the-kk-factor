@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import ThemeToggle from "./ThemeToggle";
 import AccountMenu from "./AccountMenu";
 import Menu from "./Menu";
 import WeatherWidget from "./WeatherWidget";
@@ -26,6 +27,9 @@ export default function Header() {
     <header className="site-header">
       <div className="utility-bar">
         <WeatherWidget />
+
+        <ThemeToggle />
+      
 
         <span className="today">
           <span className="today-weekday">{today.toLocaleDateString("en-AU", { weekday: "long" })}</span>{" "}
