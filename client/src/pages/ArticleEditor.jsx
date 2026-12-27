@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import LeaveGuard from "../components/LeaveGuard";
 import MediaUpload from "../components/MediaUpload";
 import RichTextEditor from "../components/RichTextEditor";
 import Toast from "../components/Toast";
@@ -8,23 +9,6 @@ import { articleBodyHtml } from "../lib/articleHtml";
 import { changedFields, CONTENT_LIMIT, EMPTY_FORM, getArticle, saveArticle, setPublished, toForm } from "../lib/articles";
 import { listImages } from "../lib/media";
 import { getCategories } from "../lib/news";
-
-// Asks before unsaved text is lost. The dialog is the browser's own, so Escape and keyboard
-// focus already work; closing it any way other than Leave keeps the reader on the page.
-function LeaveDialog({ blocker }) {
-  const dialog = useRef(null);
-  useEffect(() => { dialog.current.showModal(); }, []);
-  return (
-    <dialog ref={dialog} className="cms-dialog" aria-labelledby="leave-title" onClose={() => blocker.reset()}>
-      <h2 id="leave-title">Leave without saving?</h2>
-      <p>Your unsaved changes will be lost.</p>
-      <div className="cms-actions">
-        <button type="button" onClick={() => dialog.current.close()}>Keep editing</button>
-        <button type="button" onClick={() => blocker.proceed()}>Leave</button>
-      </div>
-    </dialog>
-  );
-}
 
 // CMS article editor (T2.11), for /admin/edit and /admin/edit/:id. AdminShell only renders it for
 // Admins and Editors; the API checks the role and cleans the HTML again on every request.
@@ -84,19 +68,6 @@ export default function ArticleEditor() {
   useEffect(() => {
     if (previewing) preview.current.focus();
   }, [previewing]);
-
-  // Reload and closing the tab: only the browser can ask here.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-
-  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    dirty
-    && nextLocation.pathname !== currentLocation.pathname
-    && nextLocation.pathname !== `/admin/edit/${created.current}`);
 
   function set(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -247,7 +218,7 @@ export default function ArticleEditor() {
         </section>
       )}
       {toast && <Toast key={toast.id} onDone={() => setToast(null)}>{toast.text}</Toast>}
-      {blocker.state === "blocked" && <LeaveDialog blocker={blocker} />}
+      <LeaveGuard dirty={dirty} allow={(pathname) => pathname === `/admin/edit/${created.current}`} />
     </section>
   );
 }

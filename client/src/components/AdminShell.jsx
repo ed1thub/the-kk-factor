@@ -19,6 +19,7 @@ export default function AdminShell() {
           <NavLink to="/admin/articles">Articles</NavLink>
           <NavLink to="/admin/edit" end>New article</NavLink>
           <NavLink to="/admin/media">Media library</NavLink>
+          <NavLink to="/admin/live">Live updates</NavLink>
           {user.role === "admin" && <NavLink to="/admin/users">Users</NavLink>}
           <Link to="/">Back to website</Link>
         </nav>
@@ -32,11 +33,12 @@ export default function AdminShell() {
 
 export function AdminDashboard() {
   const { user } = useAuth();
-  return <section><h1>Dashboard</h1><p>Manage articles and media.</p>
+  return <section><h1>Dashboard</h1><p>Manage articles, media and live updates.</p>
     <div className="cms-tiles">
       <Link to="/admin/articles">Articles</Link>
       <Link to="/admin/edit">New article</Link>
       <Link to="/admin/media">Media library</Link>
+      <Link to="/admin/live">Live updates</Link>
       {user.role === "admin" && <Link to="/admin/users">Users</Link>}
     </div>
     <h2>Recent drafts</h2><p>Article data will be connected in the CMS integration task.</p>

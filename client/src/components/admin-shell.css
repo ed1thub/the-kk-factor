@@ -79,6 +79,14 @@
 .cms-tabs button { min-height: 44px; padding: 8px 20px; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
 .cms-tabs button[aria-selected="true"] { border-bottom-color: var(--ink); font-weight: 700; }
 
+/* Live updates (T3.28) */
+.cms-details { max-width: 700px; margin: 16px 0; padding: 0 12px; border: 1px solid #999; }
+.cms-details[open] { padding-bottom: 12px; }
+.cms-details summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
+.cms-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cms-filter select { min-height: 44px; padding: 8px 12px; border: 1px solid #767676; border-radius: 0; background: white; color: inherit; font: inherit; }
+.cms-article-list .cms-update p { margin: 8px 0 0; font-size: 16px; }
+
 /* Confirmation pop-up (T2.27). At the top, so a phone keyboard never covers it; clicks go through it. */
 .cms-toast { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 40; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 12px 20px 12px 14px; border-radius: 12px; background: var(--ink); color: white; box-shadow: 0 8px 24px rgb(0 0 0 / .25); overflow-wrap: anywhere; pointer-events: none; transform: translateX(-50%); animation: cms-toast 4s both; }
 .cms-toast svg { flex: none; }
