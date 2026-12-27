@@ -1779,3 +1779,141 @@ body::before {
     transition: none;
   }
 }
+  }
+}
+
+/* Dark mode */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #191919;
+  --ink: #e8e5dd;
+  --muted: #b5b1a9;
+  --rule: #50504c;
+  --accent: #f4c542;
+}
+
+/* Theme toggle */
+
+.header-search {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  width: min(220px, 100%);
+}
+
+.header-search input {
+  min-width: 0;
+}
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 180ms var(--ease-out);
+}
+
+.theme-toggle:hover {
+  background: rgb(128 128 128 / 15%);
+}
+
+/* Dark surfaces */
+
+[data-theme="dark"] .image-frame,
+[data-theme="dark"] .image-placeholder {
+  background: #292929;
+}
+
+[data-theme="dark"] .image-placeholder {
+  color: var(--muted);
+}
+
+[data-theme="dark"] .account-avatar {
+  color: var(--paper);
+}
+
+[data-theme="dark"] .account-panel {
+  background: #242424;
+  border-color: var(--rule);
+}
+
+[data-theme="dark"] .account-rule {
+  background: var(--rule);
+}
+
+[data-theme="dark"] .account-item:hover {
+  background: #353535;
+}
+
+[data-theme="dark"] .breaking-label {
+  color: #ff777d;
+}
+
+[data-theme="dark"] .header-search input::placeholder {
+  color: var(--muted);
+}
+
+[data-theme="dark"] .radio-panel {
+  border: 1px solid var(--rule);
+}
+
+/* Theme toggle positioning */
+
+.utility-bar {
+  position: relative;
+}
+
+.utility-bar > .theme-toggle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+@media (max-width: 650px) {
+  .header-search {
+    width: min(200px, 55vw);
+    gap: 8px;
+  }
+
+  .utility-bar > .theme-toggle {
+    position: static;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle {
+    transition: none;
+  }
+}
+
+/* Theme transition */
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="dark"] body {
+    animation: theme-dark-in 450ms ease-out;
+  }
+
+  html[data-theme="light"] body {
+    animation: theme-light-in 450ms ease-out;
+  }
+
+  @keyframes theme-dark-in {
+    from { opacity: .35; }
+    to { opacity: 1; }
+  }
+
+  @keyframes theme-light-in {
+    from { opacity: .35; }
+    to { opacity: 1; }
+  }
+}

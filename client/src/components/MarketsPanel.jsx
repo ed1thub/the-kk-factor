@@ -8,13 +8,15 @@ import "../markets.css";
 const TABS = [...Object.keys(INDEX_TABS), "FX", "RATES"];
 
 // Indexes: TradingView's own widget in a frame.
-function IndexTab({ tab, shown, onLoad }) {
+function IndexTab({ tab, shown, onLoad, dark }) {
+  console.log("Market theme:", tab, dark, widgetUrl(tab, dark));
   return (
     <div className={`markets-index${shown ? "" : " is-hidden"}`}>
       <iframe
         className="markets-widget"
         title={`${tab} market indexes from TradingView`}
-        src={widgetUrl(tab)}
+        key={`${tab}-${dark}`}
+        src={widgetUrl(tab, dark)}
         loading="lazy"
         referrerPolicy="origin"
         onLoad={onLoad}
@@ -131,6 +133,29 @@ export default function MarketsPanel() {
   const [tab, setTab] = useState(TABS[0]);
   // A widget needs over a second to start. Once the first one has loaded, the others load behind it and stay.
   const [loadAll, setLoadAll] = useState(false);
+const [dark, setDark] = useState(
+  () => localStorage.getItem("kk-theme") === "dark"
+);
+
+useEffect(() => {
+  const root = document.documentElement;
+
+  const syncTheme = () => {
+    console.log("Theme detected:", root.dataset.theme);
+    setDark(root.dataset.theme === "dark");
+  };
+
+  const observer = new MutationObserver(syncTheme);
+
+  observer.observe(root, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+
+  syncTheme();
+
+  return () => observer.disconnect();
+}, []);
 
   function onKeyDown(event) {
     const at = TABS.indexOf(tab);
@@ -167,7 +192,7 @@ export default function MarketsPanel() {
       </div>
       <div className="markets-body" id="markets-tabpanel" role="tabpanel" aria-labelledby={`markets-tab-${tab}`}>
         {Object.keys(INDEX_TABS).filter((name) => loadAll || name === tab).map((name) => (
-          <IndexTab key={name} tab={name} shown={name === tab} onLoad={() => setLoadAll(true)} />
+          <IndexTab key={name} tab={name} shown={name === tab} onLoad={() => setLoadAll(true)} dark={dark} />
         ))}
         {/* The key starts each tab fresh, so one tab never shows another tab's figures. */}
         {!INDEX_TABS[tab] && <DailyTab key={tab} group={tab.toLowerCase()} />}
