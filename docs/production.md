@@ -2,7 +2,7 @@
 
 Task T3.14 (US-14). This document says how the production environment is set up and released. It contains no secrets: passwords, keys and connection strings live only in Azure App Service settings and in the GitHub `production` environment.
 
-**Status (27/12/2026):** the first release (`a79a35f`) is live. A few checks are still to do. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md).
+**Status (27/12/2026):** the first release (`a79a35f`) is live. The checks in Section 6 pass. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md).
 
 | Resource | Name |
 | --- | --- |
@@ -32,6 +32,7 @@ Production has the same structure as staging ([staging.md](staging.md), Section 
 - Scaling the plan up or out affects both apps.
 - Keep the API app stopped while it has no code. An app that cannot start keeps restarting and takes processor time from staging ([evidence](test-evidence/sprint-3/t3.14-production.md), Section 3).
 - Do not release to production while a staging deployment is running.
+- A release keeps the processor of the plan busy for about 10 minutes, so do not release shortly before or during UAT or a demonstration.
 - The plan is in `rg-kkfactor-staging`. Deleting that resource group would take the production API down.
 
 **Address.** Production uses the default HTTPS address of the static web app.
@@ -169,12 +170,12 @@ az identity show -g $RG -n $ID --query "{client:clientId, tenant:tenantId}" -o t
 | Direct HTTPS request to the API | 401, except `/api/radio/stream/*` | Pass |
 | Anonymous read and list of the media container | Refused | Pass |
 | Security headers on the site | Same as staging | Pass |
-| Register, log in, log out | Works; cookies are httpOnly and Secure | Partly: see evidence |
+| Register, log in, log out | Works; cookies are httpOnly and Secure | Pass |
 | Six failed logins | 429 on the sixth | Pass |
 | Reader on an Admin API | 403 | Pass |
 | Article published in the CMS, image upload | Visible on the site | Pass |
 | Radio station through the proxy, for more than 45 seconds | Keeps playing | Pass (60 s) |
-| Home, radio, music and CMS at 360, 768 and 1280 px | No layout errors | Partly: see evidence |
+| Home, radio, music and CMS at 360, 768 and 1280 px | No layout errors | Pass; CMS below desktop width by automated checks (see evidence) |
 
 ## 7. Cost
 
