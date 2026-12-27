@@ -6,11 +6,11 @@ The ER diagram is `data-model-erd.png`, exported from `data-model-erd.drawio`. T
 
 ![Entity relationship diagram](data-model-erd.png)
 
-**Note (23/12/2026, T1.20 audit).** `data-model-erd.png` was exported on 23/12/2026 from the updated `data-model-erd.drawio`.
+**Note (28/12/2026, T3.24 audit).** `data-model-erd.png` was made on 28/12/2026 from the updated `data-model-erd.drawio`.
 
 *Figure 1: Entity relationship diagram of The KK Factor (source: created by the team).*
 
-Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalArticle (T2.22) or the Station fields added in T2.01 and Media lifecycle fields added in T2.12; the tables in Section 3 are the current model until the diagram is redrawn.
+Figure 1 shows all 15 entities: the 13 modelled in T1.06, ExternalArticle (T2.22) and UserChange (T2.28). It lists the main fields only. The tables in Section 3 are complete, for example with the editorial history of an article, the kept author names and the media lifecycle fields.
 
 ## 1. Design rules
 
@@ -236,7 +236,7 @@ descending for stable pagination.
 
 #### Implementation status
 
-All eight protected CMS HTTP operations are implemented in T2.10
+The seven protected CMS article operations are implemented in T2.10
 and verified through real MongoDB integration tests.
 
 | Method | Endpoint | Allowed roles |

@@ -22,7 +22,7 @@ const artist = 'Kevin MacLeod'
 const licenceName = 'CC BY 4.0'
 
 async function main() {
-  const base = new URL(process.env.DEMO_API_ORIGIN || 'http://localhost:3000')
+  const base = new URL(process.env.DEMO_API_ORIGIN || 'http://localhost:4000')
   const local = ['localhost', '127.0.0.1'].includes(base.hostname)
   if (base.username || base.password || base.pathname !== '/' || base.search || base.hash ||
       (!local && (base.protocol !== 'https:' || process.env.DEMO_ALLOW_REMOTE !== '1'))) {

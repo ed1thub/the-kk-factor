@@ -70,4 +70,8 @@ Mongoose schemas for The KK Factor API.
 
 `Playlist.js` (T2.05): a Reader's own playlists, as a list of tracks.
 
+`UserChange.js` (T2.28): a record of each change an Admin makes to an account.
+
+`LiveStory.js` and `LiveUpdate.js` (T3.01): a developing story, and the short updates posted to it.
+
 Every model, implemented or planned, is specified in [docs/architecture/data-model.md](../../../docs/architecture/data-model.md) (T1.06). Each task builds the models it needs from there.

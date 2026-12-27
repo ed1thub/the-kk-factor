@@ -37,5 +37,7 @@ authentication cookies and protect user sessions.
   - Relays HTTP-only stations over HTTPS (T2.03) and reads the current song title (T2.02).
 - `cmsController.js` and `cmsWriteController.js` (T2.10): CMS article list, detail, create, edit, publish, unpublish and delete.
 - `mediaController.js` (T2.12, T2.13): media upload, list, detail and delete.
+- `userController.js` (T2.28): list accounts, change roles, suspend and delete, for Admins.
+- `liveController.js` (T3.01): live stories and their updates, public reading and CMS writing.
 
-Tracks and playlists (`musicRoutes.js`, T2.05) and weather (`weatherRoutes.js`, T2.25) keep their handlers in the route files.
+Tracks and playlists (`musicRoutes.js`, T2.05), weather (`weatherRoutes.js`, T2.25) and markets (`marketRoutes.js`, T2.24) keep their handlers in the route files.

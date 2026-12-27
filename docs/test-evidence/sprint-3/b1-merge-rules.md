@@ -33,3 +33,4 @@ Every merge made without a prior approval is added here.
 | #166 | 27/12/2026 | Documentation only (T3.14 evidence); no reviewer available during the holidays; merged by the team lead. All required checks had passed; review requested from Anas Delowar | Open |
 | #167 | 27/12/2026 | Live updates API (T3.01); no reviewer available during the holidays; merged by the team lead. All required checks had passed; review requested from raghav235119, Shryzen and Anas Delowar | Open |
 | #168 | 28/12/2026 | CMS screen for live updates (T3.28); merged by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
+| #169 | 28/12/2026 | Admin guide (T3.16), documentation only; merged by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |

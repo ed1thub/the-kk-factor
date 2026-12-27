@@ -40,7 +40,7 @@ After five wrong passwords, logging in with that email address is blocked for 15
 
 To log out, go back to the website, select your initials, then **Log out**. Always do this on a shared computer.
 
-The **Recent drafts** and **Scheduled articles** parts of the dashboard are not connected yet. Find drafts under **Articles**.
+**Recent drafts** on the dashboard lists the five drafts that were changed last. Select one to open it. All other articles are under **Articles**.
 
 ## 3. Articles
 

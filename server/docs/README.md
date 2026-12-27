@@ -4,7 +4,7 @@ The OpenAPI 3.0.3 specification is available in
 [openapi.yaml](./openapi.yaml).
 
 This specification defines the API contract for The KK Factor online news
-portal (T1.22), extended as Sprint 2 endpoints are implemented.
+portal (T1.22), extended as later endpoints are implemented.
 
 ## API coverage
 
@@ -22,7 +22,9 @@ portal (T1.22), extended as Sprint 2 endpoints are implemented.
 - CMS article management (T2.10)
 - Tracks and playlists (T2.05)
 - Radio stations, stream proxy and now-playing titles (T2.01, T2.03, T2.02)
-- External news (T2.22) and weather (T2.25)
+- External news (T2.22), weather (T2.25) and market figures (T2.24)
+- User accounts, roles and suspension (T2.28)
+- Live stories and updates (T3.01)
 
 ## Implementation status
 
@@ -50,6 +52,9 @@ portal (T1.22), extended as Sprint 2 endpoints are implemented.
 | POST /api/tracks, PATCH and DELETE /api/tracks/{id} | T2.05 | Implemented (Admin only) |
 | GET, POST /api/playlists; GET, PATCH, DELETE /api/playlists/{id} | T2.05 | Implemented (Reader only, own playlists); used by the music page (T2.08) |
 | GET /api/weather | T2.25 | Implemented |
+| GET /api/markets | T2.24 | Implemented |
+| GET /api/live-stories, GET /api/live-stories/{id}, GET .../updates | T3.01 | Implemented (public) |
+| POST /api/admin/live-stories; PATCH /api/admin/live-stories/{id}; POST .../updates | T3.01 | Implemented (Admin/Editor) |
 | POST /api/media | T2.12 | Implemented (Admin/Editor) |
 | GET /api/media | T2.12 | Implemented (Admin/Editor) |
 | GET /api/media/{id} | T2.12 | Implemented (Admin/Editor) |
@@ -107,7 +112,7 @@ See [media-setup.md](./media-setup.md) for local Azurite, upload validation, sig
 | GET /api/admin/access | 200 | 200 | 403 | 401 |
 
 The same middleware protects the CMS, media, track and featured
-station endpoints. There is no endpoint to change a user's role yet.
+station endpoints. An Admin changes roles with `PATCH /api/admin/users/{id}` (T2.28).
 
 ## API environments
 

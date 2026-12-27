@@ -37,7 +37,7 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 
 **Region note.** The plan named Australia East. The Azure for Students subscription has no App Service B1 quota in Australia East (limit 0), so the API and storage are in Australia Southeast (Melbourne). The B1 Linux list price is the same in both regions (AUD 0.027 per hour). Static Web Apps offers only five regions for its managed functions and staging environments (Central US, East US 2, East Asia, West Europe and West US 2), none of them in Australia; East Asia is the nearest. The static content itself is distributed globally, not served from that region.
 
-**Runtime note (13/12/2026).** The API runtime was changed from `NODE|22-lts` to `NODE|24-lts` with `az webapp config set --linux-fx-version` at 12:17 UTC on 13/12/2026, before the matching repository change (`.nvmrc` 24, `engines` `>=24.15`). Reasons: T2.11 needs current jsdom, whose dependencies are published only as ES modules, and Jest loads those only on Node 24.9 or later; Azure lists Node 22 LTS as nearing its end of support (30/04/2027), and Node 24 LTS is supported until 30/04/2028. The container log shows image `appsvc/node:24-lts` pulled at 12:18 UTC. After the restart, through the static web app: `/api/health` 200 with the database connected (commit `9ee09f4`), articles, radio stations and Guardian news 200, Admin sign-in, the media list and a signed image URL all working. The package then deployed was built on Node 22; the only native module, `bcrypt`, uses Node-API prebuilt binaries, which work on both versions. The network topology diagram (`docs/architecture/network-topology.png`) still shows Node 22 LTS and is updated at its next revision.
+**Runtime note (13/12/2026).** The API runtime was changed from `NODE|22-lts` to `NODE|24-lts` with `az webapp config set --linux-fx-version` at 12:17 UTC on 13/12/2026, before the matching repository change (`.nvmrc` 24, `engines` `>=24.15`). Reasons: T2.11 needs current jsdom, whose dependencies are published only as ES modules, and Jest loads those only on Node 24.9 or later; Azure lists Node 22 LTS as nearing its end of support (30/04/2027), and Node 24 LTS is supported until 30/04/2028. The container log shows image `appsvc/node:24-lts` pulled at 12:18 UTC. After the restart, through the static web app: `/api/health` 200 with the database connected (commit `9ee09f4`), articles, radio stations and Guardian news 200, Admin sign-in, the media list and a signed image URL all working. The package then deployed was built on Node 22; the only native module, `bcrypt`, uses Node-API prebuilt binaries, which work on both versions. The network topology diagram (`docs/architecture/network-topology.png`) shows Node 24 LTS since its revision of 23/12/2026.
 
 ## 3. Security configuration
 
@@ -50,7 +50,7 @@ Staging client URL: https://blue-plant-05f65f500.4.azurestaticapps.net
 - Always On, HTTP/2
 - Startup command `node src/server.js`; `SCM_DO_BUILD_DURING_DEPLOYMENT=false` (the deployment package already contains the production dependencies)
 - App settings: `NODE_ENV=production` (no stack traces in error responses), `CLIENT_ORIGIN` (the static web app URL), `MONGODB_URI` (secret), and since T1.09 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (secrets, generated separately for staging, at least 64 characters and different from each other; the API refuses to start without them). From T2.22, `GUARDIAN_API_KEY` (secret; the Guardian Open Platform developer key for external news; the feature stays off without it)
-- External news refresh (T2.23): the server refreshes eight Guardian feeds (the six portal categories plus the World and Australia home-page feeds). `EXTERNAL_NEWS_REFRESH_MINUTES` defaults to 40, which uses 288 requests a day. If staging sets this value, it must be 40 or more.
+- External news refresh (T2.23): the server refreshes eight Guardian feeds (the six portal categories plus the World and Australia home-page feeds). `EXTERNAL_NEWS_REFRESH_MINUTES` defaults to 40, which uses 288 requests a day. If staging sets this value, it must be 40 or more. Since 27/12/2026 staging uses 240 minutes and 15 on-demand articles a day, to stay within the daily Guardian limit now that production reads The Guardian too ([production.md](production.md)).
 
 **Radio stream proxy route (T2.03, decided 12/12/2026)**
 
@@ -89,7 +89,7 @@ After configuration, verify Admin/Editor upload/list/detail, Reader denial, Orig
 
 **MongoDB Atlas**
 
-- IP access list contains only the App Service's possible outbound IP addresses (19 entries, each a single `/32` address); no `0.0.0.0/0`
+- IP access list contains only the App Service's possible outbound IP addresses (20 entries since 27/12/2026, each a single `/32` address; 19 before, when `13.77.50.97` was missing, see the [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md)); no `0.0.0.0/0`
 - Database user `kkfactor-api-stg`: SCRAM password authentication, privilege `readWrite` on database `kkfactor` only (no admin roles, no access to other databases); the password is stored only in the `MONGODB_URI` App Service setting
 - Sample dataset not loaded
 
@@ -110,7 +110,7 @@ az webapp show -g rg-kkfactor-staging -n kkfactor-api-stg-32326 --query possible
 | App Service settings present | `CLIENT_ORIGIN`, `MONGODB_URI`, `NODE_ENV` |
 | `MONGODB_URI` format (checked without displaying the value) | Correct user, host, database and options; Atlas SRV record resolves |
 | Atlas database user privileges | `readWrite@kkfactor` only |
-| Atlas IP access list | Exactly the 19 App Service outbound IPs |
+| Atlas IP access list | Exactly the 19 App Service outbound IPs (one possible address was missing; corrected to 20 on 27/12/2026) |
 
 **After the first automatic deployment (T1.19, 28/11/2026):**
 
@@ -263,4 +263,4 @@ The script can only change these three accounts. It never changes or deletes any
 
 The accounts were created for the T1.24 staging verification on 02/12/2026 and removed by the team lead on 03/12/2026. They were created again for the 07/12/2026 staging checks (US-04 smoke checks and ST10) and the 09/12/2026 ST10 Editor and Admin retest, and removed after each run. They were created again on 10/12/2026 at 12:48 UTC (used for the T2.01 and T2.15 staging checks) and were not removed after that run; the team lead found them on 13/12/2026 and removed all three accounts and their one remaining session at about 00:04 UTC. Create them again only for a later retest that needs them, and remove them afterwards.
 
-**Staging Admin account (13/12/2026).** For repeated CMS and media checks in Sprint 2, the team lead registered `staging.admin@example.com` ("KK Staging Admin") through the public registration page on 13/12/2026, choosing its password himself, and the account was then changed from `reader` to `admin` in the `kkfactor` database. No password was generated, printed or shared. This account stays until the end of Sprint 3 and is removed before any production release. The change was made through the App Service Kudu command console with a single update on that one account (matched by ID, email and the `reader` role); the scripts used were deleted afterwards. Users on staging after the change: 1 Admin (this account), 1 Editor (the seed author) and 1 Reader.
+**Staging Admin account (13/12/2026).** For repeated CMS and media checks in Sprint 2, the team lead registered `staging.admin@example.com` ("KK Staging Admin") through the public registration page on 13/12/2026, choosing its password himself, and the account was then changed from `reader` to `admin` in the `kkfactor` database. No password was generated, printed or shared. This account stays until the end of Sprint 3. It exists only in the staging database; production has its own database without test accounts (T3.14). The change was made through the App Service Kudu command console with a single update on that one account (matched by ID, email and the `reader` role); the scripts used were deleted afterwards. Users on staging after the change: 1 Admin (this account), 1 Editor (the seed author) and 1 Reader.

@@ -36,3 +36,11 @@ Locally: `npm run test-accounts -- create` (or `remove`). On staging: see [docs/
 ## checkExternalNews.js (T2.22)
 
 `npm run news:check -w server` asks The Guardian for the newest headlines in each of the six categories and prints how many came back and the newest headline, so the category mapping can be confirmed after `GUARDIAN_API_KEY` is set. It does not use the database and never prints the key.
+
+## seedDemoTracks.js (T2.05)
+
+Imports the ten demo tracks through the API, with their licence records. It never runs on deployment. It needs the original MP3 files (`DEMO_AUDIO_DIR`), a confirmation that their licences were checked (`DEMO_LICENCES_VERIFIED=1`) and a signed-in Admin's cookie (`DEMO_ACCESS_COOKIE`). Without `DEMO_API_ORIGIN` it uses the local API. Tracks that are already there are kept. See the [T2.05 evidence](../../docs/test-evidence/sprint-2/t2.05-demo-seed.md).
+
+## checkMediaIsolation.js (T2.19)
+
+A test, run in CI, that private media cannot be read without permission. Run it only against a disposable local MongoDB and Azurite.
