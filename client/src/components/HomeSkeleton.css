@@ -1,0 +1,98 @@
+:root {
+  --sk-base: #e5e3dc;
+  --sk-shine: rgba(255, 255, 255, .5);
+}
+
+:root[data-theme="dark"] {
+  --sk-base: #292929;
+  --sk-shine: rgba(255, 255, 255, .07);
+}
+
+.loading-state:has(.skeleton-grid) {
+  padding: 0;
+}
+
+.skeleton-grid {
+  animation: none;
+}
+
+.sk-story {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 20px;
+}
+
+.sk-block {
+  position: relative;
+  overflow: hidden;
+  background: var(--sk-base);
+  border-radius: 2px;
+}
+
+.sk-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--sk-shine),
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: sk-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes sk-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.sk-image {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+}
+
+.sk-label {
+  width: 30%;
+  height: 9px;
+}
+
+.sk-title {
+  width: 100%;
+  height: 20px;
+}
+
+.sk-text {
+  width: 100%;
+  height: 11px;
+}
+
+.sk-short {
+  width: 65%;
+}
+
+.sk-lead .sk-title {
+  height: 28px;
+}
+
+.sk-radio {
+  height: 160px;
+  background: #383838;
+}
+
+
+@media (min-width: 1001px) {
+  .skeleton-grid .home-business .sk-image {
+    aspect-ratio: 4 / 5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-block::after {
+    animation: none;
+    display: none;
+  }
+}
