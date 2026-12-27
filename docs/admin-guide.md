@@ -1,0 +1,190 @@
+# Admin guide
+
+How to run The KK Factor day to day from the content manager (CMS): articles, media, live updates and user accounts. It is written for Admins and Editors and needs no technical knowledge. Task T3.16, US-14.
+
+Setting up and releasing the site is described in [staging.md](staging.md) and [production.md](production.md).
+
+- [1. Who can do what](#1-who-can-do-what)
+- [2. Open the CMS](#2-open-the-cms)
+- [3. Articles](#3-articles)
+- [4. Media library](#4-media-library)
+- [5. Live updates](#5-live-updates)
+- [6. Users](#6-users)
+- [7. Scheduling](#7-scheduling)
+- [8. When something does not work](#8-when-something-does-not-work)
+
+## 1. Who can do what
+
+| Action | Reader | Editor | Admin |
+| --- | --- | --- | --- |
+| Open the CMS | No | Yes | Yes |
+| Write, edit and publish articles | No | Yes | Yes |
+| Take a published article off the site | No | No | Yes |
+| Upload and delete media | No | Yes | Yes |
+| Open live stories and post updates | No | Yes | Yes |
+| Manage user accounts | No | No | Yes |
+
+Every new account is a Reader. An Admin gives a person the Editor or Admin role (Section 6).
+
+## 2. Open the CMS
+
+1. Select **Log in** at the top of the site, then enter your email address and password.
+2. Select the round button with your initials.
+3. Select **Content manager (CMS)**.
+
+The menu shows every part of the CMS. On a phone it is above the page. **Back to website** returns to the public site.
+
+![CMS dashboard with the menu and the tiles](images/admin-guide/dashboard.png)
+
+After five wrong passwords, logging in with that email address is blocked for 15 minutes.
+
+To log out, go back to the website, select your initials, then **Log out**. Always do this on a shared computer.
+
+The **Recent drafts** and **Scheduled articles** parts of the dashboard are not connected yet. Find drafts under **Articles**.
+
+## 3. Articles
+
+### Statuses
+
+| Status | Can readers see it? |
+| --- | --- |
+| draft | No |
+| published | Yes |
+| unpublished | No; it was online before |
+
+### Write and publish
+
+1. Select **New article**.
+2. Fill in **Title** (up to 200 characters), **Summary** (up to 500) and **Category**.
+3. Choose a **Cover image**, or add one under **Upload a new image** (Section 4). An uploaded image is set as the cover at once.
+4. Tick **Breaking news** only for urgent stories. The newest breaking story is shown in the bar at the top of the site, and all of them are on the Breaking News page.
+5. Write the text. Use the buttons above it for bold, headings, lists and quotes.
+6. Select **Save draft** to keep it private, or **Publish now** to put it online.
+
+![Article editor](images/admin-guide/article-editor.png)
+
+- **Add a link:** select the words, type the full address in **Link URL** (it must start with `https://`), then select **Add link**.
+- **Preview** shows the article as readers will see it. It also works before saving.
+- If you leave with unsaved changes, the CMS asks first.
+
+### Find and change an article
+
+1. Select **Articles**. The article changed last is at the top.
+2. Search by title or summary, or select a title to open it.
+3. Make the changes and select **Save changes**.
+
+Changes to a published article go live as soon as they are saved.
+
+If a colleague saved the same article while you had it open, your changes are not saved. Copy your text, reload the page and add it again.
+
+### Take an article offline (Admin)
+
+Open the article and select **Unpublish**. Readers can no longer see it. **Publish now** puts it back, with the new date.
+
+The CMS has no button to delete an article. Unpublish it instead.
+
+## 4. Media library
+
+Pictures and sound files are kept in **Media library**.
+
+![Media library with the upload form](images/admin-guide/media-library.png)
+
+### Upload
+
+1. Under **Upload a file**, choose the file.
+2. For a picture, write the **Alt text**: one sentence that says what the picture shows. Screen readers read it to people who cannot see it.
+3. Select **Upload**.
+
+| Type | Largest size |
+| --- | --- |
+| JPG, PNG or WebP picture | 5 MB |
+| MP3 sound file | 20 MB |
+
+Only upload files that the organisation owns or has a licence to use. Alt text cannot be changed later; upload the picture again if it is wrong.
+
+An uploaded MP3 does not appear in the music player by itself. Adding a track there is a technical task.
+
+### Delete
+
+Select **Delete**, then **Delete permanently**. This cannot be undone. A file that is used by an article or a music track cannot be deleted; remove it from there first.
+
+## 5. Live updates
+
+Use a live story for news that is still developing, with short posts as things happen.
+
+### Open a story
+
+1. Select **Live updates**, then **Open a new live story**.
+2. Type a **Title**. If there is a full article, choose it under **Linked article**. Only published articles are listed.
+3. Select **Open story**. The story is public from this moment.
+
+### Post an update
+
+1. Open the story from the list.
+2. Write the text under **Post an update**, up to 2,000 characters, paragraphs and line breaks included. A blank line starts a new paragraph.
+3. Read it again, then select **Post update**.
+
+**A posted update cannot be changed or deleted.** Correct a mistake with a new update.
+
+![Live story with the form for a new update](images/admin-guide/live-story.png)
+
+Updates from colleagues appear when you post or reload the page.
+
+If you see "No answer from the server", look in the list of updates before you post again. The update may have been saved.
+
+### Close or change a story
+
+- **Close story** ends it: no more updates can be posted. **Reopen story** starts it again.
+- **Edit title and article** changes the title or the linked article.
+- Closed stories are under **Show**, **Closed stories**.
+
+The public page where readers follow live stories is not built yet (T3.02).
+
+## 6. Users
+
+Only Admins see **Users**. The tabs **Admin**, **Editor** and **Reader** each show the accounts with that role. Search by name or email inside a tab.
+
+![Users page with the three role tabs](images/admin-guide/users.png)
+
+### Add an Editor or Admin
+
+1. Ask the person to register on the site. Accounts cannot be made in the CMS.
+2. In the **Reader** tab, find the person.
+3. Choose the new **Role**, then select **Change role**.
+
+The new role works straight away. Give the Admin role to few people: an Admin can change every account, including yours.
+
+### Suspend an account
+
+1. Select **Suspend** beside the person.
+2. Choose **Indefinitely** or **For a number of days** (1 to 3650).
+3. Select **Suspend**.
+
+The person is logged out at once and cannot log in until the suspension ends. **Change suspension** changes the days or offers **Lift suspension**.
+
+### Delete an account
+
+Select **Delete**, then **Delete permanently**. This cannot be undone. The account and its playlists are removed. Articles, live updates and uploads stay, with the person's name on the articles and updates. If you are not sure, suspend the account instead.
+
+You cannot suspend or delete your own account, and there must always be at least one Admin.
+
+There is no password reset. A person who forgot the password needs a new account with another email address, or an Admin deletes the old account first so that the same address can register again.
+
+## 7. Scheduling
+
+The CMS cannot schedule anything yet: articles go online only with **Publish now**. This section is written when the schedule screen (T3.08) is finished.
+
+## 8. When something does not work
+
+| Message or problem | What to do |
+| --- | --- |
+| "Your session has ended" | Log in again in another browser tab, come back and try again. Your text is still on the page |
+| "Too many login attempts" | Wait for the time shown, then try again |
+| "This account is suspended" | Ask an Admin |
+| "403 - Access forbidden" | Your account is a Reader. Ask an Admin for the Editor role |
+| "The article was changed by someone else" | Copy your text, reload the page, and add it again |
+| "This file is used by an article or a music track" | Remove the file from the article first |
+| "Its content does not match its file type" | The file was renamed or is damaged. Save it again as JPG, PNG, WebP or MP3 |
+| "The server could not be reached" | Check your internet connection and try again |
+
+If the problem stays, tell the person who maintains the site what you did, the exact message, and the time.
