@@ -798,3 +798,86 @@ html:has(.now-playing:not([hidden])) {
     transform: none;
   }
 }
+
+/* THEMES. The radio page follows the theme. The music page (.music-room) keeps its dark room in both:
+   its player, sliders and yellow marks are drawn for a dark background. */
+
+[data-theme="dark"] .radio-room {
+  --room: var(--paper);
+}
+
+:root:not([data-theme="dark"]) .radio-room:not(.music-room) {
+  --room: var(--paper);
+  --room-text: var(--ink);
+  --room-muted: var(--muted);
+}
+
+/* Search */
+
+:root:not([data-theme="dark"]) .radio-search input {
+  background: #efede8;
+  border-color: #99968f;
+}
+
+:root:not([data-theme="dark"]) .radio-search input::placeholder {
+  color: var(--muted);
+}
+
+:root:not([data-theme="dark"]) .radio-search button {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Region selector */
+
+:root:not([data-theme="dark"]) .radio-regions {
+  background: #eae8e2;
+}
+
+:root:not([data-theme="dark"]) .radio-regions-indicator {
+  background: #d5d2ca;
+}
+
+:root:not([data-theme="dark"]) .radio-regions button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+/* Genre filters */
+
+:root:not([data-theme="dark"]) .radio-genres button[aria-pressed="true"] {
+  color: var(--ink);
+  text-decoration-color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root:not([data-theme="dark"]) .radio-genres button:hover {
+    color: var(--ink);
+  }
+}
+
+/* Station tiles */
+
+:root:not([data-theme="dark"]) .station-tile-art {
+  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+}
+
+:root:not([data-theme="dark"]) .station-tile[aria-pressed="true"] .station-tile-art {
+  box-shadow: 0 0 0 2px var(--ink),
+              0 4px 12px rgb(0 0 0 / 10%);
+}
+
+/* Loading skeleton */
+
+:root:not([data-theme="dark"]) .radio-skeleton {
+  background: #e5e3dc;
+}
+
+/* Keyboard accessibility */
+
+:root:not([data-theme="dark"]) .radio-room:not(.music-room) :focus-visible {
+  outline-color: var(--ink);
+}
+
+:root:not([data-theme="dark"]) .radio-room:not(.music-room) :is(.radio-hero, .radio-side):focus-visible {
+  outline-color: #686762;
+}

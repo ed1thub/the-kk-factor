@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   chartLine, dateLabels, digitsFor, direction, formatChange, formatDate, formatNumber, getMarkets, INDEX_TABS,
   RANGES, rangePoints, widgetUrl,
@@ -7,14 +7,23 @@ import "../markets.css";
 
 const TABS = [...Object.keys(INDEX_TABS), "FX", "RATES"];
 
+// The theme is an attribute of <html> (ThemeToggle.jsx); the widget has to be told about it.
+const isDark = () => document.documentElement.dataset.theme === "dark";
+function watchTheme(onChange) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
 // Indexes: TradingView's own widget in a frame.
-function IndexTab({ tab, shown, onLoad }) {
+function IndexTab({ tab, shown, onLoad, dark }) {
   return (
     <div className={`markets-index${shown ? "" : " is-hidden"}`}>
       <iframe
         className="markets-widget"
         title={`${tab} market indexes from TradingView`}
-        src={widgetUrl(tab)}
+        key={`${tab}-${dark}`}
+        src={widgetUrl(tab, dark)}
         loading="lazy"
         referrerPolicy="origin"
         onLoad={onLoad}
@@ -131,6 +140,7 @@ export default function MarketsPanel() {
   const [tab, setTab] = useState(TABS[0]);
   // A widget needs over a second to start. Once the first one has loaded, the others load behind it and stay.
   const [loadAll, setLoadAll] = useState(false);
+  const dark = useSyncExternalStore(watchTheme, isDark);
 
   function onKeyDown(event) {
     const at = TABS.indexOf(tab);
@@ -167,7 +177,7 @@ export default function MarketsPanel() {
       </div>
       <div className="markets-body" id="markets-tabpanel" role="tabpanel" aria-labelledby={`markets-tab-${tab}`}>
         {Object.keys(INDEX_TABS).filter((name) => loadAll || name === tab).map((name) => (
-          <IndexTab key={name} tab={name} shown={name === tab} onLoad={() => setLoadAll(true)} />
+          <IndexTab key={name} tab={name} shown={name === tab} onLoad={() => setLoadAll(true)} dark={dark} />
         ))}
         {/* The key starts each tab fresh, so one tab never shows another tab's figures. */}
         {!INDEX_TABS[tab] && <DailyTab key={tab} group={tab.toLowerCase()} />}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import AccountMenu from "./AccountMenu";
 import Menu from "./Menu";
+import ThemeToggle from "./ThemeToggle";
 import WeatherWidget from "./WeatherWidget";
 import { categories } from "../data/categories";
 import { useAuth } from "../context/AuthContext";
@@ -59,6 +60,7 @@ export default function Header() {
 
       <div className="top-toolbar">
         <Menu />
+        <ThemeToggle />
 
         <Link className="brand-title" to="/">
           THE KK FACTOR

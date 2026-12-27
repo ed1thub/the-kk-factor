@@ -102,16 +102,16 @@ export const INDEX_TABS = {
   ],
 };
 
-export function widgetUrl(tab) {
+export function widgetUrl(tab, dark = false) {
   const clear = "rgba(0, 0, 0, 0)";
-  const line = "#0274b6";
+  const line = dark ? "#60b5f5" : "#0274b6";
   const settings = {
-    colorTheme: "light",
+    colorTheme: dark ? "dark" : "light",
     dateRange: "3M",
     showChart: true,
     width: "100%",
     height: "100%",
-    isTransparent: true,
+    isTransparent: !dark,
     showSymbolLogo: false,
     showFloatingTooltip: false,
     plotLineColorGrowing: line,
@@ -121,8 +121,8 @@ export function widgetUrl(tab) {
     belowLineFillColorGrowingBottom: clear,
     belowLineFillColorFallingBottom: clear,
     gridLineColor: clear,
-    scaleFontColor: "#333333",
-    symbolActiveColor: "#f7f7f5",
+    scaleFontColor: dark ? "#b5b1a9" : "#333333",
+    symbolActiveColor: dark ? "#292929" : "#f7f7f5",
     tabs: [{ title: tab, symbols: INDEX_TABS[tab].map(([s, d]) => ({ s, d })) }],
   };
   return `https://www.tradingview-widget.com/embed-widget/market-overview/?locale=en#${encodeURIComponent(JSON.stringify(settings))}`;

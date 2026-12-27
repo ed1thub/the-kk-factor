@@ -93,7 +93,7 @@
   text-transform: uppercase;
 }
 
-.showcase-featured h4 {
+.showcase-featured h3 {
   margin: 0;
   font-family: var(--serif);
   font-size: clamp(23px, 2vw, 30px);
@@ -166,7 +166,7 @@
 
 /* HOVER AND KEYBOARD INTERACTIONS */
 
-.showcase-featured a:focus-visible h4,
+.showcase-featured a:focus-visible h3,
 .showcase-stories a:focus-visible > span,
 .showcase-category-title a:focus-visible,
 .showcase-more:focus-visible {
@@ -175,7 +175,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .showcase-featured a:hover h4,
+  .showcase-featured a:hover h3,
   .showcase-stories a:hover > span,
   .showcase-category-title a:hover,
   .showcase-more:hover {
@@ -212,7 +212,7 @@
     margin-bottom: 20px;
   }
 
-  .showcase-featured h4 {
+  .showcase-featured h3 {
     font-size: 27px;
   }
 
@@ -236,7 +236,7 @@
 }
 
 
-.showcase-featured h4 {
+.showcase-featured h3 {
   font-size: clamp(19px, 1.6vw, 23px);
   line-height: 1.2;
 }
@@ -263,11 +263,4 @@
 
 .showcase-grid {
   row-gap: 28px;
-}
-
-.showcase-category-title {
-  padding-bottom: 10px;
-  font-family: var(--serif);
-  font-size: 27px;
-  font-weight: 700;
 }

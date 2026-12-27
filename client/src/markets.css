@@ -215,3 +215,44 @@
   .markets-rows { padding: 0; }
   .markets-panel .markets-row { padding: 0 6px; column-gap: 4px; }
 }
+
+/* Dark mode markets */
+
+[data-theme="dark"] .markets-panel {
+  --market-up: #4adea8;
+  --market-down: #ff777d;
+  --market-line: #60b5f5;
+}
+
+[data-theme="dark"] .markets-tabs button[aria-selected="true"] {
+  color: var(--market-line);
+}
+
+[data-theme="dark"] .markets-dates span,
+[data-theme="dark"] .markets-name,
+[data-theme="dark"] .markets-change.flat {
+  color: var(--muted);
+}
+
+[data-theme="dark"] .markets-panel .markets-row {
+  color: var(--ink);
+}
+
+[data-theme="dark"] .markets-panel .markets-row[aria-pressed="true"],
+[data-theme="dark"] .markets-panel .markets-ranges button[aria-pressed="true"] {
+  background: #292929;
+}
+
+[data-theme="dark"] .markets-rows li:not(:last-child)::after {
+  border-color: var(--rule);
+}
+
+[data-theme="dark"] .markets-mark {
+  color: #d8a5ef;
+}
+
+@media (hover: hover) {
+  [data-theme="dark"] .markets-panel .markets-row:hover {
+    background: #353535;
+  }
+}

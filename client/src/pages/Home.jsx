@@ -5,7 +5,7 @@ import HeadlineList from "../components/HeadlineList";
 import TopStories from "../components/TopStories";
 import RadioMiniPlayer from "../components/RadioMiniPlayer";
 import MarketsPanel from "../components/MarketsPanel";
-import LoadingState from "../components/LoadingState";
+import HomeSkeleton from "../components/HomeSkeleton";
 import { loadHome } from "../lib/feed";
 
 // One fixed box of the front page. Shows a one-line note when it has nothing.
@@ -37,7 +37,7 @@ export default function Home() {
     };
   }, []);
 
-  if (loading) return <LoadingState>Loading news...</LoadingState>;
+  if (loading) return <HomeSkeleton />;
   if (error) return <p role="alert">{error}</p>;
 
   const { business, sports, top, australia, world, byCategory } = home;

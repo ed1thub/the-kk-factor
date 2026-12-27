@@ -20,7 +20,7 @@ export default function CategoryShowcase({ categories }) {
           return (
             <section className="showcase-category" key={cat.slug}>
               <h2 className="showcase-category-title">
-                  {cat.name}
+                <Link to={`/category/${cat.slug}`}>{cat.name}</Link>
               </h2>
 
               {featured ? (
@@ -38,7 +38,7 @@ export default function CategoryShowcase({ categories }) {
                         {featured.categoryName}
                       </p>
 
-                      <h4>{featured.title}</h4>
+                      <h3>{featured.title}</h3>
                     </Link>
                   </article>
 
