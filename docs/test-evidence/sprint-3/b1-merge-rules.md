@@ -35,3 +35,4 @@ Every merge made without a prior approval is added here.
 | #168 | 28/12/2026 | CMS screen for live updates (T3.28); merged by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
 | #169 | 28/12/2026 | Admin guide (T3.16), documentation only; merged by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
 | #170 | 28/12/2026 | Repository audit and CMS dashboard drafts (T3.24); merged by the team lead without an approval. All required checks had passed; review requested from dakshh805, raghav235119, Shryzen and Anas Delowar | Open |
+| #175 | 28/12/2026 | Staging results of the audit and a focus check fix (T3.24), merged as 65d3d1f by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
