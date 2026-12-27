@@ -41,6 +41,8 @@ async function open(browser, { width = 1280, role = "editor", url = "/admin/live
     if (special === "abort") return route.abort();
     if (special) return route.fulfill(special);
     if (pathname === "/api/admin/articles") {
+      // The dashboard asks for drafts; the live updates pages must ask for published articles only.
+      if (searchParams.get("status") === "draft") return route.fulfill({ json: { articles: [] } });
       assert.equal(searchParams.get("status"), "published");
       return route.fulfill({ json: { articles: ARTICLES } });
     }

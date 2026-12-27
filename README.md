@@ -29,21 +29,21 @@ From the project proposal:
 ## Technology stack
 
 - Front end: React, built with Vite
-- Back end: Node.js and Express, with Socket.IO for real-time updates (Sprint 3). Spike T1.17 found that WebSocket does not pass through Static Web Apps, and the client approved Socket.IO over HTTPS long-polling through `/api` instead of WSS (see [docs/requirements.md](docs/requirements.md))
+- Back end: Node.js and Express, with Socket.IO for real-time updates (planned for Sprint 3, not built yet). Spike T1.17 found that WebSocket does not pass through Static Web Apps, and the client approved Socket.IO over HTTPS long-polling through `/api` instead of WSS (see [docs/requirements.md](docs/requirements.md))
 - Database: MongoDB Atlas (a local MongoDB in Docker for development)
 - Streaming: radio stations from the Radio Browser API, searched through the server (T2.01); Icecast/SHOUTcast streams played through the HTML5 Audio API (radio page and player from T2.02 and T2.04)
 - External news: The Guardian Open Platform Content API, called only from the server (T2.22)
 - Hosting: Azure Static Web Apps (front end), Azure App Service (API) and Azure Blob Storage (media)
 - Source control and CI/CD: Git, GitHub and GitHub Actions (CI runs lint, tests, the client build, an `npm audit` dependency scan, a Gitleaks secret scan and CodeQL static analysis on every pull request; merges to `main` deploy to Azure staging)
 
-Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio page and player (T2.01 to T2.04), the music player with playlists and playback across pages (T2.06 to T2.08), the CMS (T2.09 to T2.13, T2.26 to T2.28), keyword search (T2.14) and the home page with news, weather and markets (T2.22 to T2.25) are in place; Socket.IO (Sprint 3) is added later. This README is updated as each one lands.
+Every merge to `main` that passes CI is deployed automatically to the Azure staging environment (T1.18 and T1.19, see [docs/staging.md](docs/staging.md)). The radio page and player (T2.01 to T2.04), the music player with playlists and playback across pages (T2.06 to T2.08), the CMS (T2.09 to T2.13, T2.26 to T2.28), keyword search (T2.14) and the home page with news, weather and markets (T2.22 to T2.25) are in place. From Sprint 3, the live updates API (T3.01) and its CMS screen (T3.28) are in place; sending updates to readers by itself (Socket.IO), the public live page and content schedules are not built yet. Production runs since 27/12/2026 and is released by hand (T3.14, [docs/production.md](docs/production.md)). This README is updated as each one lands.
 
 ## Repository structure
 
 ```
 client/     React (Vite) front end
 server/     Express API
-docs/       Requirements, architecture diagrams, wireframes, threat model, test plan, Definition of Done and staging environment
+docs/       Requirements, architecture diagrams, wireframes, threat model, test plan, Definition of Done, staging and production environments, admin guide and test evidence
 .github/    Pull request template, code owners, and the CI and deployment workflows
 ```
 
@@ -54,7 +54,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/requirements.md](docs/requirements.md) | Requirements traced to the proposal, user roles and the client's decisions (T1.04) |
 | [docs/architecture/](docs/architecture/) | System architecture, network topology, CMS editorial workflow and CI/CD diagrams, with design notes (T1.05) |
 | [docs/architecture/data-model.md](docs/architecture/data-model.md) | ER diagram and MongoDB schemas for all entities (T1.06) |
-| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22, extended by each Sprint 2 API task) |
+| [server/docs/openapi.yaml](server/docs/openapi.yaml) | OpenAPI contract for the API (T1.22, extended by each later API task) |
 | [server/docs/media-setup.md](server/docs/media-setup.md) | Private media storage, local Azurite setup and integration tests (T2.12) |
 | [docs/staging.md](docs/staging.md) | Azure staging environment, security settings and verification (T1.18, T1.19) |
 | [docs/production.md](docs/production.md) | Production environment: design, setup steps, deployment and release checks (T3.14) |
@@ -65,6 +65,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
 | [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, T2.05 demo tracks, T2.02 radio page, T2.04 radio reconnect, T2.06 music player, T2.07 background playback, T2.08 playlists, T2.10 CMS API on staging, T2.11 article editor, T2.17 CMS and media integration tests, T2.19 security tests, T2.20 security summary, T2.21 staging regression and axe fixes, T2.14 search, T2.24 markets panel, T2.26 media upload, T2.27 CMS pop-up and T2.28 user and role management |
+| [docs/test-evidence/sprint-3/](docs/test-evidence/sprint-3/) | Sprint 3 test results so far: merge rules and the record of bypassed merges (action B1), T3.01 live updates API, T3.14 production, T3.16 admin guide, T3.28 live updates screen and the T3.24 repository audit |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 | [docs/wireframes/sprint-2.html](docs/wireframes/sprint-2.html) | Low-fidelity clickable wireframes of the radio, music player, home page, Business market panel and CMS screens (T2.18). Download the file and open it in a browser |
 
@@ -126,14 +127,14 @@ server/
     app.js          Express app: security headers, CORS allowlist, JSON body limit, routes
     server.js       Starts the app and connects to MongoDB
     config/         Environment variables (env.js) and database connection (db.js)
-    routes/         Route files, mounted under /api (health, auth, admin including user management, news, external news, radio, media, tracks, playlists, CMS articles, weather and markets)
-    controllers/    Request handlers (health, auth, admin, users, news, external news, radio, media and CMS articles; tracks, playlists, weather and markets are handled in their route files)
+    routes/         Route files, mounted under /api (health, auth, admin including user management, news, external news, radio, media, tracks, playlists, CMS articles, live updates, weather and markets)
+    controllers/    Request handlers (health, auth, admin, users, news, external news, radio, media, CMS articles and live updates; tracks, playlists, weather and markets are handled in their route files)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
-    models/         Mongoose schemas (User, UserChange, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track and Playlist)
-    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); song titles (T2.02); CMS article workflow (T2.10); weather client (T2.25); blob storage and media reference/removal services (T2.12); market figures from central banks and treasuries (T2.24); user accounts, roles and suspension (T2.28)
+    models/         Mongoose schemas (User, UserChange, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track, Playlist, LiveStory and LiveUpdate)
+    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); song titles (T2.02); CMS article workflow (T2.10); weather client (T2.25); blob storage and media reference/removal services (T2.12); market figures from central banks and treasuries (T2.24); user accounts, roles and suspension (T2.28); live stories and updates (T3.01)
     utils/          JWT tokens, cookies, refresh sessions, login throttling, client IP normalisation, HTML sanitising and news search parameters (T2.14)
   scripts/          One-off scripts such as the database seed
-  integration/      Tests against a real MongoDB (and Azurite) run in CI: authentication and security (T1.12/T1.24), CMS, CMS and media, news search (T2.14) and user accounts (T2.28)
+  integration/      Tests against a real MongoDB (and Azurite) run in CI: authentication and security (T1.12/T1.24), CMS, CMS and media, news search (T2.14), user accounts (T2.28) and live updates (T3.01)
   docs/             API documentation, including the OpenAPI contract
   tests/            Jest and Supertest tests
 ```
@@ -245,6 +246,19 @@ Core API for authorised Admins and Editors; storage defaults to disabled until c
 - The CMS media library (`/admin/media`, T2.13) lists, searches and deletes files. Browser check: `client/e2e/media.cjs`. Its upload form (T2.26) is also in the article editor.
 - The article editor (`/admin/edit`, T2.11) writes, previews and publishes articles; `/admin/articles` lists them. Browser check: `client/e2e/editor.cjs`. The editor code loads only on that page.
 - The Users page (`/admin/users`, T2.28) lets an Admin find an account by role, change the role, and suspend or delete the account. Browser check: `client/e2e/users.cjs`.
+
+### Live updates (T3.01)
+
+Short updates on a developing story, posted in the CMS (T3.28). Readers fetch them; they are not pushed yet (T3.04, T3.05).
+
+| Method | Endpoint | Access | Description |
+| --- | --- | --- | --- |
+| GET | `/api/live-stories?status=&page=&limit=` | Public | Stories, newest first |
+| GET | `/api/live-stories/:id` | Public | One story |
+| GET | `/api/live-stories/:id/updates?before=&after=&limit=` | Public | Updates of a story; `before` loads older ones, `after` the ones a reader missed |
+| POST | `/api/admin/live-stories` | Editor, Admin | Open a story |
+| PATCH | `/api/admin/live-stories/:id` | Editor, Admin | Change the title or linked article; close or reopen the story |
+| POST | `/api/admin/live-stories/:id/updates` | Editor, Admin | Post an update |
 
 ### External news (T2.22)
 
@@ -359,7 +373,7 @@ See [T1.09 trusted proxy test evidence](docs/test-evidence/sprint-1/t1.09-truste
 
 ### Testing
 
-Current status (23/12/2026, `main` at `7878e8c`, Node 24.24): locally, `npm test` passes 1,015 server tests with 22 skipped, across 45 of 53 test suites (the 8 skipped suites need a database or Azurite and run only when their variables are set), and 93 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI on the same commit ([run 51127060029](https://github.com/ed1thub/the-kk-factor/actions/runs/51127060029)) passes 1,016 server tests with 21 skipped, because it also runs the MongoDB authentication suite (13 cases), and then runs the other database and Azurite suites: 26 Jest tests in eight suites (music, media references, CMS, media, media removal, blob storage, news search and user accounts; the CMS, news search and user accounts suites each start a script with 55, 6 and 12 cases of its own, which are not added to the 26), then the article cover test from upload to deletion (`server/integration/cmsMedia.integration.cjs`, 7) and the media isolation check (5), with MongoDB and Azurite (`server/docs/media-setup.md`). Browser checks (`client/e2e/`) run in their own workflow, `.github/workflows/browser.yml`, on every pull request. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 and Sprint 2 evidence). The counts in the task sections below are the figures recorded when each task was merged.
+Current status (28/12/2026, `main` at `1ebcb4b`, Node 24.15): locally, `npm test` passes 1,065 server tests with 23 skipped, across 47 of 56 test suites (the 9 skipped suites need a database or Azurite and run only when their variables are set), and 98 client tests (`client/src/lib/*.test.js`, Node's built-in test runner, run by the same command; jsdom, a client dev dependency, gives the HTML cleaner test a DOM). CI also runs the skipped suites with MongoDB and Azurite, then the article cover test from upload to deletion (`server/integration/cmsMedia.integration.cjs`) and the media isolation check (`server/docs/media-setup.md`). Browser checks (`client/e2e/`) run in their own workflow, `.github/workflows/browser.yml`, on every pull request. Other front-end changes are checked on staging (axe scans, responsive checks and Lighthouse runs recorded in the US-04 and Sprint 2 evidence). The counts in the task sections below are the figures recorded when each task was merged.
 
 T1.09 local verification at merge (30/11/2026) included:
 
