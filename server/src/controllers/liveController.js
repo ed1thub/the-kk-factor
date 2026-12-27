@@ -12,7 +12,7 @@ const { toLiveUpdateResponse } = LiveUpdate
 // GET /api/live-stories
 async function listStories(req, res) {
   const { status, page, limit } = res.locals.liveQuery
-  const filter = status ? { status } : {}
+  const filter = status ? { status: { $eq: status } } : {}
 
   const [stories, total] = await Promise.all([
     LiveStory.find(filter)

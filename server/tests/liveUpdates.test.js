@@ -136,7 +136,7 @@ test('lists stories without a login, hides an unpublished article and who opened
 
   expect(res.status).toBe(200)
   expect(res.headers['cache-control']).toBe('no-store')
-  expect(LiveStory.find).toHaveBeenCalledWith({ status: 'active' })
+  expect(LiveStory.find).toHaveBeenCalledWith({ status: { $eq: 'active' } })
   expect(query.skip).toHaveBeenCalledWith(5)
   expect(res.body).toEqual({
     stories: [{
