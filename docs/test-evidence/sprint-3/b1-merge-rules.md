@@ -4,17 +4,17 @@ Sprint 2 Retrospective action B1, done as the team lead's Sprint 2 follow-up in 
 
 ## 1. Settings
 
-Read from the GitHub branch protection API.
+Changed by the team lead on 27/12/2026. Both columns were read from the GitHub branch protection API; the force push limit was read on the settings page.
 
-| Setting | Before (27/12/2026) | After |
+| Setting | Before (27/12/2026) | After (27/12/2026) |
 | --- | --- | --- |
-| Required checks | Lint, test and build; Secret scan (Gitleaks); CodeQL | Pending |
-| Approving reviews required | 1 | Pending |
-| Stale approvals dismissed on new commits | Yes | Pending |
-| Conversations resolved before merge | Yes | Pending |
-| Branch up to date before merge | Yes | Pending |
+| Required checks | Lint, test and build; Secret scan (Gitleaks); CodeQL | The same three and **Browser checks** |
+| Approving reviews required | 1 | 1 |
+| Stale approvals dismissed on new commits | Yes | Yes |
+| Conversations resolved before merge | Yes | Yes |
+| Branch up to date before merge | Yes | Yes |
 | Rules apply to administrators | No | No (kept, decision above) |
-| Force pushes | Allowed | Pending |
+| Force pushes | Allowed for the repository owner only | Allowed for the repository owner only |
 
 ## 2. Is the Browser checks workflow safe to require?
 
