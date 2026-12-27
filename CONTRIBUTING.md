@@ -7,7 +7,7 @@ This guide sets out how the team uses Git and GitHub. It applies to every member
 We use a simple trunk-based flow (GitHub Flow).
 
 - `main` is the only long-lived branch. It must always build and pass CI. Every merge to `main` deploys to Azure staging automatically once CI passes (T1.19).
-- `main` is protected. Members cannot push to it directly and must never force-push to it or delete it. All changes reach `main` through a reviewed pull request with passing CI. Only the repository owner can bypass these rules. A bypassed merge still needs a teammate's review afterwards; those without one are listed in [Definition of Done](docs/definition-of-done.md), Section 5.
+- `main` is protected. Members cannot push to it directly and must never force-push to it or delete it. All changes reach `main` through a reviewed pull request with passing checks. Only the repository owner (the team lead) can bypass these rules, so that a task he takes over is not held up when no reviewer is available. A bypassed merge still needs a teammate's review afterwards, and from Sprint 3 each one is recorded with its reason in the [merge rules record](docs/test-evidence/sprint-3/b1-merge-rules.md). Those without a review are listed in [Definition of Done](docs/definition-of-done.md), Section 5.
 - Every task gets its own short-lived branch, created from the latest `main`.
 
 ### Branch names
@@ -69,7 +69,7 @@ Examples:
 
 - Title: `T1.xx: short description`, for example `T1.08: Register and login endpoints`.
 - Fill in every section of the pull request template, including the Definition of Done checklist.
-- Both **CI** checks must pass before merge: **Lint, test and build** (which also fails on any high or critical `npm audit` finding), and **Secret scan (Gitleaks)**. The **CodeQL** check is also required: fix every high or critical alert it raises. Save time by running `npm run lint`, `npm test` and `npm run build` locally before you push.
+- Both **CI** checks must pass before merge: **Lint, test and build** (which also fails on any high or critical `npm audit` finding), and **Secret scan (Gitleaks)**. The **CodeQL** check is also required: fix every high or critical alert it raises. The **Browser checks** (every script in `client/e2e`, in Chromium) are required from Sprint 3. Save time by running `npm run lint`, `npm test` and `npm run build` locally before you push.
 - At least one approving review from another member is required before merge.
 - Pull requests that touch authentication, tokens or role-based access control also need a review from Anas Delowar (security reviewer).
 - Resolve every review comment before merging.
