@@ -1,6 +1,6 @@
 # B1: Merge rules on `main`
 
-Sprint 2 Retrospective action B1, done as the team lead's Sprint 2 follow-up in Sprint 3: teammate approval and the Browser checks are required on `main`, with no admin bypass. Measure, checked at the Sprint 3 Retrospective: 0 merges without a prior approval.
+Sprint 2 Retrospective action B1, done as the team lead's Sprint 2 follow-up in Sprint 3: teammate approval and the Browser checks are required on `main`. The action also proposed no admin bypass. On 27/12/2026 the team lead decided to keep the bypass for his own account, so that he can take over pending tasks without being held up. Measure, checked at the Sprint 3 Retrospective: 0 merges without a prior approval.
 
 ## 1. Settings
 
@@ -13,7 +13,7 @@ Read from the GitHub branch protection API.
 | Stale approvals dismissed on new commits | Yes | Pending |
 | Conversations resolved before merge | Yes | Pending |
 | Branch up to date before merge | Yes | Pending |
-| Rules apply to administrators | No | Pending |
+| Rules apply to administrators | No | No (kept, decision above) |
 | Force pushes | Allowed | Pending |
 
 ## 2. Is the Browser checks workflow safe to require?
@@ -22,8 +22,10 @@ Read from the GitHub branch protection API.
 - From 23/12 to 25/12/2026 it ran 15 times: 12 runs passed and 3 were cancelled by a newer commit on the same pull request. One of the 12 (#162) passed on its second attempt.
 - The search browser test is known to be unstable (action B7, Anas Delowar, Week 1). Until it is fixed, a failed run may need to be started again.
 
-## 3. Check
+## 3. Merges with the bypass in Sprint 3
 
-| Check | Expected | Result |
-| --- | --- | --- |
-| The pull request that adds this file, before a teammate approves it | GitHub blocks the merge for the repository owner as well | Pending |
+Every merge made without a prior approval is added here.
+
+| Pull request | Date | Reason | Reviewed afterwards by |
+| --- | --- | --- | --- |
+| None recorded on 27/12/2026 | | | |

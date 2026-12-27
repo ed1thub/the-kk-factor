@@ -49,7 +49,7 @@ Testing is built into the development workflow rather than left to the end of th
 | Design reviews | Wireframes, ERD, topology and workflow diagrams, spike reports | Review at the Monday workshop | Week 1 and 2 |
 | Acceptance | Each story against its acceptance criteria | Live demo on staging | Sprint Review, planned for 14/12/2026 and held on 07/12/2026 |
 
-Tests TC-01-01 to TC-01-03 were planned to run from a team member's account, because the repository owner can bypass branch protection in an emergency. On 07/12/2026 they were instead verified from the branch protection configuration and the pull request history ([US-01 evidence](test-evidence/sprint-1/us-01.md)). From Sprint 3 the owner cannot bypass the rules either ([action B1](test-evidence/sprint-3/b1-merge-rules.md)).
+Tests TC-01-01 to TC-01-03 were planned to run from a team member's account, because the repository owner can bypass branch protection in an emergency. On 07/12/2026 they were instead verified from the branch protection configuration and the pull request history ([US-01 evidence](test-evidence/sprint-1/us-01.md)).
 
 **Regression suite (T1.21):** all automated tests in CI plus the manual smoke checks in Section 5.5, run on staging after the last Sprint 1 merge.
 

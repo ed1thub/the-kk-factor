@@ -7,7 +7,7 @@ This guide sets out how the team uses Git and GitHub. It applies to every member
 We use a simple trunk-based flow (GitHub Flow).
 
 - `main` is the only long-lived branch. It must always build and pass CI. Every merge to `main` deploys to Azure staging automatically once CI passes (T1.19).
-- `main` is protected. Members cannot push to it directly and must never force-push to it or delete it. All changes reach `main` through a reviewed pull request with passing checks. From Sprint 3 the rules apply to every account, the repository owner included, so nobody can merge without a teammate's approval (action B1). Earlier merges without one are listed in [Definition of Done](docs/definition-of-done.md), Section 5.
+- `main` is protected. Members cannot push to it directly and must never force-push to it or delete it. All changes reach `main` through a reviewed pull request with passing checks. Only the repository owner (the team lead) can bypass these rules, so that a task he takes over is not held up when no reviewer is available. A bypassed merge still needs a teammate's review afterwards, and from Sprint 3 each one is recorded with its reason in the [merge rules record](docs/test-evidence/sprint-3/b1-merge-rules.md). Those without a review are listed in [Definition of Done](docs/definition-of-done.md), Section 5.
 - Every task gets its own short-lived branch, created from the latest `main`.
 
 ### Branch names
