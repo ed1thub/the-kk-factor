@@ -2,7 +2,7 @@
 
 Task T3.14 (US-14). This document says how the production environment is set up and released. It contains no secrets: passwords, keys and connection strings live only in Azure App Service settings and in the GitHub `production` environment.
 
-**Status (27/12/2026):** the Azure resources exist, but nothing is deployed and the API app is stopped until the first release. The database cluster and its access list exist; the database user, the connection string, the Guardian key and the GitHub environment are still to do. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md).
+**Status (27/12/2026):** all resources, settings and secrets are in place, but the site is not live yet. The first release stopped at its API check, because the client had not been deployed before; the workflow is corrected, and the API app is stopped until the next release. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md).
 
 | Resource | Name |
 | --- | --- |
@@ -128,6 +128,8 @@ Together that is at most 451 requests a day. Restarts add a refresh each.
 
 Workflow: `.github/workflows/deploy-production.yml`. It is started by hand (Actions, Deploy to production, Run workflow, branch `main`). It stops if CI has not passed for the commit, deploys the API, waits until `/api/health` reports that commit with a database connection, checks that a direct request to the API gets 401, and then deploys the client.
 
+The first release is different: Static Web Apps does not forward `/api` to a linked API until something has been deployed to the site [2]. While the site still shows the placeholder page of Azure, the workflow therefore deploys the client before it checks the API.
+
 **Deployment identity** (no password is stored in GitHub):
 
 ```bash
@@ -181,3 +183,5 @@ Production adds one Static Web Apps Standard app (AUD 12.79 a month) and a small
 ## References
 
 [1] Microsoft, "Azure App Service plans," Microsoft Learn. [Online]. Available: https://learn.microsoft.com/azure/app-service/overview-hosting-plans
+
+[2] Microsoft, "Overview of API support in Azure Static Web Apps," Microsoft Learn. [Online]. Available: https://learn.microsoft.com/azure/static-web-apps/apis-overview
