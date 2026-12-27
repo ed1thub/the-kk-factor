@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   chartLine, dateLabels, digitsFor, direction, formatChange, formatDate, formatNumber, getMarkets, INDEX_TABS,
   RANGES, rangePoints, widgetUrl,
@@ -7,9 +7,16 @@ import "../markets.css";
 
 const TABS = [...Object.keys(INDEX_TABS), "FX", "RATES"];
 
+// The theme is an attribute of <html> (ThemeToggle.jsx); the widget has to be told about it.
+const isDark = () => document.documentElement.dataset.theme === "dark";
+function watchTheme(onChange) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
 // Indexes: TradingView's own widget in a frame.
 function IndexTab({ tab, shown, onLoad, dark }) {
-  console.log("Market theme:", tab, dark, widgetUrl(tab, dark));
   return (
     <div className={`markets-index${shown ? "" : " is-hidden"}`}>
       <iframe
@@ -133,29 +140,7 @@ export default function MarketsPanel() {
   const [tab, setTab] = useState(TABS[0]);
   // A widget needs over a second to start. Once the first one has loaded, the others load behind it and stay.
   const [loadAll, setLoadAll] = useState(false);
-const [dark, setDark] = useState(
-  () => localStorage.getItem("kk-theme") === "dark"
-);
-
-useEffect(() => {
-  const root = document.documentElement;
-
-  const syncTheme = () => {
-    console.log("Theme detected:", root.dataset.theme);
-    setDark(root.dataset.theme === "dark");
-  };
-
-  const observer = new MutationObserver(syncTheme);
-
-  observer.observe(root, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
-  });
-
-  syncTheme();
-
-  return () => observer.disconnect();
-}, []);
+  const dark = useSyncExternalStore(watchTheme, isDark);
 
   function onKeyDown(event) {
     const at = TABS.indexOf(tab);

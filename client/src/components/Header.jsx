@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import ThemeToggle from "./ThemeToggle";
 import AccountMenu from "./AccountMenu";
 import Menu from "./Menu";
+import ThemeToggle from "./ThemeToggle";
 import WeatherWidget from "./WeatherWidget";
 import { categories } from "../data/categories";
 import { useAuth } from "../context/AuthContext";
@@ -27,9 +27,6 @@ export default function Header() {
     <header className="site-header">
       <div className="utility-bar">
         <WeatherWidget />
-
-        <ThemeToggle />
-      
 
         <span className="today">
           <span className="today-weekday">{today.toLocaleDateString("en-AU", { weekday: "long" })}</span>{" "}
@@ -63,6 +60,7 @@ export default function Header() {
 
       <div className="top-toolbar">
         <Menu />
+        <ThemeToggle />
 
         <Link className="brand-title" to="/">
           THE KK FACTOR

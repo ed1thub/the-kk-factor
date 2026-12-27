@@ -216,8 +216,6 @@
   .markets-panel .markets-row { padding: 0 6px; column-gap: 4px; }
 }
 
-
-
 /* Dark mode markets */
 
 [data-theme="dark"] .markets-panel {

@@ -71,24 +71,26 @@ function CategoryContent({ slug }) {
             <div className="category-hero-feature">
               <p className="eyebrow">FEATURED STORY</p>
 
-              <Link
-                className="article-link"
-                to={featured.href}
-              >
+              <Link className="article-link" to={featured.href}>
                 <h2>{featured.title}</h2>
               </Link>
+
+              <p className="story-summary">{featured.summary}</p>
+
+              {featured.byline && <p className="byline">By {featured.byline}</p>}
             </div>
           )}
         </div>
 
         {!loading && !error && featured && (
-          <div className="image-frame category-hero-image">
+          // The headline is the link for keyboards and screen readers; the picture is the same link for a pointer.
+          <Link className="image-frame category-hero-image" to={featured.href} tabIndex={-1} aria-hidden="true">
             <FeedImage
               item={featured}
               sizes="(max-width: 768px) 100vw, 50vw"
               lazy={false}
             />
-          </div>
+          </Link>
         )}
       </div>
 
@@ -100,6 +102,7 @@ function CategoryContent({ slug }) {
         <p>No articles available in this category.</p>
       ) : remaining.length > 0 ? (
         <section aria-labelledby="article-list-heading">
+          {/* Hidden heading keeps the h1 > h2 > h3 order for screen readers (axe "heading-order"). */}
           <h2
             id="article-list-heading"
             className="visually-hidden"

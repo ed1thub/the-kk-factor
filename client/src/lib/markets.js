@@ -122,7 +122,7 @@ export function widgetUrl(tab, dark = false) {
     belowLineFillColorFallingBottom: clear,
     gridLineColor: clear,
     scaleFontColor: dark ? "#b5b1a9" : "#333333",
-symbolActiveColor: dark ? "#292929" : "#f7f7f5",
+    symbolActiveColor: dark ? "#292929" : "#f7f7f5",
     tabs: [{ title: tab, symbols: INDEX_TABS[tab].map(([s, d]) => ({ s, d })) }],
   };
   return `https://www.tradingview-widget.com/embed-widget/market-overview/?locale=en#${encodeURIComponent(JSON.stringify(settings))}`;

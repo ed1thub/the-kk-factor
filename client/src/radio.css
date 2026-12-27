@@ -60,7 +60,7 @@
 }
 
 .radio-room {
-  --room: #191919;
+  --room: #0b0b0b;
   --room-text: #f5f5f5;
   --room-muted: #a3a3a3; /* 7.9:1 on the room background */
   padding: 36px 0 140px;
@@ -799,14 +799,14 @@ html:has(.now-playing:not([hidden])) {
   }
 }
 
+/* THEMES. The radio page follows the theme. The music page (.music-room) keeps its dark room in both:
+   its player, sliders and yellow marks are drawn for a dark background. */
 
+[data-theme="dark"] .radio-room {
+  --room: var(--paper);
+}
 
-
-
-/*newchanges*/
-/* RADIO LIGHT THEME */
-
-:root:not([data-theme="dark"]) .radio-room {
+:root:not([data-theme="dark"]) .radio-room:not(.music-room) {
   --room: var(--paper);
   --room-text: var(--ink);
   --room-muted: var(--muted);
@@ -874,10 +874,10 @@ html:has(.now-playing:not([hidden])) {
 
 /* Keyboard accessibility */
 
-:root:not([data-theme="dark"]) .radio-room :focus-visible {
+:root:not([data-theme="dark"]) .radio-room:not(.music-room) :focus-visible {
   outline-color: var(--ink);
 }
 
-:root:not([data-theme="dark"]) .radio-room :is(.radio-hero, .radio-side):focus-visible {
+:root:not([data-theme="dark"]) .radio-room:not(.music-room) :is(.radio-hero, .radio-side):focus-visible {
   outline-color: #686762;
 }

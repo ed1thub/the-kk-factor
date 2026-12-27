@@ -1,14 +1,28 @@
-import { useState, useEffect } from "react";
+import { useLayoutEffect, useState } from "react";
+
+// Browsers that block site storage throw here; the choice is then not saved.
+function savedTheme() {
+  try { return localStorage.getItem("kk-theme"); } catch { return null; }
+}
+
+function saveTheme(theme) {
+  try { localStorage.setItem("kk-theme", theme); } catch { /* not saved */ }
+}
 
 export default function ThemeToggle() {
-  const [dark, setDark] = useState(
-    () => localStorage.getItem("kk-theme") === "dark"
-  );
+  const [dark, setDark] = useState(() => savedTheme() === "dark");
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-    localStorage.setItem("kk-theme", dark ? "dark" : "light");
+  // Before the first paint, so a dark page never flashes light. The clean-up keeps the CMS light: it has no header.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = dark ? "dark" : "light";
+    return () => { delete root.dataset.theme; };
   }, [dark]);
+
+  function toggle() {
+    saveTheme(dark ? "light" : "dark");
+    setDark(!dark);
+  }
 
   return (
     <button
@@ -17,7 +31,7 @@ export default function ThemeToggle() {
       aria-label="Dark mode"
       aria-pressed={dark}
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
-      onClick={() => setDark((previous) => !previous)}
+      onClick={toggle}
     >
       <svg
         viewBox="0 0 24 24"

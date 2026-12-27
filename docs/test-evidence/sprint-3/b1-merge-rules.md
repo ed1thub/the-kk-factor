@@ -38,3 +38,4 @@ Every merge made without a prior approval is added here.
 | #175 | 28/12/2026 | Staging results of the audit and a focus check fix (T3.24), merged as 65d3d1f by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
 | #176 | 28/12/2026 | Demo articles (T3.25), documentation only, merged as 2446de9 by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
 | #177 | 28/12/2026 | Paste link fix in the article editor (T3.25), merged as ba25a8b by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
+| #178 | 28/12/2026 | Record of the second production release (T3.25), documentation only, merged as fde7c66 by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |

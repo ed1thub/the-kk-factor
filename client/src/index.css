@@ -434,8 +434,8 @@ article:hover .article-image img {
 
 .top-toolbar {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  grid-template-areas: "menu brand search";
+  grid-template-columns: auto auto 1fr auto;
+  grid-template-areas: "menu theme brand search";
   align-items: center;
   gap: 15px;
   padding: 8px 0;
@@ -1165,12 +1165,12 @@ input:focus-visible {
     font-size: 9px;
   }
 
-  /* Menu and search share the first row; the brand title gets its own row. */
+  /* Menu, theme and search share the first row; the brand title gets its own row. */
   .top-toolbar {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto auto 1fr;
     grid-template-areas:
-      "menu search"
-      "brand brand";
+      "menu theme search"
+      "brand brand brand";
   }
 
   .header-search {
@@ -1641,7 +1641,7 @@ input:focus-visible {
 
 .article-link h2,
 .article-link h3,
-.showcase-featured h4,
+.showcase-featured h3,
 .showcase-stories a > span,
 .headline-list a {
   text-decoration-thickness: 1px;
@@ -1670,7 +1670,7 @@ input:focus-visible {
   }
 }
 
-/* Editorial category hero */
+/* EDITORIAL CATEGORY HERO */
 
 .category-hero {
   display: grid;
@@ -1693,18 +1693,29 @@ input:focus-visible {
   margin: 12px 0;
 }
 
+.category-hero-intro > p:last-child {
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .category-hero-feature > .eyebrow {
   margin-bottom: 12px;
 }
 
 .category-hero-feature h2 {
+  font-family: var(--serif);
   font-size: clamp(24px, 2.5vw, 36px);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.15;
   margin: 0;
 }
 
+.category-hero-feature .byline {
+  margin-bottom: 0;
+}
+
 .category-hero-image {
+  display: block;
   min-width: 0;
   aspect-ratio: 3 / 2;
 }
@@ -1716,73 +1727,59 @@ input:focus-visible {
   object-fit: cover;
 }
 
-.category-hero-feature .article-link:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 5px;
-}
-
 @media (max-width: 768px) {
   .category-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
-  }
-}
 
-/* Full-width header */
+/* FULL-WIDTH HEADER: it sits outside .newspaper (Layout.jsx), so it needs no 100vw margins,
+   which would count the scrollbar and make the page scroll sideways. */
 
-.site-header {
-  width: auto;
-  margin-inline: calc((100% - 100vw) / 2);
-  padding-inline: clamp(18px, 3vw, 48px);
-}
-
+.site-header,
 .category-nav {
-  margin-inline: calc((100% - 100vw) / 2);
   padding-inline: clamp(18px, 3vw, 48px);
 }
 
-/* Login button */
+/* LOGIN BUTTON */
 
 .account-controls a[href="/login"] {
   padding: 7px 16px;
   border: 1px solid var(--ink);
   border-radius: 4px;
-  text-decoration: none;
-  transition: background-color 180ms ease,
-              color 180ms ease;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
-.account-controls a[href="/login"]:hover {
-  background: var(--ink);
-  color: var(--paper);
+@media (hover: hover) and (pointer: fine) {
+  .account-controls a[href="/login"]:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
 }
 
-/* Newspaper paper texture */
+@media (max-width: 650px) {
+  .account-controls a[href="/login"] {
+    padding: 5px; /* the longest date and Radio still fit beside it at 360 px */
+  }
+}
+
+/* PAPER TEXTURE: above the page colour, behind all content. */
 
 body::before {
   content: "";
   position: fixed;
   inset: 0;
-  pointer-events: none;
-  z-index: 100;
+  z-index: -1;
   opacity: .20;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E");
+  pointer-events: none;
 }
 
 [data-theme="dark"] body::before {
   opacity: .025;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .account-controls a[href="/login"] {
-    transition: none;
-  }
-}
-  }
-}
-
-/* Dark mode */
+/* DARK MODE: ThemeToggle.jsx sets data-theme. The CMS has no toggle and stays light. */
 
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -1790,27 +1787,12 @@ body::before {
   --ink: #e8e5dd;
   --muted: #b5b1a9;
   --rule: #50504c;
-  --accent: #f4c542;
-}
-
-/* Theme toggle */
-
-.header-search {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  width: min(220px, 100%);
-}
-
-.header-search input {
-  min-width: 0;
 }
 
 .theme-toggle {
+  grid-area: theme;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
   width: 32px;
   height: 32px;
   padding: 0;
@@ -1819,21 +1801,18 @@ body::before {
   background: transparent;
   color: var(--ink);
   cursor: pointer;
-  transition: background 180ms var(--ease-out);
+  transition: background-color 180ms var(--ease-out);
 }
 
-.theme-toggle:hover {
-  background: rgb(128 128 128 / 15%);
+@media (hover: hover) and (pointer: fine) {
+  .theme-toggle:hover {
+    background: rgb(128 128 128 / 15%);
+  }
 }
-
-/* Dark surfaces */
 
 [data-theme="dark"] .image-frame,
 [data-theme="dark"] .image-placeholder {
   background: #292929;
-}
-
-[data-theme="dark"] .image-placeholder {
   color: var(--muted);
 }
 
@@ -1850,70 +1829,28 @@ body::before {
   background: var(--rule);
 }
 
-[data-theme="dark"] .account-item:hover {
-  background: #353535;
+@media (hover: hover) and (pointer: fine) {
+  [data-theme="dark"] .account-item:hover {
+    background: #353535;
+  }
 }
 
-[data-theme="dark"] .breaking-label {
+/* The dark reds are too dark to read on the dark page. */
+[data-theme="dark"] :is(.breaking-label, .account-error, .auth-field-error) {
   color: #ff777d;
 }
 
-[data-theme="dark"] .header-search input::placeholder {
-  color: var(--muted);
+[data-theme="dark"] .auth-submit:hover:not(:disabled) {
+  color: var(--paper);
 }
 
 [data-theme="dark"] .radio-panel {
   border: 1px solid var(--rule);
 }
 
-/* Theme toggle positioning */
-
-.utility-bar {
-  position: relative;
-}
-
-.utility-bar > .theme-toggle {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-@media (max-width: 650px) {
-  .header-search {
-    width: min(200px, 55vw);
-    gap: 8px;
-  }
-
-  .utility-bar > .theme-toggle {
-    position: static;
-    transform: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .theme-toggle {
+  .theme-toggle,
+  .account-controls a[href="/login"] {
     transition: none;
-  }
-}
-
-/* Theme transition */
-
-@media (prefers-reduced-motion: no-preference) {
-  html[data-theme="dark"] body {
-    animation: theme-dark-in 450ms ease-out;
-  }
-
-  html[data-theme="light"] body {
-    animation: theme-light-in 450ms ease-out;
-  }
-
-  @keyframes theme-dark-in {
-    from { opacity: .35; }
-    to { opacity: 1; }
-  }
-
-  @keyframes theme-light-in {
-    from { opacity: .35; }
-    to { opacity: 1; }
   }
 }

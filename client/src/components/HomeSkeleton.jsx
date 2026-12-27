@@ -20,16 +20,16 @@ function Story({ lead = false }) {
 
 export default function HomeSkeleton() {
   return (
-    <LoadingState>
-      <span className="visually-hidden">Loading news...</span>
+    <>
+      <div className="section-heading">
+        <h1>LATEST NEWS</h1>
+        <span>News, perspectives &amp; sound</span>
+      </div>
 
-      <div aria-hidden="true">
-        <div className="section-heading">
-          <h1>LATEST NEWS</h1>
-          <span>News, perspectives &amp; sound</span>
-        </div>
+      <LoadingState>
+        <span className="visually-hidden">Loading news...</span>
 
-        <div className="home-grid skeleton-grid">
+        <div className="home-grid skeleton-grid" aria-hidden="true">
           <div className="home-top">
             <Story lead />
           </div>
@@ -60,8 +60,12 @@ export default function HomeSkeleton() {
             </div>
           </section>
 
-          <section className="home-cats">
-            <h2>Latest by category</h2>
+          <section className="home-cats category-showcase">
+            <div className="showcase-heading">
+              <h2>Latest by category</h2>
+              <span>THE DAILY EDITION</span>
+            </div>
+
             <div className="showcase-grid">
               {Array.from({ length: 6 }, (_, i) => (
                 <Story key={i} />
@@ -70,21 +74,23 @@ export default function HomeSkeleton() {
           </section>
 
           <aside className="home-panels">
-  <section className="radio-panel">
-    <h2>Live Radio</h2>
-    <Block type="sk-radio" />
-  </section>
+            <div className="home-panels-inner">
+              <section className="radio-panel">
+                <h2>Live Radio</h2>
+                <Block type="sk-radio" />
+              </section>
 
-  <section>
-    <h2 className="box-label">Markets</h2>
-    <Block type="sk-label" />
-    <Block type="sk-text" />
-    <Block type="sk-text" />
-    <Block type="sk-text sk-short" />
-  </section>
-</aside>
+              <section>
+                <h2 className="box-label">Markets</h2>
+                <Block type="sk-label" />
+                <Block type="sk-text" />
+                <Block type="sk-text" />
+                <Block type="sk-text sk-short" />
+              </section>
+            </div>
+          </aside>
         </div>
-      </div>
-    </LoadingState>
+      </LoadingState>
+    </>
   );
 }
