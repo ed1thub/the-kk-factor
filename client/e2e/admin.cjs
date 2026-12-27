@@ -26,7 +26,8 @@ const assert = require("node:assert/strict");
         await page.setViewportSize({width:1280,height:900});
         await page.getByRole("link",{name:"Media library",exact:true}).first().click();
         await page.getByRole("heading",{name:"Media library",exact:true}).waitFor();
-        assert.equal(await page.evaluate(()=>document.activeElement.id),"main-content");
+        // Wait: in WebKit the focus arrives just after the heading.
+        await page.waitForFunction(()=>document.activeElement.id==="main-content",null,{timeout:5000});
       }
       await page.close();
       console.log("CMS browser checks passed:",role || "anonymous");
