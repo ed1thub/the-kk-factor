@@ -2,7 +2,15 @@
 
 Task T3.14 (US-14). This document says how the production environment is set up and released. It contains no secrets: passwords, keys and connection strings live only in Azure App Service settings and in the GitHub `production` environment.
 
-**Status (23/12/2026):** prepared, not created yet. The names below are proposed and are replaced with the real ones when the resources exist. No check in Section 6 has been run.
+**Status (27/12/2026):** the Azure resources exist, but nothing is deployed and the API app is stopped until the first release. The database, the secrets and the GitHub environment are still to do. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md).
+
+| Resource | Name |
+| --- | --- |
+| Resource group | `rg-kkfactor-production` |
+| API app | `kkfactor-api-prd-26457` (on the plan `asp-kkfactor-stg`) |
+| Static web app | `swa-kkfactor-prd`, https://gray-field-08d19d800.4.azurestaticapps.net |
+| Storage account | `stkkfactorprd26457`, private container `media` |
+| Deployment identity | `id-kkfactor-deploy-prd` |
 
 ## 1. Design
 
@@ -21,6 +29,8 @@ Production has the same structure as staging ([staging.md](staging.md), Section 
 
 - Heavy load on staging also slows production. Load tests (T3.12) and active security scans (T3.11) are not run during the UAT session or a demonstration.
 - Scaling the plan up or out affects both apps.
+- Keep the API app stopped while it has no code. An app that cannot start keeps restarting and takes processor time from staging ([evidence](test-evidence/sprint-3/t3.14-production.md), Section 3).
+- Do not release to production while a staging deployment is running.
 - The plan is in `rg-kkfactor-staging`. Deleting that resource group would take the production API down.
 
 **Address.** Production uses the default HTTPS address of the static web app.
@@ -70,7 +80,14 @@ az role assignment create --role "Storage Blob Data Contributor" \
 echo "API=$API"; echo "SITE=$SITE"; echo "ST=$ST"
 ```
 
-Then exclude only `/api/radio/stream/*` from the App Service authentication, as on staging ([staging.md](staging.md), Section 3, radio stream proxy route). Every other direct request must keep returning 401.
+Then stop the API app until the first release (`az webapp stop -g $RG -n $API`), and exclude only `/api/radio/stream/*` from the App Service authentication, as on staging ([staging.md](staging.md), Section 3, radio stream proxy route). Every other direct request must keep returning 401.
+
+```bash
+URL="$API_ID/config/authsettingsV2?api-version=2023-12-01"
+az rest --method get --url "$URL" \
+  | jq '{properties: (.properties | .globalValidation.excludedPaths = ["/api/radio/stream/*"])}' > /tmp/auth.json
+az rest --method put --url "$URL" --body @/tmp/auth.json -o none
+```
 
 ## 3. Database
 
@@ -123,6 +140,8 @@ az role assignment create --role "Website Contributor" \
   --assignee-principal-type ServicePrincipal --scope "$API_ID"
 az identity show -g $RG -n $ID --query "{client:clientId, tenant:tenantId}" -o table
 ```
+
+**First release.** Start the API app (`az webapp start -g $RG -n $API`) just before the workflow is run.
 
 **GitHub environment** `production` (Settings, Environments): allow deployments from `main` only, then add:
 

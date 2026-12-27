@@ -28,4 +28,4 @@ Every merge made without a prior approval is added here.
 
 | Pull request | Date | Reason | Reviewed afterwards by |
 | --- | --- | --- | --- |
-| None recorded on 27/12/2026 | | | |
+| #164 | 27/12/2026 | Not recorded | Open |
