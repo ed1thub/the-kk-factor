@@ -2,7 +2,7 @@
 
 Task T3.14 (US-14). This document says how the production environment is set up and released. It contains no secrets: passwords, keys and connection strings live only in Azure App Service settings and in the GitHub `production` environment.
 
-**Status (27/12/2026):** all resources, settings and secrets are in place, but the site is not live yet. The first release stopped at its API check, because the client had not been deployed before; the workflow is corrected, and the API app is stopped until the next release. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md).
+**Status (27/12/2026):** the first release (`a79a35f`) is live. The checks that need the Admin account are still to do. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md).
 
 | Resource | Name |
 | --- | --- |
@@ -163,18 +163,18 @@ az identity show -g $RG -n $ID --query "{client:clientId, tenant:tenantId}" -o t
 
 | Check | Expected | Result |
 | --- | --- | --- |
-| `/api/health` through the site | Database connected, released commit | Not run |
-| Plain HTTP to the site and to the API | 301 to HTTPS | Not run |
-| TLS 1.1 to the API | Refused | Not run |
-| Direct HTTPS request to the API | 401, except `/api/radio/stream/*` | Not run |
-| Anonymous read and list of the media container | Refused | Not run |
-| Security headers on the site | Same as staging | Not run |
+| `/api/health` through the site | Database connected, released commit | Pass |
+| Plain HTTP to the site and to the API | 301 to HTTPS | Pass |
+| TLS 1.1 to the API | Refused | Pass |
+| Direct HTTPS request to the API | 401, except `/api/radio/stream/*` | Pass |
+| Anonymous read and list of the media container | Refused | Pass |
+| Security headers on the site | Same as staging | Pass |
 | Register, log in, log out | Works; cookies are httpOnly and Secure | Not run |
-| Six failed logins | 429 on the sixth | Not run |
+| Six failed logins | 429 on the sixth | Pass |
 | Reader on an Admin API | 403 | Not run |
 | Article published in the CMS, image upload | Visible on the site | Not run |
-| Radio station through the proxy, for more than 45 seconds | Keeps playing | Not run |
-| Home, radio, music and CMS at 360, 768 and 1280 px | No layout errors | Not run |
+| Radio station through the proxy, for more than 45 seconds | Keeps playing | Pass (60 s) |
+| Home, radio, music and CMS at 360, 768 and 1280 px | No layout errors | Partly: see evidence |
 
 ## 7. Cost
 
