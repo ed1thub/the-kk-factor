@@ -63,7 +63,7 @@ To log out, go back to the website, select your initials, then **Log out**. Alwa
 
 ![Article editor](images/admin-guide/article-editor.png)
 
-- **Add a link:** select the words, type the full address in **Link URL** (it must start with `https://`), then select **Add link**.
+- **Add a link:** select the words, type the full address in **Link URL** (it must start with `https://`), then select **Add link**. A full `https://` address that you paste becomes a link by itself.
 - **Preview** shows the article as readers will see it. It also works before saving.
 - If you leave with unsaved changes, the CMS asks first.
 

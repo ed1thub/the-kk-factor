@@ -325,6 +325,18 @@ async function scan(page, label) {
       await button("Try again").click();
       await body.waitFor();
 
+      // Pasted text: only a full https address becomes a link, and a link that was copied stays one.
+      await page.goto(`${BASE}/admin/edit`);
+      await body.click();
+      await body.evaluate((element) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/html", '<p>Visit cyber.gov.au, http://example.org or me@example.com, then https://example.com/story and <a href="https://example.net/copied">copied</a>.</p>');
+        element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+      });
+      await body.getByText("Visit cyber.gov.au").waitFor();
+      assert.deepEqual(await body.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href"))),
+        ["https://example.com/story", "https://example.net/copied"], "pasted links");
+
       assert.deepEqual(api.problems, [], "no security policy or page errors");
       await page.close();
       console.log("Article editor checks passed at", width);

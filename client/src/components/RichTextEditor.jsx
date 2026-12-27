@@ -21,6 +21,8 @@ export default function RichTextEditor({
         link: {
           openOnClick: false,
           autolink: false,
+          // Pasted text is still linked with autolink off, and "cyber.gov.au" would become http://.
+          shouldAutoLink: (url) => /^https:\/\//i.test(url),
           HTMLAttributes: {
             target: null,
             rel: null,
