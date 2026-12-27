@@ -13,6 +13,7 @@ const {
   listUsers, updateUserRole, suspendUser, liftSuspension, deleteUser,
 } = require('../controllers/userController')
 const cmsRoutes = require('./cmsRoutes')
+const { liveAdminRouter } = require('./liveRoutes')
 
 const router = Router()
 
@@ -51,5 +52,6 @@ router.delete('/users/:id/suspension', userWrite, liftSuspension)
 router.delete('/users/:id', userWrite, refuseOwnAccount, deleteUser)
 
 router.use('/articles', cmsRoutes)
+router.use('/live-stories', liveAdminRouter)
 
 module.exports = router

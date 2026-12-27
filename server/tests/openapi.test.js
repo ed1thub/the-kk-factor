@@ -59,3 +59,21 @@ test('OpenAPI contract contains all T2.10 CMS operations', () => {
     )
   }
 })
+
+test('OpenAPI contract contains all live update operations (T3.01)', () => {
+  const spec = yaml.load(fs.readFileSync(path.join(__dirname, '../docs/openapi.yaml'), 'utf8'))
+
+  for (const [route, method, status, roles] of [
+    ['/live-stories', 'get', 200],
+    ['/live-stories/{id}', 'get', 200],
+    ['/live-stories/{id}/updates', 'get', 200],
+    ['/admin/live-stories', 'post', 201, ['admin', 'editor']],
+    ['/admin/live-stories/{id}', 'patch', 200, ['admin', 'editor']],
+    ['/admin/live-stories/{id}/updates', 'post', 201, ['admin', 'editor']],
+  ]) {
+    const operation = spec.paths[route][method]
+    expect(operation.responses[status]).toBeDefined()
+    expect(operation['x-allowed-roles']).toEqual(roles)
+    expect(operation.security).toEqual(roles && [{ accessCookie: [] }])
+  }
+})

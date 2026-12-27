@@ -1,4 +1,5 @@
 const Article = require('../models/Article')
+const LiveUpdate = require('../models/LiveUpdate')
 const Playlist = require('../models/Playlist')
 const RefreshSession = require('../models/RefreshSession')
 const User = require('../models/User')
@@ -74,13 +75,14 @@ function liftSuspension(adminId, userId) {
   })
 }
 
-// Removes the account, its sessions and its playlists for good. Articles stay online, so their
-// byline keeps the name. Uploads, tracks and stations stay too.
+// Removes the account, its sessions and its playlists for good. Articles and live updates stay
+// online, so their byline keeps the name. Uploads, tracks and stations stay too.
 function deleteUser(adminId, userId) {
   return changeAccount(adminId, userId, async (user, session, record) => {
     await keepOneAdmin(user, session)
     await record({ action: 'delete', from: user.role })
     await Article.updateMany({ author: user._id }, { $set: { authorName: user.name } }, { session, timestamps: false })
+    await LiveUpdate.updateMany({ author: user._id }, { $set: { authorName: user.name } }, { session })
     await RefreshSession.deleteMany({ userId: user._id }, { session })
     await Playlist.deleteMany({ owner: user._id }, { session })
     await user.deleteOne({ session })
