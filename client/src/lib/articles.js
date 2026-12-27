@@ -16,8 +16,8 @@ export const EMPTY_FORM = {
 };
 
 // Search matches titles and summaries. The API refuses an empty search, so it is left out.
-export function listArticles({ search, page }) {
-  return apiGet(`${PATH}?${new URLSearchParams({ page, ...(search && { search }) })}`);
+export function listArticles({ search, ...query }) {
+  return apiGet(`${PATH}?${new URLSearchParams({ ...query, ...(search && { search }) })}`);
 }
 
 export function getArticle(id) {

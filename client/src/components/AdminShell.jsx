@@ -1,6 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { listArticles } from "../lib/articles";
+import { formatDate } from "../lib/dates";
 import "./admin-shell.css";
 
 export default function AdminShell() {
@@ -33,6 +35,15 @@ export default function AdminShell() {
 
 export function AdminDashboard() {
   const { user } = useAuth();
+  const [drafts, setDrafts] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    listArticles({ status: "draft", page: 1, limit: 5 })
+      .then(({ articles }) => { if (active) setDrafts(articles); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, []);
   return <section><h1>Dashboard</h1><p>Manage articles, media and live updates.</p>
     <div className="cms-tiles">
       <Link to="/admin/articles">Articles</Link>
@@ -41,7 +52,17 @@ export function AdminDashboard() {
       <Link to="/admin/live">Live updates</Link>
       {user.role === "admin" && <Link to="/admin/users">Users</Link>}
     </div>
-    <h2>Recent drafts</h2><p>Article data will be connected in the CMS integration task.</p>
-    <h2>Scheduled articles</h2><p>Scheduling data is not connected yet.</p>
+    <h2>Recent drafts</h2>
+    {failed && <p role="alert">The drafts could not be loaded.</p>}
+    {!drafts && !failed && <p role="status">Loading drafts...</p>}
+    {drafts?.length === 0 && <p>No drafts.</p>}
+    <ul className="cms-article-list">
+      {drafts?.map((article) => (
+        <li key={article.id}>
+          <Link to={`/admin/edit/${article.id}`}>{article.title}</Link>
+          <p>Updated {formatDate(article.updatedAt)}</p>
+        </li>
+      ))}
+    </ul>
   </section>;
 }

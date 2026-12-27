@@ -31,5 +31,28 @@ const assert = require("node:assert/strict");
       await page.close();
       console.log("CMS browser checks passed:",role || "anonymous");
     }
+    // The dashboard lists real drafts (T3.24), says when there are none, and reports a failed load.
+    const draft = {id:"a1",title:"Harbour draft",updatedAt:"2026-12-28T00:00:00.000Z"};
+    for (const [answer,check] of [
+      [{json:{articles:[draft]}},page=>page.getByRole("link",{name:"Harbour draft",exact:true}).getAttribute("href").then(href=>assert.equal(href,"/admin/edit/a1"))],
+      [{json:{articles:[]}},page=>page.getByText("No drafts.",{exact:true}).waitFor()],
+      [{status:500,json:{message:"Error"}},page=>page.getByRole("alert").filter({hasText:"The drafts could not be loaded."}).waitFor()],
+    ]) {
+      const page = await browser.newPage({viewport:{width:360,height:800}});
+      let query;
+      await page.route("**/api/**", route => {
+        const url = new URL(route.request().url());
+        if (url.pathname.endsWith("/auth/me")) return route.fulfill({json:{user:{name:"Test user",role:"editor"}}});
+        if (url.pathname !== "/api/admin/articles") return route.fulfill({json:[]});
+        query = url.search;
+        return route.fulfill(answer);
+      });
+      await page.goto("http://localhost:4173/admin");
+      await check(page);
+      assert.equal(query,"?status=draft&page=1&limit=5");
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.close();
+    }
+    console.log("CMS browser checks passed: dashboard drafts");
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

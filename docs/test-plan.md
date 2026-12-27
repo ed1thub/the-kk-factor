@@ -8,7 +8,7 @@ The KK Factor: Online News Portal (BN304, Group G1_Mel)
 | Owner | Nur Siamul Hasan (Team Lead / Scrum Master) |
 | Sprint | Sprint 1: Foundation, Security and Core News (23/11/2026 to 13/12/2026, closed 07/12/2026); Sprint 2 (07/12/2026 to 27/12/2026) |
 | Acceptance | Product Owner (Dr Osamah A. Mahdi) at the Sprint Review. Planned for 14/12/2026; brought forward to 07/12/2026, where US-01 to US-04 were accepted and Sprint 1 closed |
-| Status | Baseline for Sprint 1. Extended for Sprint 2 on 22/12/2026 and 23/12/2026 (Section 5.6); to be extended for Sprint 3. |
+| Status | Baseline for Sprint 1. Extended for Sprint 2 on 22/12/2026 and 23/12/2026 (Section 5.6); extended for Sprint 3 on 28/12/2026 (Section 5.7). |
 
 The structure of this plan follows the test plan content set out in ISO/IEC/IEEE 29119-3 [1]: context and scope, approach, environments, criteria, test cases, defect handling, roles, schedule, risks and deliverables.
 
@@ -27,7 +27,7 @@ This plan defines how the team proves that each Sprint 1 and Sprint 2 user story
 
 **In scope (Sprint 2 backlog, Section 5.6):** US-05 live radio, US-06 music player, US-07 CMS article workflow, US-08 media, US-09 search, US-10 security baseline, US-15 home page and US-16 user and role management.
 
-**Not in this plan:** features planned for Sprint 3 (live updates, schedules, production deployment) and the tests that belong to them, such as OWASP ZAP scanning (T3.11), load testing (T3.12), end-to-end testing (T3.13) and user acceptance testing (T3.15). They are added to this plan when Sprint 3 starts.
+**Sprint 3:** Section 5.7 has one case per acceptance criterion. The detailed tests are added by their own tasks: OWASP ZAP scanning (T3.11), load testing (T3.12), end-to-end testing (T3.13) and user acceptance testing (T3.15).
 
 **Sprint 2 status (23/12/2026):** the Sprint 2 test cases are in Section 5.6. They were written on 22/12/2026 and extended on 23/12/2026 for US-09 and US-16, after most of the work had been tested, by matching each acceptance criterion to the evidence already recorded. No new test was run for them.
 
@@ -79,7 +79,7 @@ Tests TC-01-01 to TC-01-03 were planned to run from a team member's account, bec
 1. Every test case in Section 5 has a recorded result.
 2. Every acceptance criterion of US-01 to US-04 has passed.
 3. No open Critical or High defects (Section 6).
-4. Both CI checks pass on `main`.
+4. Both CI jobs (**Lint, test and build** and **Secret scan**) pass on `main`.
 5. Evidence is stored as described in Section 9.
 
 ## 5. Test cases
@@ -173,7 +173,7 @@ One case per acceptance criterion of the Sprint 2 plan. "Pass" means the linked 
 | TC-06-04 | US-06 | Licence source recorded for every track (NFR-08) | Pass: all ten demo tracks, CC BY 4.0 | [T2.05](test-evidence/sprint-2/t2.05-demo-seed.md) |
 | TC-07-01 | US-07 | Draft, preview and publish work end to end | Pass: API on staging, pages locally; publishing from the page was not tried on staging | [T2.10](test-evidence/sprint-2/t2.10-cms-staging.md), [T2.11](test-evidence/sprint-2/t2.11-article-editor.md) |
 | TC-07-02 | US-07 | XSS payloads stripped | Pass, in CI and on staging (draft save, not publish) | [T2.11](test-evidence/sprint-2/t2.11-article-editor.md) |
-| TC-07-03 | US-07 | Editor and Admin only | Pass in CI. On staging, a Reader was refused (recorded in #135, still open); the Editor account is not checked yet | [T2.19](test-evidence/sprint-2/t2.19-security-test-plan.md) |
+| TC-07-03 | US-07 | Editor and Admin only | Pass in CI. On staging, 25/12/2026: Reader refused (403), Editor and Admin allowed (200), signed out 401 (#135) | [T2.19](test-evidence/sprint-2/t2.19-staging-roles.md) |
 | TC-08-01 | US-08 | Type and size validated | Pass in CI; type also on staging, size limits not tried there | [T2.12](test-evidence/sprint-2/t2.12-media-staging.md), [T2.26](test-evidence/sprint-2/t2.26-media-upload.md) |
 | TC-08-02 | US-08 | Private Blob Storage with time-limited SAS URLs | Pass on staging | [T2.12](test-evidence/sprint-2/t2.12-media-staging.md), [T2.05](test-evidence/sprint-2/t2.05-demo-seed.md) |
 | TC-09-01 | US-09 | Results in under 1 s across 1,000 articles | Pass locally: slowest of 20 searches 47 ms. Staging: slowest 566 ms over the internet, but without 1,000 articles | [T2.14](test-evidence/sprint-2/t2.14-article-search.md) |
@@ -195,6 +195,25 @@ One case per acceptance criterion of the Sprint 2 plan. "Pass" means the linked 
 The US-16 criteria are proposed; the Product Owner has not confirmed them.
 
 T2.09 (CMS shell) and T2.25 (weather) have no evidence file of their own. Their checks are recorded in pull requests #105, #106 and #109, and their browser tests run in CI.
+
+### 5.7 Sprint 3 stories (US-11 to US-14)
+
+One case per acceptance criterion of the Sprint 3 plan. "Not built" and "Not run" are the state on 28/12/2026, the first day of the sprint.
+
+| ID | Story | Acceptance criterion | Result on 28/12/2026 | Task or evidence |
+| --- | --- | --- | --- | --- |
+| TC-11-01 | US-11 | Ticker shown within 2 s of publishing | Not built | T3.05, T3.06 |
+| TC-11-02 | US-11 | Live updates page with a LIVE badge | In part: stories and updates can be posted and read through the API and the CMS; the public page is not built | [T3.01](test-evidence/sprint-3/t3.01-live-updates-api.md), [T3.28](test-evidence/sprint-3/t3.28-live-updates-screen.md), T3.02 |
+| TC-11-03 | US-11 | Real-time delivery with automatic reconnection and replay of missed updates | In part: the API returns the updates after a given one (pass in CI); delivery and reconnection are not built | [T3.01](test-evidence/sprint-3/t3.01-live-updates-api.md), T3.03, T3.04, T3.05 |
+| TC-12-01 | US-12 | Overlapping slots rejected | Not built | T3.07, T3.08 |
+| TC-12-02 | US-12 | Scheduled items publish within 1 min | Not built | T3.07 |
+| TC-13-01 | US-13 | 200 concurrent users with 95th-percentile response under 500 ms | Not run | T3.12 |
+| TC-13-02 | US-13 | No high-risk ZAP alerts | Not run | T3.11 |
+| TC-13-03 | US-13 | WCAG 2.2 AA checks | Not run for the whole site | T3.17, T3.22 |
+| TC-13-04 | US-13 | User acceptance testing passed | Not run | T3.15 |
+| TC-14-01 | US-14 | HTTPS on App Service and Static Web Apps in production | Pass, 27/12/2026 | [T3.14](test-evidence/sprint-3/t3.14-production.md) |
+| TC-14-02 | US-14 | Scheduled backups with a tested restore | Not built | T3.18 |
+| TC-14-03 | US-14 | Admin guide delivered | Written and checked against the screens; not accepted yet | [T3.16](test-evidence/sprint-3/t3.16-admin-guide.md) |
 
 ## 6. Defect management
 
