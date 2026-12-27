@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import CategoryShowcase from "../components/CategoryShowcase";
 import ArticleCard from "../components/ArticleCard";
 import HeadlineList from "../components/HeadlineList";
 import TopStories from "../components/TopStories";
@@ -12,7 +12,9 @@ import { loadHome } from "../lib/feed";
 function Box({ area, name, label, empty, children }) {
   return (
     <section className={`home-box home-${area}`} aria-label={label ?? name}>
-      {empty ? <p className="box-note">{name} news is unavailable right now.</p> : children}
+      {empty ? (
+        <p className="box-note">{name} news is unavailable right now.</p>
+      ) : children}
     </section>
   );
 }
@@ -24,10 +26,12 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
+
     loadHome()
       .then((data) => active && setHome(data))
       .catch(() => active && setError("Unable to load news."))
       .finally(() => active && setLoading(false));
+
     return () => {
       active = false;
     };
@@ -37,9 +41,13 @@ export default function Home() {
   if (error) return <p role="alert">{error}</p>;
 
   const { business, sports, top, australia, world, byCategory } = home;
+
   const nothing =
-    !business && !sports && ![top, australia, world].some((a) => a.length) &&
+    !business &&
+    !sports &&
+    ![top, australia, world].some((a) => a.length) &&
     !byCategory.some((c) => c.items.length);
+
   if (nothing) return <p>No articles available.</p>;
 
   return (
@@ -54,11 +62,12 @@ export default function Home() {
           {top.length ? (
             <TopStories items={top} />
           ) : (
-            <p className="box-note">Top stories are unavailable right now.</p>
+            <p className="box-note">
+              Top stories are unavailable right now.
+            </p>
           )}
         </div>
 
-        {/* Business and Sports: one column on tablet; on desktop Sports shares a row with Australia. */}
         <div className="home-mid">
           <Box area="business" name="Business" empty={!business}>
             <h2 className="box-label">Latest in Business</h2>
@@ -78,6 +87,7 @@ export default function Home() {
 
         <Box area="world" name="World" empty={!world.length}>
           <h2 className="box-label">World</h2>
+
           <div className="world-grid">
             {world.slice(0, 6).map((item) => (
               <ArticleCard key={item.key} item={item} />
@@ -85,32 +95,17 @@ export default function Home() {
           </div>
         </Box>
 
-        <section className="home-cats" aria-labelledby="by-category">
-          <h2 className="box-label" id="by-category">Latest by category</h2>
-          <div className="cats-grid">
-            {byCategory.map((cat) => (
-              <div key={cat.slug} className="cat-block">
-                <h3>
-                  <Link to={`/category/${cat.slug}`}>{cat.name}</Link>
-                </h3>
-                {cat.items.length ? (
-                  <HeadlineList items={cat.items.slice(0, 3)} pictures="all" />
-                ) : (
-                  <p className="box-note">{cat.name} news is unavailable right now.</p>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
+        <CategoryShowcase categories={byCategory} />
 
         <aside className="home-panels">
-          <section className="radio-panel" id="radio">
-            <h2>Live Radio</h2>
+          <div className="home-panels-inner">
+            <section className="radio-panel" id="radio">
+              <h2>Live Radio</h2>
+              <RadioMiniPlayer />
+            </section>
 
-            <RadioMiniPlayer />
-          </section>
-
-          <MarketsPanel />
+            <MarketsPanel />
+          </div>
         </aside>
       </div>
     </>
