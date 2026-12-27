@@ -29,3 +29,4 @@ Every merge made without a prior approval is added here.
 | Pull request | Date | Reason | Reviewed afterwards by |
 | --- | --- | --- | --- |
 | #164 | 27/12/2026 | Small documentation change; no reviewer available during the holidays; merged by decision of the team lead | Open |
+| #165 | 27/12/2026 | Correction needed for the first production release; no reviewer available during the holidays; merged by the team lead. All required checks had passed; review requested from Anas Delowar | Open |
