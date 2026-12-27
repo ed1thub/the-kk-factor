@@ -6,7 +6,11 @@ const {
 
 const httpError = require('./httpError')
 
-function sanitizeCmsContent(content) {
+// name and maximum are for other CMS text cleaned the same way, such as live updates (T3.01).
+function sanitizeCmsContent(
+  content,
+  { name = 'Article content', maximum = 50000 } = {},
+) {
   const sanitized = sanitizeArticleHtml(content)
 
   const text = JSDOM.fragment(sanitized)
@@ -17,14 +21,14 @@ function sanitizeCmsContent(content) {
   if (!text) {
     throw httpError(
       400,
-      'Article content cannot be empty after sanitisation',
+      `${name} cannot be empty after sanitisation`,
     )
   }
 
-  if (sanitized.length > 50000) {
+  if (sanitized.length > maximum) {
     throw httpError(
       400,
-      'Sanitised article content exceeds the maximum length',
+      `${name} exceeds the maximum length after sanitisation`,
     )
   }
 

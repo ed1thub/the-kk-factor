@@ -24,7 +24,7 @@ Figure 1 shows the 13 entities modelled in T1.06. It does not yet show ExternalA
 
 ## 2. Entities
 
-Fifteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 23/12/2026 (UserChange added in T2.28).
+Fifteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the responsive UI, stores no data). Status is as at 27/12/2026 (LiveStory and LiveUpdate added in T3.01).
 
 | Entity | Purpose | Basis | Built in | Status |
 | --- | --- | --- | --- | --- |
@@ -39,8 +39,8 @@ Fifteen entities cover the data needs of objectives O1 to O4 and O6 (O5, the res
 | Track | Royalty-free demo music tracks with their licence record | O3, FR-04, NFR-08 | T2.05 (S2) | Implemented (`Track.js`, PR #79); ten CC BY 4.0 demo tracks on staging since 23/12/2026 (the first two since 14/12/2026) |
 | Playlist | A Reader's playlists | O3, FR-04, Q5 | T2.05 (S2) | Implemented (`Playlist.js`, PR #79) |
 | SavedArticle | Articles a Reader saves to read later | Q5 (new backlog item) | Sprint 2 or 3, when the client prioritises it | Planned |
-| LiveStory | A developing story with active or closed status | O1, FR-08, Q8 | T3.01 (S3) | Planned |
-| LiveUpdate | A short, timestamped update posted to a live story | O1, FR-08, Q8 | T3.01 (S3) | Planned |
+| LiveStory | A developing story with active or closed status | O1, FR-08, Q8 | T3.01 (S3) | Implemented (`LiveStory.js`) |
+| LiveUpdate | A short, timestamped update posted to a live story | O1, FR-08, Q8 | T3.01 (S3) | Implemented (`LiveUpdate.js`) |
 | ScheduleItem | Scheduled radio shows and live coverage slots | O4, FR-09, Q9 | T3.07 (S3) | Planned |
 | ExternalArticle | Articles from The Guardian Open Platform, read on the portal, kept for less than 24 hours | O1 (categories, real-time updates); Sprint 1 Review feedback (US-15) | T2.22 (S2) | Implemented (`ExternalArticle.js`) |
 
@@ -351,23 +351,25 @@ The track list is embedded as IDs because one playlist is always read and change
 
 A compound unique index on `user` and `article` stops an article from being saved twice. Saved articles are a separate collection rather than an array in User because the list can grow without limit [1]. `createdAt` gives the "saved on" date.
 
-### 3.11 LiveStory
+### 3.11 LiveStory (implemented in T3.01)
 
 | Field | Type | Rules |
 | --- | --- | --- |
 | `title` | String | Required |
 | `status` | String | `active` or `closed`; the LIVE badge shows while a story is active (T3.02) |
-| `article` | Ref Article | Optional; the full article about the story, if there is one |
+| `article` | Ref Article | Optional; the full article about the story, if there is one. It must be published when it is linked, and the API hides the link while the article is not published |
 | `createdBy` | Ref User | Required; an Editor or Admin |
-| `closedAt` | Date | Set when the story is closed |
+| `closedAt` | Date | Set when the story is closed; cleared when it is opened again |
+| `lastUpdateAt` | Date | Time of the newest update. Posting writes it, so that posting and closing at the same moment run one after the other |
 
-### 3.12 LiveUpdate
+### 3.12 LiveUpdate (implemented in T3.01)
 
 | Field | Type | Rules |
 | --- | --- | --- |
 | `story` | Ref LiveStory | Required |
-| `body` | String | Required; short text, sanitised like article content |
+| `body` | String | Required; short text, sanitised like article content, at most 2,000 characters |
 | `author` | Ref User | Required; an Editor or Admin |
+| `authorName` | String | The byline once the author's account is deleted, as for articles (T2.28) |
 
 Updates are a separate collection because a developing story can collect any number of them [1]. The index on `story` and `_id` returns a story's updates in posting order, because an ObjectId begins with its creation time. A client that reconnects can then ask for every update after the last ID it received (replay of missed updates). T3.03 confirms this replay method when it is built.
 
@@ -456,7 +458,7 @@ Indexes, apart from the unique index MongoDB creates on every `_id`:
 | Station | `radioBrowserUuid` (unique); `featuredOrder` | No duplicate stations; featured list order |
 | Playlist | `owner` | A Reader's playlists |
 | SavedArticle | `{ user, article }` (unique); `{ user, createdAt: -1 }` | No duplicates; a Reader's saved list, newest first |
-| LiveStory | `status` | Active stories for the LIVE badge |
+| LiveStory | `{ status, createdAt: -1 }` | Active stories for the LIVE badge, newest first |
 | LiveUpdate | `{ story, _id }` | Feed order and replay of missed updates (T3.03) |
 | ScheduleItem | `{ kind, startsAt }` | Overlap checks and the public schedule |
 | ExternalArticle | `{ source, externalId, category }` (unique); `{ category, publishedAt: -1 }`; `expiresAt` (TTL) | No duplicates per category; newest headlines per category; deletion within 24 hours (T2.22) |
@@ -474,12 +476,12 @@ Because MongoDB does not check references, the API applies these rules:
 | A media file is used by an article or track | It cannot be deleted: `DELETE /api/media/:id` (Admin or Editor, T2.13) returns 409 while any Article or Track references it, including unpublished articles |
 | A track is deleted | It is removed from every playlist that contains it |
 | A station is used by a scheduled radio show | It cannot be removed from the featured list until the slot is changed or removed |
-| A live story is closed | No new updates can be posted to it; its updates stay readable |
+| A live story is closed | No new updates can be posted to it; its updates stay readable. It can be opened again |
 | A user logs out | Their refresh session is revoked (T1.09) |
 
 **Media reference integrity (T2.12).** `mediaReferences.js` provides `withMediaReference(mediaId, kind, operation)` and `acquireMediaReference(mediaId, kind, session)`. Reference creation and deletion preparation increment the same Media document's `referenceVersion` in a transaction; all dependent writes must use the same session. A replica set or other transaction-capable MongoDB deployment is required. `mediaRemoval.js` handles blob deletion and metadata cleanup with a recoverable `deleting` state, behind `DELETE /api/media/:id` (T2.13). Article and Track writes use the guard; it does not protect writes that bypass it. Reference lookups have no index yet and scan both collections.
 
-**Deleting a user account (T2.28).** In one transaction: the account, its refresh sessions and its playlists are removed; its articles get `authorName`; a `UserChange` record is added. References to the user in media, tracks, stations and edit history stay as they are. The rules are the team lead's (23/12/2026); the Product Owner has not confirmed them yet.
+**Deleting a user account (T2.28).** In one transaction: the account, its refresh sessions and its playlists are removed; its articles and live updates get `authorName`; a `UserChange` record is added. References to the user in media, tracks, stations and edit history stay as they are. The rules are the team lead's (23/12/2026); the Product Owner has not confirmed them yet.
 
 ## 6. Open points
 

@@ -7,6 +7,7 @@ const externalNewsRoutes = require('./externalNewsRoutes')
 const mediaRoutes = require('./mediaRoutes')
 const { trackRouter, playlistRouter } = require('./musicRoutes')
 const radioRoutes = require('./radioRoutes')
+const { liveRouter } = require('./liveRoutes')
 
 // Mounts every API route under /api.
 const router = Router()
@@ -21,6 +22,7 @@ router.use('/categories', categoryRouter)
 router.use('/external-news', externalNewsRoutes)
 router.use('/media', mediaRoutes)
 router.use('/radio', radioRoutes)
+router.use('/live-stories', liveRouter)
 
 router.use('/tracks', trackRouter)
 router.use('/playlists', playlistRouter)

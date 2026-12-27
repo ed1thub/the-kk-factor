@@ -46,6 +46,8 @@ tags:
     description: Protected editorial article management for Admins and Editors
   - name: Users
     description: User accounts and roles, for Admins (T2.28)
+  - name: Live updates
+    description: Developing stories and their feed of short updates (T3.01)
 
 paths:
   /weather:
@@ -1476,6 +1478,307 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /live-stories:
+    get:
+      tags:
+        - Live updates
+      summary: List live stories
+      description: |
+        Newest story first. No login is needed. Use status=active for the stories that show a LIVE badge.
+        Unknown query parameters return 400.
+      operationId: listLiveStories
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, closed]
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Live stories retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveStoryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /live-stories/{id}:
+    get:
+      tags:
+        - Live updates
+      summary: Retrieve one live story
+      description: |
+        A closed story stays readable. Its updates are read separately.
+      operationId: getLiveStory
+      parameters:
+        - $ref: '#/components/parameters/LiveStoryId'
+      responses:
+        '200':
+          description: Live story retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveStory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /live-stories/{id}/updates:
+    get:
+      tags:
+        - Live updates
+      summary: Read the updates of a live story
+      description: |
+        Without after or before: the newest updates, newest first, to open the page.
+        before=<update id>: older updates, newest first, to load more.
+        after=<update id>: updates posted after that one, oldest first. A reader who was away sends the ID of
+        the last update they have, and repeats with the newest ID received while hasMore is true (replay, T3.03).
+        after and before cannot be combined. An ID that does not exist is still a valid position.
+      operationId: listLiveUpdates
+      parameters:
+        - $ref: '#/components/parameters/LiveStoryId'
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Updates retrieved successfully
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveUpdateList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/live-stories:
+    post:
+      tags:
+        - Live updates
+      summary: Open a live story
+      description: |
+        The story is active and public at once. A linked article must be published.
+        The request must include an allowed Origin.
+      operationId: createLiveStory
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LiveStoryCreate'
+      responses:
+        '201':
+          description: Live story opened
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveStory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient permissions or forbidden Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/live-stories/{id}:
+    patch:
+      tags:
+        - Live updates
+      summary: Change, close or reopen a live story
+      description: |
+        Send only the fields that change. status=closed stops new updates and sets closedAt; status=active
+        opens the story again and clears closedAt. Send updatedAt as it was when the story was opened for
+        editing: if someone else has saved since, the answer is 409 and nothing changes. Posting an update
+        does not change updatedAt. The request must include an allowed Origin.
+      operationId: updateLiveStory
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - $ref: '#/components/parameters/LiveStoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LiveStoryUpdate'
+      responses:
+        '200':
+          description: Live story saved
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveStory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient permissions or forbidden Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The story was changed by someone else since it was opened
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/live-stories/{id}/updates:
+    post:
+      tags:
+        - Live updates
+      summary: Post an update to a live story
+      description: |
+        The time and the author are set by the server. The text is cleaned like article content (T2.11);
+        text that is empty after cleaning returns 400. Updates cannot be changed or deleted.
+        The request must include an allowed Origin.
+      operationId: createLiveUpdate
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - $ref: '#/components/parameters/LiveStoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LiveUpdateCreate'
+      responses:
+        '201':
+          description: Update posted
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveUpdate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Insufficient permissions or forbidden Origin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The story is closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /categories:
     get:
       tags:
@@ -2252,6 +2555,15 @@ components:
 
   parameters:
 
+    LiveStoryId:
+      name: id
+      in: path
+      required: true
+      description: Live story ID
+      schema:
+        type: string
+        pattern: '^[a-fA-F0-9]{24}$'
+
     StationId:
       name: id
       in: path
@@ -2922,6 +3234,148 @@ components:
               type: integer
               minimum: 0
               example: 3
+
+    LiveStory:
+      type: object
+      required: [id, title, status, article, createdAt, updatedAt, closedAt, lastUpdateAt]
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439021
+        title:
+          type: string
+          example: Storm crosses the coast
+        status:
+          type: string
+          enum: [active, closed]
+          description: The LIVE badge shows while a story is active
+        article:
+          type: object
+          nullable: true
+          description: The full article about the story; null when there is none or while it is not published
+          required: [id, title]
+          properties:
+            id:
+              type: string
+            title:
+              type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last change to the story itself. Send it back when saving an edit
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastUpdateAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Time of the newest update
+
+    LiveStoryList:
+      type: object
+      required: [stories, pagination]
+      properties:
+        stories:
+          type: array
+          items:
+            $ref: '#/components/schemas/LiveStory'
+        pagination:
+          type: object
+          required: [page, limit, total, totalPages]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            totalPages:
+              type: integer
+
+    LiveStoryCreate:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        article:
+          type: string
+          nullable: true
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: ID of a published article
+
+    LiveStoryUpdate:
+      type: object
+      additionalProperties: false
+      description: At least one of title, article and status
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        article:
+          type: string
+          nullable: true
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: ID of a published article, or null to remove the link
+        status:
+          type: string
+          enum: [active, closed]
+        updatedAt:
+          type: string
+          format: date-time
+
+    LiveUpdate:
+      type: object
+      required: [id, storyId, body, author, createdAt]
+      properties:
+        id:
+          type: string
+          description: Also the position in the feed; later updates have a higher ID
+          example: 507f1f77bcf86cd799439022
+        storyId:
+          type: string
+        body:
+          type: string
+          description: Short sanitised HTML
+          example: <p>Trains are running again.</p>
+        author:
+          type: string
+          example: News Editor
+        createdAt:
+          type: string
+          format: date-time
+
+    LiveUpdateList:
+      type: object
+      required: [updates, hasMore]
+      properties:
+        updates:
+          type: array
+          items:
+            $ref: '#/components/schemas/LiveUpdate'
+        hasMore:
+          type: boolean
+          description: True when there are more updates in the direction that was asked for
+
+    LiveUpdateCreate:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Rich-text HTML with the same tags as article content
 
     ExternalArticle:
       type: object
