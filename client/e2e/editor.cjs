@@ -69,6 +69,8 @@ async function open(browser, width, api, route) {
 
 const axeSource = fs.readFileSync(require.resolve("axe-core"), "utf8");
 async function scan(page, label) {
+  // A menu that is still fading out has too little contrast, so wait for the short animations.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < 1000).map((a) => a.finished)));
   // Through the debugger, because the page's own policy blocks injected scripts.
   await page.evaluate(axeSource);
   const found = await page.evaluate(async () => (await window.axe.run(document, {
@@ -85,6 +87,8 @@ async function scan(page, label) {
       const page = await open(browser, width, api, "/admin/edit");
       const body = page.getByRole("textbox", { name: "Article content" });
       const button = (name) => page.getByRole("button", { name, exact: true });
+      // On a phone the menu is behind a button (T3.29).
+      const openMenu = async () => { if (width < 768) await page.getByRole("button", { name: "Open the CMS menu" }).click(); };
       const says = (text) => page.locator(".cms-feedback").filter({ hasText: text }).waitFor();
       const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${width}`);
       const shot = (name) => process.env.EDITOR_SHOTS && page.screenshot({ path: path.join(process.env.EDITOR_SHOTS, `editor-${name}-${width}.png`), fullPage: true });
@@ -111,6 +115,8 @@ async function scan(page, label) {
       await page.keyboard.type("Bold text");
       assert.equal(await button("Bold").getAttribute("aria-pressed"), "true");
       await page.keyboard.press("Control+b");
+      // Ctrl+B is only Bold: it must not open or close the CMS menu (T3.29).
+      assert.equal(await page.getByRole("navigation", { name: "CMS" }).isVisible(), width >= 768);
       await page.keyboard.press("Enter");
       await page.keyboard.type("See Link me");
 
@@ -230,6 +236,7 @@ async function scan(page, label) {
           ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([category]) })
           : real(url, options));
       }, CATEGORY);
+      await openMenu();
       await page.getByRole("navigation", { name: "CMS" }).getByRole("link", { name: "New article" }).click();
       await page.getByRole("heading", { name: "New article" }).waitFor();
       await cover.waitFor();
@@ -245,6 +252,7 @@ async function scan(page, label) {
       // Leaving with unsaved text asks first: menu link, then Back.
       await page.getByLabel("Title").fill("Third title");
       const menu = page.getByRole("navigation", { name: "CMS" });
+      await openMenu();
       await menu.getByRole("link", { name: "Articles" }).click();
       const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
       await dialog.waitFor();
@@ -252,6 +260,7 @@ async function scan(page, label) {
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
       assert.equal(await page.getByLabel("Title").inputValue(), "Third title");
+      await openMenu();
       await menu.getByRole("link", { name: "Articles" }).click();
       await dialog.getByRole("button", { name: "Leave" }).click();
       await page.getByRole("heading", { name: "Articles", exact: true }).waitFor();
@@ -281,6 +290,7 @@ async function scan(page, label) {
       assert.equal(await page.getByLabel("Title").inputValue(), "Fourth title");
       await button("Save changes").click();
       await says("Changes saved.");
+      await openMenu();
       await menu.getByRole("link", { name: "New article" }).click();
       await page.getByRole("heading", { name: "New article" }).waitFor();
       await page.getByLabel("Title").waitFor();

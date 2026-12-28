@@ -1,0 +1,106 @@
+/* Theme of the CMS (T3.29): Tailwind for the shadcn/ReUI components. It is imported by AdminShell only,
+   so public pages never load it. Three rules keep the public site safe when a user goes back to it:
+   1. No Tailwind Preflight. The small reset below only reaches .cms-ui and the components ([data-slot]).
+   2. Class names are read only from the files listed with @source.
+   3. Colour names never reuse the names in index.css (--muted, --accent and so on). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "tw-animate-css";
+
+@source "./components/ui";
+@source "./components/reui";
+@source "./components/AdminShell.jsx";
+@source "./components/CmsPage.jsx";
+@source "./components/MediaPreview.jsx";
+@source "./components/MediaUpload.jsx";
+@source "./pages/MediaLibrary.jsx";
+
+/* The CMS is always light. The components have dark: styles, and this class is never set. */
+@custom-variant dark (&:is(.dark *));
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"]));
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
+
+@theme {
+  --font-sans: "DM Sans", Arial, sans-serif;
+  --font-display: "Libre Caslon Display", Georgia, serif;
+
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+
+  --color-background: #f7f6f2;
+  --color-foreground: #171717;
+  --color-card: #fff;
+  --color-card-foreground: #171717;
+  --color-popover: #fff;
+  --color-popover-foreground: #171717;
+  --color-primary: #171717;
+  --color-primary-foreground: #fff;
+  --color-secondary: #efede7;
+  --color-secondary-foreground: #171717;
+  --color-muted: #efede7;
+  --color-muted-foreground: #5f5e59;
+  --color-accent: #efede7;
+  --color-accent-foreground: #171717;
+  --color-destructive: #a3201b;
+  --color-border: #e6e3db;
+  --color-input: #8f8d86;
+  --color-ring: #2463a6;
+  --color-marker: #f4c542;
+  --color-audio: #ece8f6;
+  --color-audio-foreground: #5b3fa0;
+
+  --color-sidebar: #fff;
+  --color-sidebar-foreground: #171717;
+  --color-sidebar-accent: #f3f1eb;
+  --color-sidebar-accent-foreground: #171717;
+  --color-sidebar-border: #e6e3db;
+  --color-sidebar-ring: #2463a6;
+}
+
+/* The components also read these four names directly. */
+:root {
+  --foreground: var(--color-foreground);
+  --secondary: var(--color-secondary);
+  --sidebar-border: var(--color-sidebar-border);
+  --sidebar-accent: var(--color-sidebar-accent);
+}
+
+/* The parts of Preflight the components need. Low specificity and a low layer: every utility wins. */
+@layer base {
+  :where([data-slot], .cms-ui, .cms-ui *),
+  :where([data-slot], .cms-ui, .cms-ui *)::before,
+  :where([data-slot], .cms-ui, .cms-ui *)::after {
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--color-border);
+  }
+  :where([data-slot], .cms-ui) { line-height: 1.5; }
+  :where([data-slot], .cms-ui *):where(h1, h2) { font-size: inherit; font-weight: inherit; }
+  :where([data-slot], .cms-ui *):where(ul) { list-style: none; }
+  :where([data-slot], .cms-ui *):where(a) { text-decoration: none; }
+  :where([data-slot], .cms-ui *):where(img, svg) { display: block; }
+  :where([data-slot], .cms-ui *):where(button, input),
+  :where([data-slot], .cms-ui *)::file-selector-button {
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+  :where([data-slot], .cms-ui *):where(button) { cursor: pointer; }
+}
+
+/* Less motion: the menu and the dialog only fade, and loading blocks stand still. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="alert-dialog-content"], [data-slot="dialog-content"] { --tw-enter-scale: 1 !important; --tw-exit-scale: 1 !important; }
+  [data-slot="sidebar"][data-mobile] { transition-property: opacity; }
+  [data-slot="button"]:active { scale: none; }
+  [data-slot="tabs-indicator"] { transition: none; }
+  [data-slot="skeleton"] { animation: none; }
+}

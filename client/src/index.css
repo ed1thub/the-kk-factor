@@ -31,8 +31,11 @@ body {
   font-family: var(--sans);
 }
 
-a {
-  color: inherit;
+/* In a layer, so the button-style links of the CMS can set their own colour. */
+@layer base {
+  a {
+    color: inherit;
+  }
 }
 
 .newspaper {

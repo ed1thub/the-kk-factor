@@ -2,9 +2,17 @@ import { apiFetch, apiGet, apiSend, ignoreMissing } from "./api.js";
 
 const PAGE_SIZE = 12;
 
-// One page of the CMS media library, newest first. Search matches file names.
-export function listMedia({ search, page }) {
-  return apiGet(`/api/media?${new URLSearchParams({ search, page, limit: PAGE_SIZE })}`);
+// One page of the CMS media library, newest first. Search matches file names. kind: "image", "audio" or "" for both.
+export function listMedia({ search, page, kind = "" }, limit = PAGE_SIZE) {
+  return apiGet(`/api/media?${new URLSearchParams({ search, page, limit, ...(kind && { kind }) })}`);
+}
+
+// How many files of each kind match the search: { "": 86, image: 71, audio: 15 }.
+export async function countMedia(search) {
+  const [image, audio] = await Promise.all(["image", "audio"].map((kind) => (
+    listMedia({ search, page: 1, kind }, 1).then(({ pagination }) => pagination.total)
+  )));
+  return { "": image + audio, image, audio };
 }
 
 // Images for the article editor's cover picker, newest first.
@@ -49,6 +57,9 @@ const DELETE_ERRORS = {
 export function deleteMedia(id) {
   return apiSend(`/api/media/${id}`, "DELETE", undefined, DELETE_ERRORS).catch(ignoreMissing);
 }
+
+const TYPES = { "image/jpeg": "JPG", "image/png": "PNG", "image/webp": "WebP", "audio/mpeg": "MP3" };
+export const typeName = ({ contentType }) => TYPES[contentType] ?? contentType;
 
 export function formatSize(bytes) {
   return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;

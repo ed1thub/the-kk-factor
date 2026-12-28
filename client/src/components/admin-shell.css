@@ -1,59 +1,43 @@
-.cms-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; padding: 24px; max-width: 1280px; margin: auto; }
-.cms-sidebar { border: 1px solid #999; padding: 16px; align-self: start; overflow-wrap: anywhere; }
-.cms-sidebar nav { display: flex; flex-direction: column; gap: 8px; }
-.cms-sidebar a, .cms-tiles a { display: block; padding: 12px; border: 1px solid #999; color: inherit; }
-.cms-sidebar a[aria-current="page"] { font-weight: bold; text-decoration: underline; }
-.cms-content { min-width: 0; overflow-wrap: anywhere; }
+/* The CMS has a plain page colour, without the paper texture of the public site. */
+body:has(.cms-shell)::before { display: none; }
+/* The now-playing bar stays beside the menu, so it never covers the links at the bottom of it. */
+@media (min-width: 768px) { body:has(.cms-shell) .now-playing { left: 268px; } }
+.cms-content { min-width: 0; overflow-wrap: anywhere; outline: none; }
+.cms-content > * > h1 { margin: 0 0 16px; font: 400 32px/1.25 var(--serif); }
+/* The screens that still have their old markup (steps 2 to 4) share the sizes of the new components:
+   controls 36 px high (44 px under a finger) with 6 px corners, content in white panels with 8 px corners. */
+.cms-shell { --line: #e6e3db; --field: #8f8d86; --control: 36px; background: #f7f6f2; }
+@media (pointer: coarse) { .cms-shell { --control: 44px; } }
+.cms-content h2:not(.cms-ui *) { font-size: 16px; }
 .cms-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 20px 0; }
-.cms-shell :focus-visible { outline: 3px solid #2463a6; outline-offset: 3px; }
+.cms-tiles a { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: white; color: inherit; font-weight: 600; text-decoration: none; }
+/* The dialogs and the phone menu are outside .cms-shell. The main area gets focus after each move, so no ring there. */
+:is(.cms-shell :not(main), [data-slot]):focus-visible { outline: 2px solid #2463a6; outline-offset: 2px; }
 .cms-skip { position: absolute; left: 12px; top: -100px; padding: 12px; background: white; color: black; z-index: 100; }
 .cms-skip:focus { top: 12px; }
-@media (max-width: 650px) { .cms-shell { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 16px; } }
-
-/* Media library (T2.13) */
-.cms-media h1 { margin-top: 0; }
-.cms-media form, .cms-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cms-media label, .cms-search label { flex: 1 1 100%; }
-.cms-media input, .cms-search input { flex: 1 1 180px; min-width: 0; max-width: 360px; min-height: 44px; padding: 8px 12px; border: 1px solid #767676; background: white; color: inherit; font: inherit; }
-.cms-media button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--ink); background: white; color: var(--ink); font: inherit; cursor: pointer; transition: transform 160ms var(--ease-out); }
-.cms-media button:active:not(:disabled, [aria-disabled="true"]) { transform: scale(.97); }
-.cms-media button:disabled, .cms-media button[aria-disabled="true"] { opacity: .5; cursor: default; }
-.cms-media .cms-danger { border-color: #a3201b; background: #a3201b; color: white; }
-.cms-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); align-items: start; gap: 12px; margin: 16px 0; padding: 0; list-style: none; }
-.cms-media-item { min-width: 0; padding: 12px; border: 1px solid #999; }
-.cms-media-item img, .cms-media-placeholder { display: grid; place-items: center; width: 100%; height: 150px; object-fit: contain; background: #ebe9e3; }
-.cms-media-item h2 { margin: 12px 0 4px; font-size: 16px; }
-.cms-media-item p { margin: 4px 0; font-size: 14px; }
-.cms-media-item > button { margin-top: 8px; }
-.cms-media-confirm { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #999; }
-.cms-media-confirm p { flex: 1 1 100%; margin: 0; }
 .cms-media-error { color: #a3201b; font-weight: 700; }
-.cms-media-pages { display: flex; gap: 8px; }
-@media (prefers-reduced-motion: reduce) { .cms-media button:active:not(:disabled, [aria-disabled="true"]) { transform: none; } }
-
-/* Upload form on the media page and in the article editor (T2.26) */
-.cms-upload { display: grid; gap: 8px; max-width: 700px; padding: 12px; border: 1px solid #999; }
-.cms-media .cms-upload { margin-bottom: 16px; }
-.cms-upload p { margin: 0; }
-.cms-upload label { display: grid; gap: 6px; }
-.cms-media .cms-upload input, .cms-upload input { width: 100%; min-width: 0; max-width: none; min-height: 44px; padding: 8px 12px; border: 1px solid #767676; border-radius: 0; background: white; color: inherit; font: inherit; }
 
 /* Articles and article editor (T2.11) */
 .cms-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.cms-actions button, .cms-search button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--ink); background: white; color: var(--ink); font: inherit; cursor: pointer; }
+.cms-actions button, .cms-content .cms-search button { min-height: var(--control); padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: scale 120ms ease-out; }
+.cms-actions button:hover:not(:disabled, .cms-primary, .cms-danger), .cms-content .cms-search button:hover { background: #efede7; }
+.cms-actions button:active, .cms-content .cms-search button:active { scale: .97; }
+@media (prefers-reduced-motion: reduce) { .cms-actions button:active, .cms-content .cms-search button:active { scale: none; } }
 .cms-actions .cms-primary { background: var(--ink); color: white; }
 .cms-actions button:disabled, .cms-actions button[aria-disabled="true"] { opacity: .5; cursor: default; }
 .cms-editor fieldset { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .cms-editor fieldset > label { display: grid; gap: 6px; max-width: 700px; }
-.cms-editor fieldset > label :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #767676; border-radius: 0; background: white; color: inherit; font: inherit; }
+.cms-editor fieldset > label :is(input, select, textarea) { width: 100%; min-width: 0; min-height: var(--control); padding: 6px 12px; border: 1px solid var(--field); border-radius: 6px; background: white; color: inherit; font: inherit; }
 .cms-editor fieldset > .cms-check { display: flex; align-items: center; min-height: 44px; }
 .cms-editor .cms-check input { flex: none; width: 20px; min-height: 20px; }
 .cms-feedback p { margin: 0 0 8px; }
-.cms-preview { margin-top: 24px; padding: 16px; border: 1px solid #999; background: var(--paper); }
-.cms-dialog { max-width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--ink); }
+.cms-preview { margin-top: 24px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.cms-dialog { max-width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line, #e6e3db); border-radius: 8px; }
 .cms-dialog h2 { margin-top: 0; }
-.cms-article-list { margin: 16px 0; padding: 0; list-style: none; }
-.cms-article-list li { padding: 12px 0; border-top: 1px solid #999; }
+.cms-article-list { margin: 16px 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: white; list-style: none; }
+.cms-article-list:empty { display: none; }
+.cms-article-list li { padding: 12px 16px; }
+.cms-article-list li + li { border-top: 1px solid var(--line); }
 .cms-article-list a { font-weight: 700; }
 .cms-article-list p { margin: 4px 0 0; font-size: 14px; }
 
@@ -63,10 +47,10 @@
 .cms-user h2 { margin: 0; font-size: 16px; }
 .cms-user-controls { align-items: center; }
 .cms-user-controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.cms-user select, .cms-days input { min-height: 44px; padding: 8px 12px; border: 1px solid #767676; border-radius: 0; background: white; color: inherit; font: inherit; font-size: 16px; }
-.cms-user-confirm { flex: 1 1 100%; padding: 12px; border: 1px solid #999; }
+.cms-user select, .cms-days input { min-height: var(--control); padding: 6px 12px; border: 1px solid var(--field); border-radius: 6px; background: white; color: inherit; font: inherit; font-size: 16px; }
+.cms-user-confirm { flex: 1 1 100%; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: #f7f6f2; }
 .cms-article-list .cms-user-confirm p { margin: 0 0 12px; }
-.cms-article-list .cms-suspended { color: #a3201b; font-weight: 700; }
+.cms-article-list .cms-suspended { color: #a3201b; font-weight: 600; }
 .cms-actions .cms-delete { border-color: #a3201b; color: #a3201b; }
 .cms-actions .cms-danger { border-color: #a3201b; background: #a3201b; color: white; }
 .cms-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; }
@@ -75,16 +59,16 @@
 .cms-days button { min-width: 44px; }
 .cms-days label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .cms-days input { width: 96px; }
-.cms-tabs { display: flex; margin: 20px 0 0; border-bottom: 1px solid #999; }
-.cms-tabs button { min-height: 44px; padding: 8px 20px; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
-.cms-tabs button[aria-selected="true"] { border-bottom-color: var(--ink); font-weight: 700; }
+.cms-tabs { display: flex; width: fit-content; margin: 16px 0 0; padding: 3px; border-radius: 6px; background: #efede7; }
+.cms-tabs button { min-height: calc(var(--control) - 6px); padding: 2px 12px; border: 0; border-radius: 4px; background: none; color: #5f5e59; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cms-tabs button[aria-selected="true"] { background: white; color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
 
 /* Live updates (T3.28) */
-.cms-details { max-width: 700px; margin: 16px 0; padding: 0 12px; border: 1px solid #999; }
+.cms-details { max-width: 700px; margin: 16px 0; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: white; }
 .cms-details[open] { padding-bottom: 12px; }
 .cms-details summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
 .cms-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cms-filter select { min-height: 44px; padding: 8px 12px; border: 1px solid #767676; border-radius: 0; background: white; color: inherit; font: inherit; }
+.cms-filter select { min-height: var(--control); padding: 6px 12px; border: 1px solid var(--field); border-radius: 6px; background: white; color: inherit; font: inherit; }
 .cms-article-list .cms-update p { margin: 8px 0 0; font-size: 16px; }
 
 /* Confirmation pop-up (T2.27). At the top, so a phone keyboard never covers it; clicks go through it. */
@@ -99,3 +83,8 @@
 }
 @media (prefers-reduced-motion: reduce) { .cms-toast { animation-name: cms-toast-fade; } }
 @keyframes cms-toast-fade { from, to { opacity: 0; } 6%, 95% { opacity: 1; } }
+
+/* Search rows of the old screens: one line, the field as wide as in the new toolbar. */
+.cms-content .cms-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.cms-content .cms-search label { flex: 1 1 100%; font-weight: 600; }
+.cms-content .cms-search input { flex: 0 1 288px; min-width: 0; min-height: var(--control); padding: 6px 12px; border: 1px solid var(--field); border-radius: 6px; background: white; color: inherit; font: inherit; }
