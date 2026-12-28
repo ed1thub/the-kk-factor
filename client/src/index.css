@@ -292,31 +292,6 @@ article:hover .article-image img {
   text-decoration: none;
 }
 
-.programme {
-  display: flex;
-  gap: 15px;
-  padding: 18px 0;
-  border-bottom: 1px solid #666;
-}
-
-.programme > span {
-  color: var(--accent);
-  font-size: 11px;
-}
-
-.programme h3 {
-  margin: 0 0 5px;
-  font-family: var(--serif);
-  font-size: 20px;
-  font-weight: 400;
-}
-
-.programme p {
-  margin: 0;
-  color: #ccc;
-  font-size: 11px;
-}
-
 /* MUSIC */
 
 /* FOOTER */
@@ -1705,16 +1680,10 @@ input:focus-visible {
   font-style: italic;
 }
 
-.world-grid,
-.cats-grid {
+.world-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
-}
-
-.cat-block h3 {
-  margin: 0 0 8px;
-  font-size: 14px;
 }
 
 @media (max-width: 1000px) {
@@ -1758,8 +1727,7 @@ input:focus-visible {
 
   .home-panels,
   .home-mid,
-  .world-grid,
-  .cats-grid {
+  .world-grid {
     grid-template-columns: 1fr;
   }
 }

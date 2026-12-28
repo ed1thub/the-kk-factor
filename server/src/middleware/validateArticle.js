@@ -10,7 +10,7 @@ const ALLOWED_FIELDS = [
   'isBreaking',
 ]
 
-// Sent with an update only: the version of the article that the editor started from.
+// Sent with an update, publish or unpublish: the version of the article that the editor started from.
 const VERSION_FIELD = 'updatedAt'
 
 const REQUIRED_FIELDS = [
@@ -24,6 +24,19 @@ const FIELD_LIMITS = {
   title: 200,
   summary: 500,
   content: 50000,
+}
+
+function readVersion(value) {
+  const version = new Date(value)
+
+  if (
+    typeof value !== 'string' ||
+    Number.isNaN(version.getTime())
+  ) {
+    throw httpError(400, 'Invalid updatedAt')
+  }
+
+  return version
 }
 
 function validateArticleBody(body, partial = false) {
@@ -105,16 +118,7 @@ function validateArticleBody(body, partial = false) {
   }
 
   if (partial && Object.hasOwn(body, VERSION_FIELD)) {
-    const version = new Date(body[VERSION_FIELD])
-
-    if (
-      typeof body[VERSION_FIELD] !== 'string' ||
-      Number.isNaN(version.getTime())
-    ) {
-      throw httpError(400, 'Invalid updatedAt')
-    }
-
-    validated[VERSION_FIELD] = version
+    validated[VERSION_FIELD] = readVersion(body[VERSION_FIELD])
   }
 
   return validated
@@ -142,8 +146,32 @@ function validateUpdateArticle(req, res, next) {
   }
 }
 
+// Publish and unpublish: the body is optional and holds only updatedAt.
+function validateArticleVersion(req, res, next) {
+  try {
+    const body = req.body ?? {}
+
+    if (
+      typeof body !== 'object' ||
+      Array.isArray(body) ||
+      Object.keys(body).some(key => key !== VERSION_FIELD)
+    ) {
+      throw httpError(400, 'Invalid article body')
+    }
+
+    if (Object.hasOwn(body, VERSION_FIELD)) {
+      res.locals.articleVersion = readVersion(body[VERSION_FIELD])
+    }
+
+    next()
+  } catch (error) {
+    next(error)
+  }
+}
+
 module.exports = {
   validateArticleBody,
+  validateArticleVersion,
   validateCreateArticle,
   validateUpdateArticle,
 }

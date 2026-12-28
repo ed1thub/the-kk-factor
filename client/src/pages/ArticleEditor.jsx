@@ -131,14 +131,14 @@ export default function ArticleEditor() {
       // A draft saved here stays saved if publishing then fails, so a retry never makes a second one.
       const current = dirty || !article ? await save() : article;
       if (!publish) return current.status === "draft" ? "Saved as draft." : "Changes saved.";
-      setArticle(await setPublished(current.id, true));
+      setArticle(await setPublished(current, true));
       return "Published.";
     });
   }
 
   function unpublish() {
     run(async () => {
-      setArticle(await setPublished(article.id, false));
+      setArticle(await setPublished(article, false));
       return "Unpublished. Readers can no longer see this article.";
     });
   }

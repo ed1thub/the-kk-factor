@@ -239,6 +239,19 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
     await bar.getByText("Paused", { exact: true }).waitFor();
     assert.equal(count(state.streams, 8), opened, "a paused station does not reconnect");
 
+    // The system stops the sound (headphones unplugged, a phone call): the bar says so, and one press plays again (T3.24).
+    await tile("Slow A").click();
+    await bar.getByRole("button", { name: "Pause Slow A" }).waitFor();
+    await page.waitForFunction(() => { const audio = document.querySelectorAll("audio")[1]; return !audio.paused && audio.currentTime > 0; });
+    await page.evaluate(() => document.querySelectorAll("audio")[1].pause());
+    await bar.getByText("Paused", { exact: true }).waitFor();
+    await bar.getByRole("button", { name: "Play Slow A" }).click();
+    await bar.getByRole("button", { name: "Pause Slow A" }).waitFor();
+    await page.waitForFunction(() => !document.querySelectorAll("audio")[1].paused);
+    await tile("Flaky FM").click();
+    await bar.getByText("Connection lost. Reconnecting, attempt 1 of 3...").waitFor();
+    await bar.getByRole("button", { name: "Pause Flaky FM" }).click();
+
     // A stream that plays for a moment and drops every time stops after three attempts, not never.
     state.streams.length = 0;
     await bar.getByRole("button", { name: "Play Flaky FM" }).click();

@@ -7,14 +7,6 @@ export function listMedia({ search, page, kind = "" }, limit = PAGE_SIZE) {
   return apiGet(`/api/media?${new URLSearchParams({ search, page, limit, ...(kind && { kind }) })}`);
 }
 
-// How many files of each kind match the search: { "": 86, image: 71, audio: 15 }.
-export async function countMedia(search) {
-  const [image, audio] = await Promise.all(["image", "audio"].map((kind) => (
-    listMedia({ search, page: 1, kind }, 1).then(({ pagination }) => pagination.total)
-  )));
-  return { "": image + audio, image, audio };
-}
-
 const MB = 1024 * 1024;
 const UPLOAD_ERRORS = {
   400: "The file name or alt text was not accepted. Rename the file or change the text, then try again.",

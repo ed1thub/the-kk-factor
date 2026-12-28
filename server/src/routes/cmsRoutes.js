@@ -12,6 +12,7 @@ const {
 } = require('../middleware/validateCmsQuery')
 
 const {
+  validateArticleVersion,
   validateCreateArticle,
   validateUpdateArticle,
 } = require('../middleware/validateArticle')
@@ -71,6 +72,7 @@ router.patch(
 router.post(
   '/:id/publish',
   validateArticleId,
+  validateArticleVersion,
   publishCmsArticle,
 )
 // Unpublish a published article.
@@ -79,6 +81,7 @@ router.post(
   '/:id/unpublish',
   authorize('admin'),
   validateArticleId,
+  validateArticleVersion,
   unpublishCmsArticle,
 )
 

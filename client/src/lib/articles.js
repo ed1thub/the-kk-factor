@@ -78,13 +78,13 @@ const ERRORS = {
 const send = (path, method, body) => apiSend(path, method, body, ERRORS);
 
 // Creates a draft when there is no article yet. Returns the article as the server stored it.
-// updatedAt lets the API refuse (409) when someone else saved the article in the meantime.
+// updatedAt lets the API refuse (409) when someone else saved the article in the meantime, here and in setPublished.
 export function saveArticle(article, fields) {
   return article
     ? send(`${PATH}/${article.id}`, "PATCH", { ...fields, updatedAt: article.updatedAt })
     : send(PATH, "POST", fields);
 }
 
-export function setPublished(id, published) {
-  return send(`${PATH}/${id}/${published ? "publish" : "unpublish"}`, "POST");
+export function setPublished({ id, updatedAt }, published) {
+  return send(`${PATH}/${id}/${published ? "publish" : "unpublish"}`, "POST", { updatedAt });
 }

@@ -95,7 +95,7 @@ beforeEach(() => {
     .mockReturnValue(fakeQuery([makeMedia()]))
 
   jest.spyOn(Media, 'countDocuments')
-    .mockResolvedValue(1)
+    .mockImplementation(async ({ kind }) => (kind.$eq === 'image' ? 1 : 0))
 
   jest.spyOn(Media, 'findOne')
     .mockReturnValue(fakeQuery(makeMedia()))
@@ -156,8 +156,10 @@ describe('GET /api/media (T2.12)', () => {
       expect(Media.find)
         .toHaveBeenCalledWith({})
 
-      expect(Media.countDocuments)
-        .toHaveBeenCalledWith({})
+      expect(Media.countDocuments.mock.calls)
+        .toEqual([[{ kind: { $eq: 'image' } }], [{ kind: { $eq: 'audio' } }]])
+
+      expect(response.body.counts).toEqual({ image: 1, audio: 0 })
 
       expect(query.calls.sort).toEqual({
         createdAt: -1,
@@ -176,7 +178,7 @@ describe('GET /api/media (T2.12)', () => {
     const query = fakeQuery([makeMedia()])
 
     Media.find.mockReturnValue(query)
-    Media.countDocuments.mockResolvedValue(25)
+    Media.countDocuments.mockImplementation(async ({ kind }) => (kind.$eq === 'image' ? 25 : 4))
 
     const response = await authenticatedGet()
       .query({
@@ -203,6 +205,11 @@ describe('GET /api/media (T2.12)', () => {
     expect(Media.countDocuments)
       .toHaveBeenCalledWith(expectedFilter)
 
+    // The other kind is counted with the same search, for its tab (T3.24).
+    expect(Media.countDocuments)
+      .toHaveBeenCalledWith({ ...expectedFilter, kind: { $eq: 'audio' } })
+    expect(response.body.counts).toEqual({ image: 25, audio: 4 })
+
     expect(query.calls.skip).toBe(10)
     expect(query.calls.limit).toBe(5)
 
@@ -224,6 +231,7 @@ describe('GET /api/media (T2.12)', () => {
 
     expect(response.body).toEqual({
       media: [],
+      counts: { image: 0, audio: 0 },
       pagination: {
         page: 1,
         limit: 10,
@@ -401,8 +409,7 @@ describe('Media lifecycle protection (T2.12)', () => {
     expect(Media.find)
       .toHaveBeenCalledWith({})
 
-    expect(Media.countDocuments)
-      .toHaveBeenCalledWith({})
+    expect(response.body.pagination.total).toBe(1)
   })
 
   test('returns active media without exposing lifecycle fields', async () => {

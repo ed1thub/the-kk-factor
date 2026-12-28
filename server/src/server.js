@@ -11,7 +11,8 @@ async function start() {
 
   await connectDatabase()
 
-  app.listen(env.port, () => {
+  app.listen(env.port, (err) => {
+    if (err) throw err // Express 5 passes a start error here, for example a port already in use
     console.log(`[api] Listening on http://localhost:${env.port} (${env.nodeEnv})`)
   })
 

@@ -98,6 +98,8 @@ async function publishCmsArticle(req, res) {
   const article = await publishArticle(
     req.params.id,
     req.user._id,
+    new Date(),
+    res.locals.articleVersion,
   )
 
   return res.status(200).json(
@@ -111,6 +113,8 @@ async function unpublishCmsArticle(req, res) {
   const article = await unpublishArticle(
     req.params.id,
     req.user._id,
+    new Date(),
+    res.locals.articleVersion,
   )
 
   return res.status(200).json(

@@ -44,11 +44,13 @@ test("a new article is created, an existing one is updated", async () => {
   assert.equal(calls[0].headers["Content-Type"], "application/json");
 });
 
-test("publish and unpublish use their own addresses", async () => {
+test("publish and unpublish use their own addresses and name the copy on screen", async () => {
   const calls = fakeFetch(200, { id: ID });
-  await setPublished(ID, true);
-  await setPublished(ID, false);
+  const article = { id: ID, title: "A", updatedAt: "2026-12-23T00:00:00.000Z" };
+  await setPublished(article, true);
+  await setPublished(article, false);
   assert.deepEqual(calls.map(({ url }) => url.split("/").pop()), ["publish", "unpublish"]);
+  for (const { body } of calls) assert.equal(body, '{"updatedAt":"2026-12-23T00:00:00.000Z"}');
 });
 
 test("a failed save explains what to do", async () => {

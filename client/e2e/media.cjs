@@ -54,9 +54,12 @@ async function open(browser, width, api) {
     const number = Number(url.searchParams.get("page"));
     const limit = Number(url.searchParams.get("limit"));
     const kind = url.searchParams.get("kind");
-    const found = api.files.filter((file) => file.originalName.toLowerCase().includes(search) && (!kind || file.kind === kind));
+    const named = api.files.filter((file) => file.originalName.toLowerCase().includes(search));
+    const count = (name) => named.filter((file) => file.kind === name).length;
+    const found = named.filter((file) => !kind || file.kind === kind);
     return route.fulfill({ json: {
       media: found.slice((number - 1) * limit, number * limit),
+      counts: { image: count("image"), audio: count("audio") },
       pagination: { page: number, limit, total: found.length, totalPages: Math.ceil(found.length / limit) },
     } });
   });

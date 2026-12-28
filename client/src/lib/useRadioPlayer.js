@@ -134,15 +134,25 @@ export function useRadioPlayer() {
     const onWaiting = () => {
       if (!timerRef.current && audio.getAttribute('src')) setTimer(playNext, SILENT_MS)
     }
+    // Also fired when headphones are unplugged or another app takes over the sound. After our own
+    // pause() the src is already gone when this event arrives, so it does nothing then.
+    const onPause = () => {
+      if (audio.paused && !audio.ended && !audio.error && audio.getAttribute('src')) {
+        release(audio)
+        setState('paused')
+      }
+    }
     audio.addEventListener('playing', onPlaying)
     audio.addEventListener('error', onLost)
     audio.addEventListener('ended', onLost)
     audio.addEventListener('waiting', onWaiting)
+    audio.addEventListener('pause', onPause)
     return () => {
       audio.removeEventListener('playing', onPlaying)
       audio.removeEventListener('error', onLost)
       audio.removeEventListener('ended', onLost)
       audio.removeEventListener('waiting', onWaiting)
+      audio.removeEventListener('pause', onPause)
       stationRef.current = null
       release(audio)
     }
