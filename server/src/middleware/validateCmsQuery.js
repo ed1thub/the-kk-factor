@@ -87,7 +87,22 @@ function validateArticleListQuery(req, res, next) {
   }
 }
 
+// GET /api/admin/summary takes only timeZone, for example Australia/Melbourne. UTC without it.
+function validateSummaryQuery(req, res, next) {
+  const { timeZone = 'UTC', ...others } = req.query
+  if (Object.keys(others).length) throw httpError(400, 'Unknown query field')
+  if (typeof timeZone !== 'string') throw httpError(400, 'Invalid time zone')
+  try {
+    // Refuses unknown names, and corrects capital letters for MongoDB.
+    res.locals.timeZone = new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone
+  } catch {
+    throw httpError(400, 'Invalid time zone')
+  }
+  next()
+}
+
 module.exports = {
+  validateSummaryQuery,
   validateCmsQuery,
   validateArticleListQuery,
 }

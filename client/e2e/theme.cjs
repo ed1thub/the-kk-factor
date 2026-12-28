@@ -55,6 +55,7 @@ async function open(browser, route, { width = 1280, theme = null, role = null, h
       const category = url.searchParams.get("category");
       return json({ source: "The Guardian", items: stories(category ?? "world"), updatedAt: null });
     }
+    if (pathname === "/api/admin/summary") return json({ error: "x" }, 503); // The CMS menu then shows no numbers (T3.29).
     if (pathname === "/api/weather") return json({ temperatureC: 22, weatherCode: 0, isDay: true, source: "Open-Meteo" });
     if (pathname === "/api/tracks") return json([track]);
     if (pathname.startsWith("/api/radio/")) return json({ items: [station] });
@@ -169,7 +170,7 @@ const checks = {
     const page = await open(browser, "/", { theme: "dark", role: "admin" });
     await page.getByRole("button", { name: /account menu/ }).click();
     await page.getByRole("link", { name: /^Content manager/ }).click();
-    await page.getByRole("heading", { name: "Dashboard" }).waitFor();
+    await page.getByRole("heading", { name: /^Good (morning|afternoon|evening), Test$/ }).waitFor();
     assert.deepEqual([await theme(page), await paper(page)], [null, LIGHT]);
     for (const [name, heading] of [["Media library", "Media library"], ["Articles", "Articles"], ["New article", "New article"]]) {
       await page.getByRole("navigation", { name: "CMS" }).getByRole("link", { name, exact: true }).click();

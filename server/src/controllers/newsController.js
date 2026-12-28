@@ -1,11 +1,6 @@
 const Article = require('../models/Article')
 const Category = require('../models/Category')
-const Media = require('../models/Media')
-const storage = require('../services/blobStorage')
-
-const {
-  activeMediaFilter,
-} = require('../services/mediaReferences')
+const { getImageUrls } = require('../services/mediaUrls')
 const { buildPagination } = require('../utils/listQuery')
 
 const { toArticleResponse } = Article
@@ -21,8 +16,6 @@ const NEWEST_FIRST = {
   _id: -1,
 }
 
-const IMAGE_BATCH_SIZE = 5
-
 // Load only the category and author fields required
 // by the public API.
 function populateForResponse(query) {
@@ -32,74 +25,12 @@ function populateForResponse(query) {
     .lean()
 }
 
-// Resolve image references for published articles (T2.12).
-// Use a single database query and bounded storage batches.
 async function buildArticleResponses(articles) {
-  const imageIds = [
-    ...new Set(
-      articles
-        .filter(article => article.image)
-        .map(article => String(article.image)),
-    ),
-  ]
-
-  // Avoid unnecessary database and storage requests.
-  if (imageIds.length === 0) {
-    return articles.map(toArticleResponse)
-  }
-
-  const images = await Media.find({
-    _id: { $in: imageIds },
-    kind: 'image',
-    ...activeMediaFilter(),
-  })
-    .select('_id blobName')
-    .lean()
-
-  const imageUrls = new Map()
-  let signingFailed = false
-
-  // Limit simultaneous storage operations.
-  for (
-    let index = 0;
-    index < images.length;
-    index += IMAGE_BATCH_SIZE
-  ) {
-    const batch = images.slice(
-      index,
-      index + IMAGE_BATCH_SIZE,
-    )
-
-    await Promise.all(
-      batch.map(async (image) => {
-        try {
-          const url = await storage.generateReadUrl(
-            image.blobName,
-          )
-
-          imageUrls.set(
-            String(image._id),
-            url,
-          )
-        } catch {
-          // Preserve access to news content if image
-          // storage is temporarily unavailable.
-          signingFailed = true
-        }
-      }),
-    )
-  }
-
-  if (signingFailed) {
-    console.warn(
-      '[news] One or more article images unavailable',
-    )
-  }
+  const imageUrls = await getImageUrls(articles.map(article => article.image))
 
   return articles.map(article => ({
     ...toArticleResponse(article),
-    imageUrl:
-      imageUrls.get(String(article.image)) ?? null,
+    imageUrl: imageUrls.get(String(article.image)) ?? null,
   }))
 }
 

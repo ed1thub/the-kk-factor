@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import Toast from "../components/Toast";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -174,6 +175,7 @@ function UserRow({ user, own, onDone }) {
 function UserList({ me }) {
   const [query, setQuery] = useState("");
   // A new object, even with the same values, loads the list again.
+  const { reload: reloadMenu } = useOutletContext(); // the menu shows the number of accounts
   const [request, setRequest] = useState({ role: TABS[0], search: "", page: 1 });
   const [result, setResult] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -203,6 +205,7 @@ function UserList({ me }) {
   }
 
   function changed(message, user) {
+    reloadMenu();
     if (user) {
       setResult((current) => ({ ...current, users: current.users.map((item) => (item.id === user.id ? user : item)) }));
       setDone(message);

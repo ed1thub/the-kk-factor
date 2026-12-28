@@ -9,8 +9,6 @@ body:has(.cms-shell)::before { display: none; }
 .cms-shell { --line: #e6e3db; --field: #8f8d86; --control: 36px; background: #f7f6f2; }
 @media (pointer: coarse) { .cms-shell { --control: 44px; } }
 .cms-content h2:not(.cms-ui *) { font-size: 16px; }
-.cms-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 20px 0; }
-.cms-tiles a { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: white; color: inherit; font-weight: 600; text-decoration: none; }
 /* The dialogs and the phone menu are outside .cms-shell. The main area gets focus after each move, so no ring there. */
 :is(.cms-shell :not(main), [data-slot]):focus-visible { outline: 2px solid #2463a6; outline-offset: 2px; }
 .cms-skip { position: absolute; left: 12px; top: -100px; padding: 12px; background: white; color: black; z-index: 100; }

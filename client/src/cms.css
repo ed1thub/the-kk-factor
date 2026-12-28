@@ -14,6 +14,7 @@
 @source "./components/CmsPage.jsx";
 @source "./components/MediaPreview.jsx";
 @source "./components/MediaUpload.jsx";
+@source "./pages/Dashboard.jsx";
 @source "./pages/MediaLibrary.jsx";
 
 /* The CMS is always light. The components have dark: styles, and this class is never set. */
@@ -54,6 +55,14 @@
   --color-marker: #f4c542;
   --color-audio: #ece8f6;
   --color-audio-foreground: #5b3fa0;
+  --color-chart: #2463a6;
+  --color-chart-strong: #143f6e;
+  --color-warning: #fbeec9;
+  --color-warning-foreground: #7a4d00;
+  --color-live: #fbe3e1;
+  --color-live-foreground: #a3201b;
+  --color-person: #e3ebf5;
+  --color-person-foreground: #1d4e85;
 
   --color-sidebar: #fff;
   --color-sidebar-foreground: #171717;

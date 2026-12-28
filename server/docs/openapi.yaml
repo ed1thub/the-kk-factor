@@ -389,6 +389,50 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /admin/summary:
+    get:
+      tags:
+        - CMS
+      summary: Figures and lists for the CMS dashboard
+      description: |
+        Read only; counted from the stored content on every request. Reader numbers are not
+        collected, so none are returned. The number of accounts and changes to accounts are
+        returned to Admins only. Implemented in T3.29.
+      operationId: getCmsSummary
+      security:
+        - accessCookie: []
+      x-allowed-roles:
+        - admin
+        - editor
+      parameters:
+        - name: timeZone
+          in: query
+          required: false
+          description: Time zone for the days in publishedPerDay. Unknown names and other query fields are rejected.
+          schema:
+            type: string
+            default: UTC
+            example: Australia/Melbourne
+      responses:
+        '200':
+          description: Dashboard figures
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /articles:
     get:
       tags:
@@ -3234,6 +3278,144 @@ components:
               type: integer
               minimum: 0
               example: 3
+
+    CmsSummary:
+      type: object
+      required: [articles, publishedPerDay, publishedByCategory, media, liveStories, recentDrafts, activity]
+      properties:
+        articles:
+          type: object
+          description: Number of articles, in total and by status
+          required: [total, draft, scheduled, published, unpublished, oldDrafts]
+          properties:
+            total:
+              type: integer
+            draft:
+              type: integer
+            scheduled:
+              type: integer
+            published:
+              type: integer
+            unpublished:
+              type: integer
+            oldDrafts:
+              type: integer
+              description: Drafts not changed for 7 days
+        publishedPerDay:
+          type: array
+          description: The last 30 days in the requested time zone, oldest first, days without articles included. Counts articles that are published now, by publishedAt
+          minItems: 30
+          maxItems: 30
+          items:
+            type: object
+            required: [date, count]
+            properties:
+              date:
+                type: string
+                format: date
+              count:
+                type: integer
+        publishedByCategory:
+          type: array
+          description: Every category in site order with its number of published articles
+          items:
+            type: object
+            required: [id, name, count]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              count:
+                type: integer
+        media:
+          type: object
+          required: [image, audio]
+          properties:
+            image:
+              type: integer
+            audio:
+              type: integer
+        liveStories:
+          type: object
+          required: [active, lastUpdateAt, quiet]
+          properties:
+            active:
+              type: integer
+            lastUpdateAt:
+              type: string
+              format: date-time
+              nullable: true
+              description: Newest update of the active stories; a story without updates counts from its opening
+            quiet:
+              type: array
+              description: Active stories without an update for 3 hours, longest first
+              maxItems: 3
+              items:
+                type: object
+                required: [id, title, since]
+                properties:
+                  id:
+                    type: string
+                  title:
+                    type: string
+                  since:
+                    type: string
+                    format: date-time
+        recentDrafts:
+          type: array
+          description: The drafts changed last
+          maxItems: 5
+          items:
+            type: object
+            required: [id, title, category, imageUrl, updatedAt]
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+              category:
+                type: string
+                nullable: true
+              imageUrl:
+                type: string
+                format: uri
+                nullable: true
+                description: Short-lived link to the cover image
+              updatedAt:
+                type: string
+                format: date-time
+        activity:
+          type: array
+          description: The newest changes, newest first
+          maxItems: 5
+          items:
+            type: object
+            required: [at, by, action, target]
+            properties:
+              at:
+                type: string
+                format: date-time
+              by:
+                type: string
+                nullable: true
+                description: Name of the person; null once the account is deleted
+              action:
+                type: string
+                enum: [article-created, article-edited, article-published, article-scheduled, article-unpublished, media-uploaded, story-opened, update-posted, user-role, user-suspend, user-unsuspend, user-delete]
+              target:
+                type: object
+                nullable: true
+                description: The article, file, story or account; null when it no longer exists
+                required: [id, name]
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+        users:
+          type: integer
+          description: Number of accounts. Only for Admins
 
     LiveStory:
       type: object

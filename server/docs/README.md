@@ -42,6 +42,7 @@ portal (T1.22), extended as later endpoints are implemented.
 | GET /api/categories | T1.13 | Implemented |
 | GET /api/external-news, GET /api/external-news/article | T2.22 (`q` and `days` search added in T2.14) | Implemented |
 | GET /api/radio/stations, GET /api/radio/stations/featured, POST /api/radio/stations/{id}/click | T2.01 | Implemented |
+| GET /api/admin/summary (figures for the CMS dashboard) | T3.29 | Implemented (Admin/Editor); account figures and account changes for Admins only |
 | POST /api/admin/radio/stations, DELETE /api/admin/radio/stations/{id} (Admin only) | T2.01 | Implemented |
 | GET /api/radio/stream/{id} (HTTPS stream proxy) | T2.03 | Implemented |
 | GET /api/radio/stations/{id}/now-playing | T2.02 | Implemented |

@@ -4,6 +4,7 @@ const authorize = require('../middleware/authorize')
 const { validateStationId, validateFeaturedStation } = require('../middleware/validateRadio')
 const {
   checkAdminAccess,
+  getSummary,
 } = require('../controllers/adminController')
 const { addFeaturedStation, removeFeaturedStation } = require('../controllers/radioController')
 const {
@@ -12,6 +13,7 @@ const {
 const {
   listUsers, updateUserRole, suspendUser, liftSuspension, deleteUser,
 } = require('../controllers/userController')
+const { validateSummaryQuery } = require('../middleware/validateCmsQuery')
 const cmsRoutes = require('./cmsRoutes')
 const { liveAdminRouter } = require('./liveRoutes')
 
@@ -24,6 +26,9 @@ router.get(
   authorize('admin', 'editor'),
   checkAdminAccess,
 )
+
+// Figures for the CMS dashboard (T3.29).
+router.get('/summary', authenticate, authorize('admin', 'editor'), validateSummaryQuery, getSummary)
 
 // Featured radio stations (T2.01). Admin only.
 router.post(
