@@ -49,13 +49,16 @@ export function FilterTabs({ label, tabs, counts, value, onChange }) {
 // Searches 300 ms after the last key, or at once with Enter.
 export function SearchField({ label, value, onChange, onSearch, className }) {
   const timer = useRef(null);
+  // The search starts later, so it needs the filters of that moment: a tab may have been chosen since.
+  const latest = useRef(onSearch);
+  useEffect(() => { latest.current = onSearch; });
   useEffect(() => () => clearTimeout(timer.current), []);
 
   function change(event) {
     const text = event.target.value;
     onChange(text);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => onSearch(text), 300);
+    timer.current = setTimeout(() => latest.current(text), 300);
   }
 
   function submit(event) {

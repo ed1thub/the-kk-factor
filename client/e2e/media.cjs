@@ -146,6 +146,7 @@ async function scan(page, label) {
       await says("11 pictures");
       await page.getByRole("searchbox").fill("photo-1");
       await tab("All").click(); // before the search has started
+      await page.waitForTimeout(400); // the delayed search must not bring the old tab back
       await says('4 files matching "photo-1"');
       await page.getByRole("searchbox").fill("");
       await says("12 files");

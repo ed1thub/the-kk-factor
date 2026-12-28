@@ -14,6 +14,9 @@ import { getCategories } from "../lib/news";
 const TABS = [["", "All"], ["draft", "Drafts"], ["scheduled", "Scheduled"], ["published", "Published"], ["unpublished", "Unpublished"]];
 const COLUMNS = [["Article"], ["Category", true], ["Status", true], ["Author", true], ["Updated", true], ["Actions"]];
 
+// Straight from the address bar: a filter chosen just before may not be on the screen yet.
+const addressFilters = () => readFilters(new URLSearchParams(window.location.search));
+
 const Status = ({ status }) => <Badge tone={STATUSES[status].tone}>{STATUSES[status].name}</Badge>;
 
 function ArticleRow({ article }) {
@@ -55,12 +58,17 @@ export default function ArticleList() {
   const [categories, setCategories] = useState([]);
   const [query, setQuery] = useState(search);
   const [searched, setSearched] = useState(search);
+  const [sent, setSent] = useState(search); // the last search that came from the field
   const heading = useRef(null);
 
-  // Back or a link changed the search in the address, so the field follows. Its own spaces stay while typing.
+  // Back or a link changed the search in the address, so the field follows. A search from the field itself does
+  // not touch the field: more letters may have been typed since.
   if (searched !== search) {
     setSearched(search);
-    if (query.trim() !== search) setQuery(search);
+    if (sent !== search) {
+      setSent(search);
+      setQuery(search);
+    }
   }
 
   useEffect(() => {
@@ -82,11 +90,18 @@ export default function ArticleList() {
 
   // What is typed in the search box counts, also when a tab is pressed before the search starts.
   function show(next, options) {
-    const filters = { status, category, search: query.trim(), page: 1, ...next };
+    const filters = { ...addressFilters(), search: query.trim(), page: 1, ...next };
+    setSent(filters.search);
     if (filters.page === 1) delete filters.page;
     const wanted = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
     // A click on a tab reports twice, on focus and on click. One step back must be enough.
     if (wanted.toString() !== new URLSearchParams(window.location.search).toString()) setParams(wanted, options);
+  }
+
+  function searchFor(text) {
+    const now = addressFilters().search;
+    // One step back for the whole search, not one for each pause while typing.
+    if (text.trim() !== now) show({ search: text.trim() }, { replace: Boolean(now) });
   }
 
   // The button that was pressed may disappear, so focus moves to the status line.
@@ -124,8 +139,7 @@ export default function ArticleList() {
             onChange={(next) => show({ status: next })}
           />
           <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-1 sm:basis-80 sm:flex-nowrap lg:justify-end">
-            {/* One step back for the whole search, not one for each pause while typing. */}
-            <SearchField className="sm:w-auto sm:max-w-72 sm:flex-1" label="Search by title or summary" value={query} onChange={setQuery} onSearch={(text) => { if (text.trim() !== search) show({ search: text.trim() }, { replace: Boolean(search) }); }} />
+            <SearchField className="sm:w-auto sm:max-w-72 sm:flex-1" label="Search by title or summary" value={query} onChange={setQuery} onSearch={searchFor} />
             {categories.length > 0 && (
               <NativeSelect className="w-full sm:w-40" aria-label="Category" value={category} onChange={(event) => show({ category: event.target.value })}>
                 <option value="">All categories</option>

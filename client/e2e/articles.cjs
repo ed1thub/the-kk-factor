@@ -89,7 +89,7 @@ const checks = {
   async "typing keeps its spaces, and Back leaves the whole search at once"(browser) {
     const page = await open(browser);
     await status(page, /^24 articles/);
-    await search(page).pressSequentially("story ");
+    await search(page).pressSequentially("story ", { delay: 305 }); // several searches, still one step back
     await status(page, /matching "story"/);
     assert.equal(await search(page).inputValue(), "story ");
     await search(page).pressSequentially("1");
@@ -97,6 +97,24 @@ const checks = {
     await page.goBack();
     await status(page, /^24 articles/);
     assert.equal(await search(page).inputValue(), "");
+  },
+
+  async "slow typing keeps every letter, and a tab chosen at once stays"(browser) {
+    const page = await open(browser);
+    await status(page, /^24 articles/);
+    // Pauses close to the 300 ms wait: the list changes while the next letter is typed.
+    for (const delay of [290, 300, 310]) {
+      await search(page).fill("");
+      await status(page, /^24 articles/);
+      await search(page).pressSequentially("story one ", { delay });
+      await status(page, /matching "story one"$/);
+      assert.equal(await search(page).inputValue(), "story one ", `${delay} ms`);
+    }
+    await search(page).fill("story");
+    await tab(page, "Published").click();
+    await page.waitForTimeout(600);
+    await status(page, /^\d+ published articles matching "story"/);
+    assert.equal(await tab(page, "Published").getAttribute("aria-selected"), "true");
   },
 
   async "an address with wrong filters shows every article"(browser) {
