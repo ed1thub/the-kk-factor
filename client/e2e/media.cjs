@@ -50,10 +50,12 @@ async function open(browser, width, api) {
     }
     const search = url.searchParams.get("search").toLowerCase();
     const number = Number(url.searchParams.get("page"));
-    const found = api.files.filter((file) => file.originalName.toLowerCase().includes(search));
+    const limit = Number(url.searchParams.get("limit"));
+    const kind = url.searchParams.get("kind");
+    const found = api.files.filter((file) => file.originalName.toLowerCase().includes(search) && (!kind || file.kind === kind));
     return route.fulfill({ json: {
-      media: found.slice((number - 1) * LIMIT, number * LIMIT),
-      pagination: { page: number, limit: LIMIT, total: found.length, totalPages: Math.ceil(found.length / LIMIT) },
+      media: found.slice((number - 1) * limit, number * limit),
+      pagination: { page: number, limit, total: found.length, totalPages: Math.ceil(found.length / limit) },
     } });
   });
   await page.goto(`${BASE}/admin/media`);
@@ -62,6 +64,8 @@ async function open(browser, width, api) {
 
 const axeSource = fs.readFileSync(require.resolve("axe-core"), "utf8");
 async function scan(page, label) {
+  // A screen that is still fading in has too little contrast, so wait for the short animations.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < 1000).map((a) => a.finished)));
   await page.evaluate(axeSource);
   const found = await page.evaluate(async () => (await window.axe.run(document, {
     runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
@@ -75,10 +79,12 @@ async function scan(page, label) {
     for (const width of [360, 768, 1280]) {
       const api = { files: makeFiles(), deletes: [], uploads: [] };
       const page = await open(browser, width, api);
-      const status = page.locator(".cms-media > [role=status]");
+      const status = page.locator(".cms-media [role=status]").first();
       const says = (text) => status.filter({ hasText: text }).waitFor();
       const card = (name) => page.getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
-      const focused = () => page.evaluate(() => document.activeElement.textContent);
+      // The dialog moves focus just after it opens or closes.
+      const focused = (text) => page.waitForFunction((expected) => document.activeElement.textContent === expected, text, { timeout: 5000 });
+      const dialog = page.getByRole("alertdialog", { name: "Delete this file?" });
       const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${width}`);
 
       // List, pages, broken preview and layout.
@@ -94,19 +100,21 @@ async function scan(page, label) {
       const remove = page.getByRole("button", { name: "Delete photo-1.png", exact: true });
       await remove.focus();
       await page.keyboard.press("Enter");
-      assert.equal(await focused(), "Cancel");
+      await focused("Cancel");
       await scan(page, `confirmation at ${width}`);
       if (process.env.MEDIA_SHOTS) await page.screenshot({ path: path.join(process.env.MEDIA_SHOTS, `media-confirm-${width}.png`) });
       await page.keyboard.press("Enter");
-      assert.equal(await focused(), "Delete photo-1.png");
+      await focused("Delete photo-1.png");
       await page.keyboard.press("Enter");
+      await focused("Cancel");
       await page.keyboard.press("Escape");
-      assert.equal(await focused(), "Delete photo-1.png");
+      await focused("Delete photo-1.png");
       assert.equal(api.deletes.length, 0);
 
       // A file in use stays, with the reason; the same card can then be retried.
       api.deleteStatus = 409;
       await page.keyboard.press("Enter");
+      await focused("Cancel");
       await page.keyboard.press("Tab");
       await page.keyboard.press("Enter");
       await page.getByRole("alert").filter({ hasText: "used by an article or a music track" }).waitFor();
@@ -121,18 +129,72 @@ async function scan(page, label) {
       if (process.env.MEDIA_SHOTS) await page.screenshot({ path: path.join(process.env.MEDIA_SHOTS, `media-toast-${width}.png`) });
       assert.ok(await status.evaluate((el) => el === document.activeElement), "focus moves to the status line");
 
+      // Tabs by kind (T3.29): each shows its number, the arrow keys move between them, and the search stays.
+      const tab = (name) => page.getByRole("tab", { name });
+      const chosen = (name) => page.waitForFunction((text) => document.querySelector('[role="tab"][aria-selected="true"]').textContent.startsWith(text), name);
+      await tab("Pictures 11").waitFor();
+      await tab("Audio 1").click();
+      await says("1 audio file");
+      assert.equal(await page.locator(".cms-media-item").count(), 1);
+      await scan(page, `audio tab at ${width}`);
+      await page.keyboard.press("ArrowLeft");
+      await chosen("Pictures");
+      await says("11 pictures");
+      await page.getByRole("searchbox").fill("photo-1");
+      await tab("All").click(); // before the search has started
+      await says('4 files matching "photo-1"');
+      await page.getByRole("searchbox").fill("");
+      await says("12 files");
+
+      // Preview: a click on the card opens it, the arrows and buttons move, and Escape gives the focus back.
+      const viewer = (name) => page.getByRole("dialog", { name });
+      await page.getByRole("button", { name: "photo-5.png", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await viewer("photo-5.png").getByText("1 x 1 px").waitFor();
+      await scan(page, `preview at ${width}`);
+      await fits();
+      if (process.env.MEDIA_SHOTS) await page.screenshot({ path: path.join(process.env.MEDIA_SHOTS, `media-preview-${width}.png`) });
+      await page.keyboard.press("ArrowRight");
+      await viewer("photo-6.png").waitFor();
+      await page.getByRole("button", { name: "Previous file" }).click();
+      await viewer("photo-5.png").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await focused("photo-5.png");
+      // At the first file Previous is off but keeps the focus. Audio has a player, a broken picture says so.
+      await page.getByRole("button", { name: "interview.mp3", exact: true }).click();
+      await viewer("interview.mp3").locator("audio[controls]").waitFor();
+      await scan(page, `audio preview at ${width}`);
+      await page.getByRole("button", { name: "Previous file" }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Previous file" && document.activeElement.getAttribute("aria-disabled") === "true");
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await page.getByRole("button", { name: "photo-4.png", exact: true }).click();
+      await viewer("photo-4.png").getByText("could not be shown").waitFor();
+      // Delete inside the preview closes both windows and moves the focus to the status line.
+      await viewer("photo-4.png").getByRole("button", { name: "Delete" }).click();
+      await page.getByRole("button", { name: "Delete permanently" }).click();
+      await says("photo-4.png deleted. 11 files");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await page.waitForFunction(() => document.activeElement.getAttribute("role") === "status");
+      api.files = makeFiles().slice(1); // photo-4 is back
+      await page.reload();
+      await says("12 files");
+
       // Search, no match, clear.
       await page.getByRole("searchbox").fill("interview");
       await page.keyboard.press("Enter");
       await says('1 file matching "interview"');
-      await page.getByRole("searchbox").fill("nothing-like-this");
-      await page.keyboard.press("Enter");
+      await page.getByRole("searchbox").fill("nothing-like-this"); // starts without Enter
       await says('0 files matching "nothing-like-this"');
       await scan(page, `no match at ${width}`);
       await page.getByRole("button", { name: "Show all files" }).click();
       await says("12 files");
 
       // Upload (T2.26): nothing chosen, wrong type, refused by the API, then a retry with the same file.
+      const uploadWindow = page.getByRole("button", { name: "Upload", exact: true });
+      await uploadWindow.click();
       const form = page.getByRole("group", { name: "Upload a file" });
       const picker = form.getByLabel("File", { exact: true });
       const uploadButton = form.getByRole("button", { name: "Upload" });
@@ -152,24 +214,31 @@ async function scan(page, label) {
       await formSays("does not match its file type");
       api.uploadStatus = 0;
       // A search is open and the button is pressed twice: one upload, and the new file is shown.
+      await page.keyboard.press("Escape");
+      await form.waitFor({ state: "hidden" });
       await page.getByRole("searchbox").fill("interview");
       await page.getByRole("searchbox").press("Enter");
       await says('1 file matching "interview"');
+      await uploadWindow.click();
+      await picker.setInputFiles(image);
+      await form.getByLabel("Alt text").fill("A new photo");
       let release;
       api.hold = new Promise((resolve) => { release = resolve; });
       await uploadButton.focus();
       await page.keyboard.press("Enter");
       await formSays("Uploading...");
       await page.keyboard.press("Enter");
+      await page.keyboard.press("Escape"); // the window stays while a file is on its way
+      await formSays("Uploading...");
       release();
-      await formSays("new-photo.png uploaded.");
+      await form.waitFor({ state: "hidden" });
+      await page.locator(".cms-toast").filter({ hasText: "new-photo.png uploaded." }).waitFor();
       assert.equal(api.uploads.length, 2);
       assert.match(api.uploads[1], /name="altText"\r\n\r\nA new photo\r\n/);
-      await says("13 files, page 1 of 2");
+      await says("new-photo.png uploaded. 13 files, page 1 of 2");
       await card("new-photo.png").waitFor();
       assert.equal(await page.getByRole("searchbox").inputValue(), "");
-      assert.equal(await picker.inputValue(), "");
-      assert.equal(await focused(), "Upload", "focus stays on the button");
+      await focused("Upload"); // focus is back on the button that opened the window
       await scan(page, `uploaded at ${width}`);
       await fits();
       if (process.env.MEDIA_SHOTS) await page.screenshot({ path: path.join(process.env.MEDIA_SHOTS, `media-upload-${width}.png`) });
@@ -188,7 +257,7 @@ async function scan(page, label) {
       api.deleteStatus = 503;
       await page.getByRole("button", { name: "Delete photo-1.png", exact: true }).click();
       await page.getByRole("button", { name: "Delete permanently" }).click();
-      await card("photo-1.png").getByRole("alert").waitFor();
+      await dialog.getByRole("alert").waitFor();
       await page.reload();
       await card("photo-1.png").getByText("Deleting this file did not finish. Delete it again.").waitFor();
       await scan(page, `unfinished deletion at ${width}`);

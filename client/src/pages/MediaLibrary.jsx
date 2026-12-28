@@ -1,22 +1,37 @@
 import { useEffect, useRef, useState } from "react";
+import { AudioLinesIcon, CircleAlertIcon, ImageOffIcon, ImagesIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { Alert, AlertAction, AlertDescription } from "@/components/reui/alert";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FilterTabs, PageHeader, Pager, Panel, SearchField, Toolbar } from "../components/CmsPage";
+import MediaPreview from "../components/MediaPreview";
 import MediaUpload from "../components/MediaUpload";
 import Toast from "../components/Toast";
-import { deleteMedia, formatSize, listMedia } from "../lib/media";
-import { formatDate } from "../lib/dates";
+import { countMedia, deleteMedia, formatSize, listMedia, typeName } from "../lib/media";
 
+const TABS = [["", "All"], ["image", "Pictures"], ["audio", "Audio"]];
+const NOUNS = { "": ["file", "files"], image: ["picture", "pictures"], audio: ["audio file", "audio files"] };
+const GRID = "grid grid-cols-2 gap-3 p-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-4 sm:p-4";
 
-function MediaCard({ item, onDeleted }) {
+// The Delete button of a card and of the preview, with its question.
+function DeleteButton({ item, onDeleted, children, ...button }) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
-  const [previewFailed, setPreviewFailed] = useState(false);
   const deleteButton = useRef(null);
+  const cancelButton = useRef(null);
+  const gone = useRef(false);
 
   function cancel() {
     if (deleting) return;
     setConfirming(false);
     setError("");
-    deleteButton.current.focus();
   }
 
   async function confirm() {
@@ -25,6 +40,7 @@ function MediaCard({ item, onDeleted }) {
     setError("");
     try {
       await deleteMedia(item.id);
+      gone.current = true;
       onDeleted(item);
     } catch (failure) {
       setError(failure.message);
@@ -33,36 +49,70 @@ function MediaCard({ item, onDeleted }) {
   }
 
   return (
-    <li className="cms-media-item">
-      {item.kind === "image" && !previewFailed ? (
-        <img src={item.url} alt={item.altText} loading="lazy" onError={() => setPreviewFailed(true)} />
-      ) : (
-        <div className="cms-media-placeholder">{item.kind === "audio" ? "Audio" : "Preview unavailable"}</div>
-      )}
-      <h2>{item.originalName}</h2>
-      <p>Alt text: {item.altText || "none"}</p>
-      <p>{item.contentType} | {formatSize(item.sizeBytes)}</p>
-      <p>Uploaded {formatDate(item.createdAt)}</p>
-      {item.deleting && <p className="cms-media-error">Deleting this file did not finish. Delete it again.</p>}
-      <button type="button" ref={deleteButton} aria-expanded={confirming} onClick={() => setConfirming(true)}>
-        Delete<span className="visually-hidden"> {item.originalName}</span>
-      </button>
-      {confirming && (
-        <div
-          className="cms-media-confirm"
-          role="group"
-          aria-label={`Delete ${item.originalName}? This cannot be undone.`}
-          onKeyDown={(event) => { if (event.key === "Escape") cancel(); }}
-        >
-          <p>Delete this file? This cannot be undone.</p>
-          {error && <p role="alert" className="cms-media-error">{error}</p>}
-          {/* Focus starts on Cancel, so pressing Enter twice never deletes a file. */}
-          <button type="button" autoFocus aria-disabled={deleting} onClick={cancel}>Cancel</button>
-          <button type="button" className="cms-danger" aria-disabled={deleting} onClick={confirm}>
-            {deleting ? "Deleting..." : "Delete permanently"}
-          </button>
+    <>
+      <Button {...button} ref={deleteButton} aria-haspopup="dialog" onClick={() => setConfirming(true)}>
+        <Trash2Icon aria-hidden="true" />
+        {children}
+      </Button>
+      <AlertDialog open={confirming} onOpenChange={(open) => { if (!open) cancel(); }}>
+        {/* Focus starts on Cancel, so pressing Enter twice never deletes a file. After a deletion the page moves the focus. */}
+        <AlertDialogContent initialFocus={cancelButton} finalFocus={() => (gone.current ? false : deleteButton.current)}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this file?</AlertDialogTitle>
+            <AlertDialogDescription className="wrap-anywhere">{item.originalName} will be deleted. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          {error && <Alert variant="destructive"><CircleAlertIcon aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
+          <AlertDialogFooter>
+            <AlertDialogCancel className="aria-disabled:opacity-50" ref={cancelButton} aria-disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90 aria-disabled:opacity-50" aria-disabled={deleting} onClick={confirm}>
+              {deleting ? "Deleting..." : "Delete permanently"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+function Thumbnail({ item }) {
+  const [failed, setFailed] = useState(false);
+  if (item.kind === "audio") {
+    return (
+      <span className="flex size-full items-center justify-center bg-audio text-audio-foreground">
+        <AudioLinesIcon className="size-14" strokeWidth={1.5} aria-hidden="true" />
+      </span>
+    );
+  }
+  if (failed) {
+    return (
+      <span className="flex size-full flex-col items-center justify-center gap-2 bg-muted text-sm text-muted-foreground">
+        <ImageOffIcon className="size-6" aria-hidden="true" />Preview unavailable
+      </span>
+    );
+  }
+  // The button around it has the file name as its name; the preview gives the alt text.
+  return <img className="size-full bg-muted object-cover" src={item.url} alt="" loading="lazy" onError={() => setFailed(true)} />;
+}
+
+function MediaCard({ item, onOpen, onDeleted }) {
+  return (
+    <li className="cms-media-item relative flex min-w-0 flex-col rounded-xl border bg-card transition-colors hover:border-input">
+      <div className="aspect-4/3 overflow-hidden rounded-t-[7px]"><Thumbnail item={item} /></div>
+      <div className="flex flex-1 items-start gap-1 border-t py-2 pr-1 pl-3 text-sm">
+        <div className="min-w-0 flex-1 py-0.5">
+          <h2 className="font-semibold" title={item.originalName}>
+            {/* The link area covers the whole card; Delete lies above it. */}
+            <button type="button" className="max-w-full rounded-sm text-left after:absolute after:inset-0" aria-haspopup="dialog" onClick={() => onOpen(item)}>
+              <span className="line-clamp-2 wrap-anywhere sm:line-clamp-1">{item.originalName}</span>
+            </button>
+          </h2>
+          <p className="truncate text-muted-foreground">{typeName(item)}, {formatSize(item.sizeBytes)}</p>
+          {item.deleting && <p className="font-semibold text-destructive">Deleting this file did not finish. Delete it again.</p>}
         </div>
-      )}
+        <DeleteButton item={item} onDeleted={onDeleted} variant="ghost" size="icon" className="relative text-muted-foreground hover:bg-destructive/10 hover:text-destructive" title="Delete">
+          <span className="visually-hidden">Delete {item.originalName}</span>
+        </DeleteButton>
+      </div>
     </li>
   );
 }
@@ -72,11 +122,17 @@ function MediaCard({ item, onDeleted }) {
 export default function MediaLibrary() {
   const [query, setQuery] = useState("");
   // A new object, even with the same values, loads the list again.
-  const [request, setRequest] = useState({ search: "", page: 1 });
+  const [request, setRequest] = useState({ kind: "", search: "", page: 1 });
   const [result, setResult] = useState(null);
+  const [counts, setCounts] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const [toast, setToast] = useState(null);
+  const [preview, setPreview] = useState({ open: false, item: null }); // the item stays while the window fades out
+  const [uploading, setUploading] = useState(false); // the upload window is open
+  const busy = useRef(false); // a file is on its way
+  const deleted = useRef(false); // the file in the preview was just deleted
   const status = useRef(null);
 
   useEffect(() => {
@@ -89,85 +145,136 @@ export default function MediaLibrary() {
           setRequest({ ...request, page: pagination.totalPages });
           return;
         }
-        setResult({ media, pagination });
+        setResult({ media, pagination, search: request.search, kind: request.kind });
+        setLoading(false);
       })
-      .catch(() => { if (active) setFailed(true); });
+      .catch(() => {
+        if (!active) return;
+        setResult(null);
+        setFailed(true);
+        setLoading(false);
+      });
+    // The tabs also work without their numbers.
+    countMedia(request.search).then((next) => { if (active) setCounts(next); }, () => { if (active) setCounts(null); });
     return () => { active = false; };
   }, [request]);
 
-  // Clears the list so the loading message shows while the new request runs.
-  function load(next) {
-    setResult(null);
+  // The old list stays on screen, faded, until the new one arrives, so the page does not jump.
+  function load(next, message = "") {
+    setLoading(true);
     setFailed(false);
-    setNotice("");
-    setRequest(next);
+    setNotice(message);
+    setRequest({ ...request, page: 1, ...next });
   }
 
-  // The button that was pressed disappears, so focus moves to the status line.
-  function loadAndFocus(next) {
-    load(next);
+  // The button that was pressed may disappear, so focus moves to the status line.
+  function loadAndFocus(next, message) {
+    load(next, message);
     status.current.focus();
-  }
-
-  function search(event) {
-    event.preventDefault();
-    load({ search: query.trim(), page: 1 });
   }
 
   function clearSearch() {
     setQuery("");
-    loadAndFocus({ search: "", page: 1 });
+    loadAndFocus({ search: "" });
   }
 
-  // Newest first: the first page without a search always shows the new file.
-  function uploaded() {
+  function say(text) {
+    setToast({ text, key: Date.now() });
+    return `${text} `;
+  }
+
+  // Newest first: the first page of all files always shows the new one.
+  function uploaded(item) {
+    setUploading(false);
     setQuery("");
-    load({ search: "", page: 1 });
+    load({ kind: "", search: "" }, say(`${item.originalName} uploaded.`));
   }
 
   function removed(item) {
-    loadAndFocus({ ...request });
-    setNotice(`${item.originalName} deleted. `);
-    setToast({ text: `${item.originalName} deleted.`, id: item.id });
+    deleted.current = preview.open;
+    setPreview({ ...preview, open: false });
+    loadAndFocus({ page: request.page }, say(`${item.originalName} deleted.`));
+  }
+
+  function open(item) {
+    deleted.current = false;
+    setPreview({ open: true, item });
   }
 
   const { media = [], pagination } = result ?? {};
   let summary = "Loading media...";
   if (failed) summary = "";
-  else if (result) {
-    summary = `${pagination.total} ${pagination.total === 1 ? "file" : "files"}`;
-    if (request.search) summary += ` matching "${request.search}"`;
+  else if (!loading) {
+    summary = `${pagination.total} ${NOUNS[result.kind][pagination.total === 1 ? 0 : 1]}`;
+    if (result.search) summary += ` matching "${result.search}"`;
     if (pagination.totalPages > 1) summary += `, page ${pagination.page} of ${pagination.totalPages}`;
   }
 
   return (
-    <section className="cms-media">
-      <h1>Media library</h1>
-      <MediaUpload onUploaded={uploaded} />
-      <form role="search" onSubmit={search}>
-        <label htmlFor="media-search">Search by file name</label>
-        <input id="media-search" type="search" maxLength={100} value={query} onChange={(event) => setQuery(event.target.value)} />
-        <button type="submit">Search</button>
-      </form>
-      <p role="status" tabIndex={-1} ref={status}>{notice}{summary}</p>
-      {failed && (
-        <>
-          <p role="alert">The media library could not be loaded.</p>
-          <button type="button" onClick={() => loadAndFocus({ ...request })}>Try again</button>
-        </>
+    <section className="cms-media cms-ui flex flex-col gap-5">
+      <PageHeader
+        title="Media library"
+        actions={<Button onClick={() => setUploading(true)} aria-haspopup="dialog"><UploadIcon data-icon="inline-start" aria-hidden="true" />Upload</Button>}
+      >
+        <p role="status" className="mt-1 text-sm text-muted-foreground" tabIndex={-1} ref={status}>{notice}{summary}</p>
+      </PageHeader>
+      <Panel>
+        <Toolbar>
+          {/* What is typed in the search box counts, also when a tab is pressed before the search starts. */}
+          <FilterTabs label="Type of file" tabs={TABS} counts={counts} value={request.kind} onChange={(kind) => load({ kind, search: query.trim() })} />
+          <SearchField label="Search file name" value={query} onChange={setQuery} onSearch={(text) => { if (text.trim() !== request.search) load({ search: text.trim() }); }} />
+        </Toolbar>
+        {failed && (
+          <div className="p-4">
+            <Alert variant="destructive">
+              <CircleAlertIcon aria-hidden="true" />
+              <AlertDescription>The media library could not be loaded.</AlertDescription>
+              <AlertAction><Button variant="outline" onClick={() => loadAndFocus({ page: request.page })}>Try again</Button></AlertAction>
+            </Alert>
+          </div>
+        )}
+        {!result && !failed && (
+          <div className={GRID} aria-hidden="true">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((number) => <Skeleton key={number} className="aspect-6/5 rounded-xl" />)}
+          </div>
+        )}
+        {result && !media.length && (
+          <Empty className="py-16">
+            <EmptyHeader>
+              <EmptyMedia variant="icon"><ImagesIcon aria-hidden="true" /></EmptyMedia>
+              <EmptyTitle>{result.search ? "No matching files" : "No files"}</EmptyTitle>
+              <EmptyDescription>{result.search ? "Try another file name." : `No ${result.kind ? NOUNS[result.kind][1] : "media"} ${result.kind ? "have" : "has"} been uploaded yet.`}</EmptyDescription>
+            </EmptyHeader>
+            {result.search && <Button variant="outline" onClick={clearSearch}>Show all files</Button>}
+          </Empty>
+        )}
+        {media.length > 0 && (
+          // role: Safari drops the list meaning of a list without bullets.
+          <ul role="list" aria-busy={loading} className={`${GRID} transition-opacity duration-150 aria-busy:opacity-50`}>
+            {media.map((item) => <MediaCard key={item.id} item={item} onOpen={open} onDeleted={removed} />)}
+          </ul>
+        )}
+        {pagination && <Pager label="Media pages" pagination={pagination} onPage={(page) => loadAndFocus({ page })} />}
+      </Panel>
+      {preview.item && (
+        <MediaPreview
+          media={media}
+          item={preview.item}
+          open={preview.open}
+          onItem={(item) => setPreview({ open: true, item })}
+          onClose={() => setPreview({ ...preview, open: false })}
+          finalFocus={() => (deleted.current ? status.current : true)}
+        >
+          <DeleteButton key={preview.item.id} item={preview.item} onDeleted={removed} variant="outline" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive">Delete</DeleteButton>
+        </MediaPreview>
       )}
-      {result && !media.length && !request.search && <p>No media has been uploaded yet.</p>}
-      {result && request.search && <button type="button" onClick={clearSearch}>Show all files</button>}
-      <ul className="cms-media-grid">
-        {media.map((item) => <MediaCard key={item.id} item={item} onDeleted={removed} />)}
-      </ul>
-      {pagination?.totalPages > 1 && (
-        <nav className="cms-media-pages" aria-label="Media pages">
-          <button type="button" disabled={pagination.page === 1} onClick={() => loadAndFocus({ ...request, page: pagination.page - 1 })}>Previous</button>
-          <button type="button" disabled={pagination.page === pagination.totalPages} onClick={() => loadAndFocus({ ...request, page: pagination.page + 1 })}>Next</button>
-        </nav>
-      )}
-      {toast && <Toast key={toast.id} onDone={() => setToast(null)}>{toast.text}</Toast>}
+      <Dialog open={uploading} onOpenChange={(next) => { if (!busy.current) setUploading(next); }}>
+        <DialogContent className="gap-4 p-5 sm:max-w-lg">
+          <DialogHeader><DialogTitle>Upload a file</DialogTitle></DialogHeader>
+          <MediaUpload onUploaded={uploaded} onBusy={(next) => { busy.current = next; }} />
+        </DialogContent>
+      </Dialog>
+      {toast && <Toast key={toast.key} onDone={() => setToast(null)}>{toast.text}</Toast>}
     </section>
   );
 }

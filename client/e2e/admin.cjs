@@ -14,7 +14,13 @@ const assert = require("node:assert/strict");
       for (const path of ["/admin","/admin/articles","/admin/edit","/admin/media","/ADMIN/articles"]) {
         await page.goto("http://localhost:4173"+path);
         if (role === "admin" || role === "editor") {
-          await page.getByRole("navigation",{name:"CMS",exact:true}).waitFor();
+          // On a phone the menu is behind a button (T3.29).
+          await page.getByRole("button",{name:"Open the CMS menu"}).click();
+          const menu = page.getByRole("navigation",{name:"CMS",exact:true});
+          await menu.waitFor();
+          assert.equal(await menu.getByRole("link",{name:"Users"}).count(),role==="admin"?1:0);
+          await page.keyboard.press("Escape");
+          await menu.waitFor({state:"hidden"});
           assert.equal(await page.locator("main").count(),1);
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         } else {
@@ -23,6 +29,12 @@ const assert = require("node:assert/strict");
         }
       }
       if (role === "admin" || role === "editor") {
+        // A link in the phone menu closes it, and focus moves to the new screen.
+        await page.getByRole("button",{name:"Open the CMS menu"}).click();
+        await page.getByRole("link",{name:"New article",exact:true}).click();
+        await page.getByRole("heading",{name:"New article",exact:true}).waitFor();
+        await page.getByRole("dialog").waitFor({state:"hidden"});
+        await page.waitForFunction(()=>document.activeElement.id==="main-content",null,{timeout:5000});
         await page.setViewportSize({width:1280,height:900});
         await page.getByRole("link",{name:"Media library",exact:true}).first().click();
         await page.getByRole("heading",{name:"Media library",exact:true}).waitFor();

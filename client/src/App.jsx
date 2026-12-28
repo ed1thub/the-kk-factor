@@ -14,20 +14,21 @@ import Category from "./pages/Category";
 import Article from "./pages/Article";
 import ExternalArticle from "./pages/ExternalArticle";
 import BreakingNews from "./pages/BreakingNews";
-import MediaLibrary from "./pages/MediaLibrary";
-import ArticleList from "./pages/ArticleList";
 import Radio from "./pages/Radio";
 import Music from "./pages/Music";
 import Search from "./pages/Search";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-import LiveStories from "./pages/LiveStories";
-import LiveStory from "./pages/LiveStory";
-import Users from "./pages/Users";
-import { AdminDashboard } from "./components/AdminShell";
+import { cmsScreen } from "./lib/cmsScreen";
 
 // Loaded only when it is opened, so readers never download the text editor.
 const ArticleEditor = lazy(() => import("./pages/ArticleEditor"));
+const AdminDashboard = cmsScreen("AdminDashboard");
+const ArticleList = cmsScreen("ArticleList");
+const MediaLibrary = cmsScreen("MediaLibrary");
+const LiveStories = cmsScreen("LiveStories");
+const LiveStory = cmsScreen("LiveStory");
+const Users = cmsScreen("Users");
 
 function AppRoutes() {
   return (

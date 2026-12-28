@@ -89,9 +89,15 @@ Pictures and sound files are kept in **Media library**.
 
 ![Media library with the upload form](images/admin-guide/media-library.png)
 
+### Find a file
+
+- The tabs **All**, **Pictures** and **Audio** show one kind of file, with the number of files.
+- Type part of the file name in **Search file name**.
+- Select a file to see it large, or to listen to it, with its details. The arrow buttons go to the next file on the same page of the list.
+
 ### Upload
 
-1. Under **Upload a file**, choose the file.
+1. Select **Upload**, then choose the file or drop it on the box.
 2. For a picture, write the **Alt text**: one sentence that says what the picture shows. Screen readers read it to people who cannot see it.
 3. Select **Upload**.
 
@@ -106,7 +112,7 @@ An uploaded MP3 does not appear in the music player by itself. Adding a track th
 
 ### Delete
 
-Select **Delete**, then **Delete permanently**. This cannot be undone. A file that is used by an article or a music track cannot be deleted; remove it from there first.
+Select the bin next to the file, or **Delete** in its large view, then **Delete permanently**. This cannot be undone. A file that is used by an article or a music track cannot be deleted; remove it from there first.
 
 ## 5. Live updates
 

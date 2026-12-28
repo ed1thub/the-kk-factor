@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deleteMedia, formatSize, listImages, listMedia, uploadMedia } from "./media.js";
+import { countMedia, deleteMedia, formatSize, listImages, listMedia, uploadMedia } from "./media.js";
 
 function fakeFetch(status, body) {
   const calls = [];
@@ -20,6 +20,16 @@ test("listMedia sends the search text encoded, with the page", async () => {
   const calls = fakeFetch(200, { media: [] });
   assert.deepEqual(await listMedia({ search: "a&b.png", page: 2 }), { media: [] });
   assert.equal(calls[0].url, "/api/media?search=a%26b.png&page=2&limit=12");
+});
+
+test("countMedia asks for each kind once and adds them up", async () => {
+  const urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(url);
+    return { ok: true, status: 200, json: async () => ({ media: [], pagination: { total: url.includes("kind=image") ? 71 : 15 } }) };
+  };
+  assert.deepEqual(await countMedia("a"), { "": 86, image: 71, audio: 15 });
+  assert.deepEqual(urls, ["/api/media?search=a&page=1&limit=1&kind=image", "/api/media?search=a&page=1&limit=1&kind=audio"]);
 });
 
 test("deleteMedia accepts a deleted or already missing file", async () => {

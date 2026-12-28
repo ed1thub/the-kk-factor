@@ -80,7 +80,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       await button.click();
       await cms.click();
       await page.waitForURL(`${BASE}/admin`);
-      await page.getByRole("navigation", { name: "CMS", exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Dashboard" }).waitFor();
       await page.goBack();
       await button.waitFor();
       panel = page.locator(`#${await button.getAttribute("aria-controls")}`); // remounted, so a new id

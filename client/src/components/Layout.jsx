@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
@@ -8,14 +9,18 @@ import AuthProvider from "../context/AuthProvider";
 import PlayerProvider from "../context/PlayerProvider";
 import { useAuth } from "../context/AuthContext";
 import { adminAccess, isCms } from "../lib/adminAccess";
-import AdminShell from "./AdminShell";
+import { cmsScreen } from "../lib/cmsScreen";
+
+const AdminShell = cmsScreen("AdminShell");
 
 function SiteLayout() {
   const { pathname } = useLocation();
   const auth = useAuth();
   const cms = isCms(pathname);
   const access = adminAccess(auth);
-  if (cms && access === "allowed") return <AdminShell />;
+  if (cms && access === "allowed") {
+    return <Suspense fallback={<main id="main-content" tabIndex={-1}><p role="status">Loading the CMS...</p></main>}><AdminShell /></Suspense>;
+  }
   return (
     <>
       <Header />
