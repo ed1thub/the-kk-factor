@@ -195,7 +195,7 @@ Workflow: `.github/workflows/deploy.yml`.
 
 1. Starts when the CI workflow succeeds for a push to `main`, so only code that passed lint, tests, the build and the secret scan is deployed. It can also be started by hand from the Actions tab.
 2. Builds the client, packages the API with its production dependencies only and deploys the API to App Service.
-3. Checks the API through the static web app (the same path a browser uses): `/api/health` must report `"database": "connected"` and the deployed commit (`"commit"`, the first 7 characters of the SHA, written to `build.json` when the API is packaged) within 5 minutes, otherwise the run fails. Checking the commit stops the old container, which keeps answering for a few minutes, from passing the check (T2.15).
+3. Checks the API through the static web app (the same path a browser uses): `/api/health` must report `"database": "connected"` and the deployed commit (`"commit"`, the first 7 characters of the SHA, written to `build.json` when the API is packaged) within 10 minutes, otherwise the run fails. Checking the commit stops the old container, which keeps answering for a few minutes, from passing the check (T2.15).
 4. Uploads the client to Static Web Apps, then checks that the home page loads over HTTPS. The client goes last (T1.20), so a failed API deployment leaves the old site with the old API.
 
 | Target | How the workflow signs in | Stored in GitHub (`staging` environment) |
