@@ -2,12 +2,13 @@
 
 Task T3.14 (US-14). This document says how the production environment is set up and released. It contains no secrets: passwords, keys and connection strings live only in Azure App Service settings and in the GitHub `production` environment.
 
-**Status (28/12/2026):** the second release (`ba25a8b`, #177) is live. Run [52143886968](https://github.com/ed1thub/the-kk-factor/actions/runs/52143886968) passed all its deployment steps.
+**Status (28/12/2026):** the third release (`f695366`, #181) is live. Run [52215031257](https://github.com/ed1thub/the-kk-factor/actions/runs/52215031257) passed all its deployment steps.
 
 | Release | Commit | Checks |
 | --- | --- | --- |
 | 1, 27/12/2026 | `a79a35f` (#165) | All checks in Section 6 pass. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md) |
 | 2, 28/12/2026 | `ba25a8b` (#177) | Health, HTTP redirect, live updates routes, refused requests without a login, pasting in the article editor (login simulated), and the home, category and article pages at 360, 768 and 1280 px in Chromium, Firefox and WebKit. The other checks in Section 6 were not repeated |
+| 3, 28/12/2026 | `f695366` (#181) | Health, HTTP redirect, live updates routes, refused requests without a login, the Appearance menu (login simulated), the featured picture on the six category pages, and the home, Technology, music, radio and login pages in both themes at 360, 768 and 1280 px, with no accessibility violations (axe, embedded frames not scanned), in Chromium, Firefox and WebKit. Music and radio were checked without tracks or featured stations, because production has none yet. The other checks in Section 6 were not repeated |
 
 | Resource | Name |
 | --- | --- |
