@@ -66,13 +66,13 @@ async function open(browser, route, { width = 1280, theme = null, role = null, h
 }
 
 // Half-faded text has too little contrast for axe, so every fade ends first. Loading and turning shapes never end.
-async function scan(page, label) {
+async function scan(page, label, part = null) {
   await page.evaluate(() => Promise.allSettled(document.getAnimations()
     .filter((a) => a.playState === "running" && a.effect.getTiming().iterations !== Infinity).map((a) => a.finished)));
   await page.evaluate(axeSource);
-  const found = await page.evaluate(async () => (await window.axe.run(document, {
+  const found = await page.evaluate(async (selector) => (await window.axe.run(selector ?? document, {
     runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
-  })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(", ")}`));
+  })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(", ")}`), part);
   assert.deepEqual(found, [], label);
 }
 
@@ -101,6 +101,70 @@ const checks = {
     await page.close();
   },
 
+  async "signed in, Appearance in the account menu expands to the two themes"(browser) {
+    for (const [role, width] of [["reader", 360], ["admin", 1280]]) {
+      const page = await open(browser, "/", { role, width });
+      const avatar = page.getByRole("button", { name: /account menu/ });
+      const row = page.getByRole("button", { name: "Appearance" });
+      const dark = page.getByRole("button", { name: "Dark", exact: true });
+      const light = page.getByRole("button", { name: "Light", exact: true });
+      await avatar.click();
+      assert.equal(await page.locator(".theme-toggle").count(), 0, "no second button in the header");
+      assert.deepEqual([await row.getAttribute("aria-expanded"), await dark.count()], ["false", 0]);
+      if (role === "admin") {
+        const cms = await page.getByRole("link", { name: /^Content manager/ }).boundingBox();
+        assert.ok((await row.boundingBox()).y < cms.y, "above Content manager");
+      }
+
+      // Every frame of the opening counts: how many there were, and the longest one.
+      const frames = await row.evaluate((node) => new Promise((resolve) => {
+        const times = [];
+        const tick = (now) => { times.push(now); if (now - times[0] < 260) requestAnimationFrame(tick); else resolve(times); };
+        node.click();
+        requestAnimationFrame(tick);
+      }));
+      const longest = Math.max(...frames.slice(1).map((time, n) => time - frames[n]));
+      if (SHOTS) console.log(`      ${width}: ${frames.length - 1} frames in 260 ms, longest ${longest.toFixed(1)} ms`);
+
+      const name = dark.locator(".appearance-name");
+      const shown = () => name.evaluate(async (node) => {
+        await Promise.allSettled(node.getAnimations().map((a) => a.finished));
+        return getComputedStyle(node).opacity;
+      });
+      await page.mouse.move(5, 500);
+      assert.equal(await shown(), "0");
+      await dark.hover();
+      assert.equal(await shown(), "1", "the name pops up on hover");
+      const [text, label] = [await name.boundingBox(), await row.boundingBox()];
+      assert.ok(text.y >= label.y + label.height, "the name does not cover the Appearance row");
+      await shot(page, `appearance-light-${width}`);
+      await scan(page, `Appearance light at ${width}`, ".account");
+
+      await dark.click();
+      assert.deepEqual([await theme(page), await dark.getAttribute("aria-pressed"), await light.getAttribute("aria-pressed")],
+        ["dark", "true", "false"]);
+      await light.hover();
+      await scan(page, `Appearance dark at ${width}`, ".account");
+      await shot(page, `appearance-dark-${width}`);
+      await page.reload();
+      await avatar.click();
+      assert.deepEqual([await paper(page), await row.getAttribute("aria-expanded")], [DARK, "false"]);
+
+      // Keyboard: closed options are skipped by Tab; open ones are reached and used.
+      await row.focus();
+      await page.keyboard.press("Tab");
+      assert.notEqual(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Dark");
+      await row.focus();
+      await page.keyboard.press("Enter");
+      await light.waitFor();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      assert.equal(await theme(page), "light");
+      await page.close();
+    }
+  },
+
   async "the CMS stays light, also when it is opened from a dark page"(browser) {
     const page = await open(browser, "/", { theme: "dark", role: "admin" });
     await page.getByRole("button", { name: /account menu/ }).click();
@@ -113,7 +177,7 @@ const checks = {
       await scan(page, `${name} from a dark page`);
     }
     await page.getByRole("link", { name: "Back to website" }).click();
-    await page.getByRole("button", { name: "Dark mode" }).waitFor();
+    await page.getByRole("button", { name: /account menu/ }).waitFor();
     assert.equal(await paper(page), DARK);
     await page.close();
   },

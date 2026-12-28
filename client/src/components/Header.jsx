@@ -6,9 +6,12 @@ import ThemeToggle from "./ThemeToggle";
 import WeatherWidget from "./WeatherWidget";
 import { categories } from "../data/categories";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../lib/useTheme";
 
 export default function Header() {
   const { user, loading, sessionError } = useAuth();
+
+  const [theme, setTheme] = useTheme();
 
   const [today] = useState(() => new Date());
   const navigate = useNavigate();
@@ -45,7 +48,7 @@ export default function Header() {
           {loading ? (
             <span className="account-checking" role="status">Checking session...</span>
           ) : user ? (
-            <AccountMenu />
+            <AccountMenu theme={theme} onThemeChange={setTheme} />
           ) : (
             <Link to="/login">Log in</Link>
           )}
@@ -60,7 +63,7 @@ export default function Header() {
 
       <div className="top-toolbar">
         <Menu />
-        <ThemeToggle />
+        {!loading && !user && <ThemeToggle theme={theme} onChange={setTheme} />}
 
         <Link className="brand-title" to="/">
           THE KK FACTOR
