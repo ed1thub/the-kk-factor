@@ -44,6 +44,7 @@ async function open(browser, width, api, route) {
       return handler.fulfill({ status: 201, json: { id: "c".repeat(24), originalName: "new-cover.png", url: PNG } });
     }
     if (pathname === "/api/media") return handler.fulfill({ json: { media: [{ id: "a".repeat(24), originalName: "city.png", url: PNG }], pagination: {} } });
+    if (pathname === "/api/admin/summary") return handler.fulfill({ status: 503, json: { error: "x" } }); // The CMS menu then shows no numbers (T3.29).
     if (!pathname.startsWith("/api/admin/articles")) return handler.fulfill({ json: { articles: [], items: [] } });
     if (method === "GET") {
       if (api.down) return handler.fulfill({ status: 500, json: { error: "x" } });

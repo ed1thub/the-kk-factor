@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { listArticles } from "../lib/articles";
 import { formatDate } from "../lib/dates";
 
 // CMS articles in every status, last changed first, so a saved draft can be opened again (T2.11).
+const STATUSES = { draft: ["draft", "drafts"], published: ["published article", "published articles"] };
+
 export default function ArticleList() {
+  // Links on the dashboard open the list with one status: /admin/articles?status=draft (T3.29).
+  const [params, setParams] = useSearchParams();
+  const only = Object.hasOwn(STATUSES, params.get("status")) ? params.get("status") : "";
   const [query, setQuery] = useState("");
   // A new object, even with the same values, loads the list again.
   const [request, setRequest] = useState({ search: "", page: 1 });
@@ -14,13 +19,13 @@ export default function ArticleList() {
 
   useEffect(() => {
     let active = true;
-    listArticles(request)
+    listArticles({ ...request, ...(only && { status: only }) })
       .then(({ articles, pagination }) => {
         if (active) setResult({ articles, total: pagination.total, totalPages: pagination.totalPages });
       })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [request]);
+  }, [request, only]);
 
   function load(next) {
     setResult(null);
@@ -42,12 +47,13 @@ export default function ArticleList() {
   function clearSearch() {
     setQuery("");
     loadAndFocus({ search: "", page: 1 });
+    if (only) setParams({}, { replace: true });
   }
 
   let summary = "Loading articles...";
   if (failed) summary = "";
   else if (result) {
-    summary = `${result.total} ${result.total === 1 ? "article" : "articles"}`;
+    summary = `${result.total} ${(STATUSES[only] ?? ["article", "articles"])[result.total === 1 ? 0 : 1]}`;
     if (request.search) summary += ` matching "${request.search}"`;
     if (result.totalPages > 1) summary += `, page ${request.page} of ${result.totalPages}`;
   }
@@ -67,8 +73,8 @@ export default function ArticleList() {
           <div className="cms-actions"><button type="button" onClick={() => loadAndFocus({ ...request })}>Try again</button></div>
         </>
       )}
-      {result && request.search && <div className="cms-actions"><button type="button" onClick={clearSearch}>Show all articles</button></div>}
-      {result && !result.total && !request.search && <p>No articles yet. <Link to="/admin/edit">Write the first one</Link></p>}
+      {result && (request.search || only) && <div className="cms-actions"><button type="button" onClick={clearSearch}>Show all articles</button></div>}
+      {result && !result.total && !request.search && !only && <p>No articles yet. <Link to="/admin/edit">Write the first one</Link></p>}
       <ul className="cms-article-list">
         {result?.articles.map((article) => (
           <li key={article.id}>

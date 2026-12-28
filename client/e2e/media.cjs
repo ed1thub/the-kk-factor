@@ -29,6 +29,8 @@ async function open(browser, width, api) {
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/auth/me")) return route.fulfill({ json: { user: { name: "Test user", role: "editor" } } });
+    if (url.pathname === "/api/admin/summary") api.summaries += 1;
+    if (url.pathname === "/api/admin/summary") return route.fulfill({ status: 503, json: { error: "x" } }); // The CMS menu then shows no numbers (T3.29).
     if (!url.pathname.startsWith("/api/media")) return route.fulfill({ json: [] });
     if (api.down) return route.fulfill({ status: 503, json: { error: "Media storage is unavailable" } });
     if (route.request().method() === "DELETE") {
@@ -77,7 +79,7 @@ async function scan(page, label) {
   const browser = await chromium.launch({ headless: true });
   try {
     for (const width of [360, 768, 1280]) {
-      const api = { files: makeFiles(), deletes: [], uploads: [] };
+      const api = { files: makeFiles(), deletes: [], uploads: [], summaries: 0 };
       const page = await open(browser, width, api);
       const status = page.locator(".cms-media [role=status]").first();
       const says = (text) => status.filter({ hasText: text }).waitFor();
@@ -120,8 +122,10 @@ async function scan(page, label) {
       await page.getByRole("alert").filter({ hasText: "used by an article or a music track" }).waitFor();
       await scan(page, `refused deletion at ${width}`);
       api.deleteStatus = 0;
+      const { summaries } = api;
       await page.keyboard.press("Enter");
       await says("photo-1.png deleted. 12 files");
+      assert.equal(api.summaries, summaries + 1); // the numbers in the menu are read again
       assert.equal(await card("photo-1.png").count(), 0);
       await page.locator(".cms-toast").filter({ hasText: "photo-1.png deleted." }).waitFor();
       await page.waitForFunction(() => getComputedStyle(document.querySelector(".cms-toast")).opacity === "1"); // faded in

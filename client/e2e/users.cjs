@@ -26,6 +26,7 @@ async function open(browser, { width = 1280, role = "admin", patch, listStatus =
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname === "/api/auth/me") return route.fulfill({ json: { user: me } });
+    if (url.pathname === "/api/admin/summary") return route.fulfill({ status: 503, json: { error: "x" } }); // The CMS menu then shows no numbers (T3.29).
     if (url.pathname === "/api/admin/users") {
       page.lists.push(url.searchParams);
       if (listStatus !== 200) return route.fulfill({ status: listStatus, json: { error: "x" } });

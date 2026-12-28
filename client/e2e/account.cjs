@@ -31,6 +31,7 @@ async function open(browser, { width = 1280, role = null, name = "KK Staging Adm
     if (url.pathname === "/api/weather") {
       return route.fulfill({ json: { temperatureC: 22, weatherCode: 0, isDay: true, source: "Open-Meteo" } });
     }
+    if (url.pathname === "/api/admin/summary") return route.fulfill({ status: 503, json: { error: "x" } }); // The CMS menu then shows no numbers (T3.29).
     // The radio page reads { items }; nothing here plays.
     if (url.pathname.startsWith("/api/radio/")) return route.fulfill({ json: { items: [] } });
     return route.fulfill({ json: [] });
@@ -80,7 +81,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
       await button.click();
       await cms.click();
       await page.waitForURL(`${BASE}/admin`);
-      await page.getByRole("heading", { name: "Dashboard" }).waitFor();
+      await page.getByRole("heading", { name: /^Good (morning|afternoon|evening), KK$/ }).waitFor();
       await page.goBack();
       await button.waitFor();
       panel = page.locator(`#${await button.getAttribute("aria-controls")}`); // remounted, so a new id

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { AudioLinesIcon, CircleAlertIcon, ImageOffIcon, ImagesIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription } from "@/components/reui/alert";
 import {
@@ -130,10 +131,16 @@ export default function MediaLibrary() {
   const [notice, setNotice] = useState("");
   const [toast, setToast] = useState(null);
   const [preview, setPreview] = useState({ open: false, item: null }); // the item stays while the window fades out
-  const [uploading, setUploading] = useState(false); // the upload window is open
+  const { state } = useLocation();
+  const { reload: reloadMenu } = useOutletContext(); // the menu shows the number of files
+  const navigate = useNavigate();
+  const [uploading, setUploading] = useState(Boolean(state?.upload)); // the upload window is open; "Upload media" on the dashboard opens it
   const busy = useRef(false); // a file is on its way
   const deleted = useRef(false); // the file in the preview was just deleted
   const status = useRef(null);
+
+  // Once is enough: a reload of the page must not open the window again.
+  useEffect(() => { if (state?.upload) navigate(".", { replace: true, state: null }); }, [state, navigate]);
 
   useEffect(() => {
     let active = true;
@@ -185,12 +192,14 @@ export default function MediaLibrary() {
 
   // Newest first: the first page of all files always shows the new one.
   function uploaded(item) {
+    reloadMenu();
     setUploading(false);
     setQuery("");
     load({ kind: "", search: "" }, say(`${item.originalName} uploaded.`));
   }
 
   function removed(item) {
+    reloadMenu();
     deleted.current = preview.open;
     setPreview({ ...preview, open: false });
     loadAndFocus({ page: request.page }, say(`${item.originalName} deleted.`));

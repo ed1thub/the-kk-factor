@@ -32,7 +32,7 @@ Every new account is a Reader. An Admin gives a person the Editor or Admin role 
 2. Select the round button with your initials.
 3. Select **Content manager (CMS)**.
 
-The menu shows every part of the CMS. On a phone it is above the page. **Back to website** returns to the public site.
+The menu shows every part of the CMS. The numbers beside the names show how many items each part has. On a phone, open the menu with the button at the top left. **Back to website** returns to the public site.
 
 ![CMS dashboard with the menu and the tiles](images/admin-guide/dashboard.png)
 
@@ -40,7 +40,16 @@ After five wrong passwords, logging in with that email address is blocked for 15
 
 To log out, go back to the website, select your initials, then **Log out**. Always do this on a shared computer.
 
-**Recent drafts** on the dashboard lists the five drafts that were changed last. Select one to open it. All other articles are under **Articles**.
+The dashboard shows what is happening in the CMS:
+
+- **Published in 7 days**, **Drafts**, **Live stories** and **Media files**: select a figure to open its list. **Published in 7 days** opens all published articles.
+- **Articles published**: choose 7 or 30 days. Point at a bar, or tap it, to see the number for that day.
+- **Published by category**: the published articles of each category.
+- **Needs attention**: drafts nobody has changed for a week, and live stories without an update for three hours.
+- **Continue writing**: the five drafts that were changed last. Select one to open it. **All drafts** shows the rest.
+- **Recent activity**: the last five changes and who made them. Only Admins see changes to accounts.
+
+The dashboard does not show how many people read an article, because the site does not collect that.
 
 ## 3. Articles
 
