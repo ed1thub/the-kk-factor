@@ -34,7 +34,7 @@ Every new account is a Reader. An Admin gives a person the Editor or Admin role 
 
 The menu shows every part of the CMS. The numbers beside the names show how many items each part has. On a phone, open the menu with the button at the top left. **Back to website** returns to the public site.
 
-![CMS dashboard with the menu and the tiles](images/admin-guide/dashboard.png)
+![CMS dashboard with the menu, the figures and the chart](images/admin-guide/dashboard.png)
 
 After five wrong passwords, logging in with that email address is blocked for 15 minutes.
 
@@ -65,15 +65,17 @@ The dashboard does not show how many people read an article, because the site do
 
 1. Select **New article**.
 2. Fill in **Title** (up to 200 characters), **Summary** (up to 500) and **Category**.
-3. Choose a **Cover image**, or add one under **Upload a new image** (Section 4). An uploaded image is set as the cover at once.
+3. Under **Cover picture**, select **Choose picture**. Select one from the media library, or open the tab **Upload** and add a new one (Section 4). An uploaded picture becomes the cover at once. **Change picture** and **Remove** are there afterwards.
 4. Tick **Breaking news** only for urgent stories. The newest breaking story is shown in the bar at the top of the site, and all of them are on the Breaking News page.
 5. Write the text. Use the buttons above it for bold, headings, lists and quotes.
 6. Select **Save draft** to keep it private, or **Publish now** to put it online.
 
-![Article editor](images/admin-guide/article-editor.png)
+![Article editor with the text on the left, and the category, cover and buttons beside it](images/admin-guide/article-editor.png)
 
-- **Add a link:** select the words, type the full address in **Link URL** (it must start with `https://`), then select **Add link**. A full `https://` address that you paste becomes a link by itself.
-- **Preview** shows the article as readers will see it. It also works before saving.
+![Window to choose a cover picture](images/admin-guide/cover-picture.png)
+
+- **Add a link:** select the words, then the chain button. Type the full address in **Link URL** (it must start with `https://`) and select **Add link**. To take a link away, click in it, then select the chain button and **Remove link**. A full `https://` address that you paste becomes a link by itself.
+- **Preview** shows the article below the form, as readers will see it. It also works before saving.
 - If you leave with unsaved changes, the CMS asks first.
 
 ### Find and change an article
@@ -97,7 +99,7 @@ The CMS has no button to delete an article. Unpublish it instead.
 
 Pictures and sound files are kept in **Media library**.
 
-![Media library with the upload form](images/admin-guide/media-library.png)
+![Media library with the tabs, the search field and the thumbnails](images/admin-guide/media-library.png)
 
 ### Find a file
 
@@ -160,7 +162,7 @@ The public page where readers follow live stories is not built yet (T3.02).
 
 Only Admins see **Users**. The tabs **Admins**, **Editors** and **Readers** each show the accounts with that role, with their number. Search by name or email; the numbers then show how many match in each tab.
 
-![Users page with the three role tabs](images/admin-guide/users.png)
+![Users page with the three role tabs and the table of accounts](images/admin-guide/users.png)
 
 ### Add an Editor or Admin
 

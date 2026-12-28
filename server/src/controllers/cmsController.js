@@ -140,9 +140,12 @@ async function getCmsArticle(req, res) {
     })
   }
 
-  return res.json(
-    toCmsArticleResponse(article),
-  )
+  const imageUrls = await getImageUrls([article.image])
+
+  return res.json({
+    ...toCmsArticleResponse(article),
+    imageUrl: imageUrls.get(String(article.image)) ?? null,
+  })
 }
 
 module.exports = {

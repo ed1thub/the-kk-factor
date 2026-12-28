@@ -1,26 +1,16 @@
 import { useEffect, useRef } from "react";
 import { useBlocker } from "react-router-dom";
-
-// The dialog is the browser's own, so Escape and keyboard focus already work; closing it any way
-// other than Leave keeps the reader on the page.
-function LeaveDialog({ blocker }) {
-  const dialog = useRef(null);
-  useEffect(() => { dialog.current.showModal(); }, []);
-  return (
-    <dialog ref={dialog} className="cms-dialog" aria-labelledby="leave-title" onClose={() => blocker.reset()}>
-      <h2 id="leave-title">Leave without saving?</h2>
-      <p>Your unsaved changes will be lost.</p>
-      <div className="cms-actions">
-        <button type="button" onClick={() => dialog.current.close()}>Keep editing</button>
-        <button type="button" onClick={() => blocker.proceed()}>Leave</button>
-      </div>
-    </dialog>
-  );
-}
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 // Asks before unsaved text is lost (T2.11, shared since T3.28). allow(pathname) names an address
-// that may be opened without asking.
+// that may be opened without asking. Closing the question any way other than Leave keeps the page.
 export default function LeaveGuard({ dirty, allow }) {
+  const leaving = useRef(false);
+  const stay = useRef(null);
+
   // Reload and closing the tab: only the browser can ask here.
   useEffect(() => {
     if (!dirty) return;
@@ -34,5 +24,24 @@ export default function LeaveGuard({ dirty, allow }) {
     && nextLocation.pathname !== currentLocation.pathname
     && !allow?.(nextLocation.pathname));
 
-  return blocker.state === "blocked" && <LeaveDialog blocker={blocker} />;
+  function leave() {
+    leaving.current = true;
+    blocker.proceed();
+  }
+
+  return (
+    <AlertDialog open={blocker.state === "blocked"} onOpenChange={(open) => { if (!open) blocker.reset?.(); }}>
+      {/* After leaving, the new screen takes the focus. */}
+      <AlertDialogContent initialFocus={stay} finalFocus={() => !leaving.current}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+          <AlertDialogDescription>Your unsaved changes will be lost.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel ref={stay}>Keep editing</AlertDialogCancel>
+          <AlertDialogAction onClick={leave}>Leave</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }

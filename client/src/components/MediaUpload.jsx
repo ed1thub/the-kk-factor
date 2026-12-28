@@ -5,8 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { uploadMedia } from "../lib/media";
 
-// Upload form for the media page and the article editor (T2.26). It is a group and not a <form>,
-// because the editor is already a form and forms cannot be nested.
+// Upload form for the media page and for the cover of an article (T2.26). It is always shown in a window.
 export default function MediaUpload({ imagesOnly = false, onUploaded, onBusy }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -27,8 +26,6 @@ export default function MediaUpload({ imagesOnly = false, onUploaded, onBusy }) 
     setNotice("");
     setError("");
     setName(file.current.files[0]?.name ?? "");
-    // Stops the article from being saved while a chosen image is still waiting to be uploaded.
-    file.current.setCustomValidity(file.current.files.length ? "Press Upload to add this file first." : "");
   }
 
   async function upload() {
@@ -42,20 +39,18 @@ export default function MediaUpload({ imagesOnly = false, onUploaded, onBusy }) 
     }
     setBusy(true);
     onBusy?.(true);
-    file.current.setCustomValidity("Wait for the upload to finish.");
     try {
       const item = await uploadMedia(chosen, altText.current.value.trim(), imagesOnly).finally(() => onBusy?.(false));
-      if (!mounted.current) return; // the editor may already show another article
+      if (!mounted.current) return; // the page may already show something else
       file.current.value = "";
       altText.current.value = "";
       setName("");
-      setNotice(`${item.originalName} uploaded${imagesOnly ? " and set as the cover image" : ""}.`);
+      setNotice(`${item.originalName} uploaded.`);
       onUploaded(item);
     } catch (failure) {
       if (!mounted.current) return;
       setError(failure.message);
     }
-    file.current.setCustomValidity(""); // a failed upload must not stop the article from being saved
     setBusy(false);
   }
 
@@ -95,7 +90,7 @@ export default function MediaUpload({ imagesOnly = false, onUploaded, onBusy }) 
         <p id={`${id}-alt-hint`} className="text-sm text-muted-foreground">Describes an image to people who cannot see it.</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button className="aria-disabled:opacity-50" variant={imagesOnly ? "outline" : "default"} aria-disabled={busy} onClick={upload}><UploadIcon data-icon="inline-start" aria-hidden="true" />Upload</Button>
+        <Button className="aria-disabled:opacity-50" aria-disabled={busy} onClick={upload}><UploadIcon data-icon="inline-start" aria-hidden="true" />Upload</Button>
         <p role="status" className="text-sm">{busy ? "Uploading..." : notice}</p>
         <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>
       </div>

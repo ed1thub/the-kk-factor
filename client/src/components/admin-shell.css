@@ -3,35 +3,11 @@ body:has(.cms-shell)::before { display: none; }
 /* The now-playing bar stays beside the menu, so it never covers the links at the bottom of it. */
 @media (min-width: 768px) { body:has(.cms-shell) .now-playing { left: 268px; } }
 .cms-content { min-width: 0; overflow-wrap: anywhere; outline: none; }
-.cms-content > * > h1 { margin: 0 0 16px; font: 400 32px/1.25 var(--serif); }
-/* The screens that still have their old markup (step 4) share the sizes of the new components:
-   controls 36 px high (44 px under a finger) with 6 px corners, content in white panels with 8 px corners. */
-.cms-shell { --line: #e6e3db; --field: #8f8d86; --control: 36px; background: #f7f6f2; }
-@media (pointer: coarse) { .cms-shell { --control: 44px; } }
-.cms-content h2:not(.cms-ui *) { font-size: 16px; }
+.cms-shell { background: #f7f6f2; }
 /* The dialogs and the phone menu are outside .cms-shell. The main area gets focus after each move, so no ring there. */
 :is(.cms-shell :not(main), [data-slot]):focus-visible { outline: 2px solid #2463a6; outline-offset: 2px; }
 .cms-skip { position: absolute; left: 12px; top: -100px; padding: 12px; background: white; color: black; z-index: 100; }
 .cms-skip:focus { top: 12px; }
-.cms-media-error { color: #a3201b; font-weight: 700; }
-
-/* Articles and article editor (T2.11) */
-.cms-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.cms-actions button { min-height: var(--control); padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: scale 120ms ease-out; }
-.cms-actions button:hover:not(:disabled, .cms-primary) { background: #efede7; }
-.cms-actions button:active { scale: .97; }
-@media (prefers-reduced-motion: reduce) { .cms-actions button:active { scale: none; } }
-.cms-actions .cms-primary { background: var(--ink); color: white; }
-.cms-actions button:disabled, .cms-actions button[aria-disabled="true"] { opacity: .5; cursor: default; }
-.cms-editor fieldset { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.cms-editor fieldset > label { display: grid; gap: 6px; max-width: 700px; }
-.cms-editor fieldset > label :is(input, select, textarea) { width: 100%; min-width: 0; min-height: var(--control); padding: 6px 12px; border: 1px solid var(--field); border-radius: 6px; background: white; color: inherit; font: inherit; }
-.cms-editor fieldset > .cms-check { display: flex; align-items: center; min-height: 44px; }
-.cms-editor .cms-check input { flex: none; width: 20px; min-height: 20px; }
-.cms-feedback p { margin: 0 0 8px; }
-.cms-preview { margin-top: 24px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
-.cms-dialog { max-width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line, #e6e3db); border-radius: 8px; }
-.cms-dialog h2 { margin-top: 0; }
 
 /* Confirmation pop-up (T2.27). At the top, so a phone keyboard never covers it; clicks go through it. */
 .cms-toast { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 40; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 12px 20px 12px 14px; border-radius: 12px; background: var(--ink); color: white; box-shadow: 0 8px 24px rgb(0 0 0 / .25); overflow-wrap: anywhere; pointer-events: none; transform: translateX(-50%); animation: cms-toast 4s both; }
