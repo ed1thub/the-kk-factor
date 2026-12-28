@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, ClockIcon, FilePenLineIcon, ImageIcon, ImagesIcon, NewspaperIcon, RadioTowerIcon, UploadIcon } from "lucide-react";
+import { ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, ClockIcon, FilePenLineIcon, ImagesIcon, NewspaperIcon, RadioTowerIcon, UploadIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription } from "@/components/reui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FilterTabs, PageHeader, Panel } from "../components/CmsPage";
+import { Avatar, Cover, FilterTabs, PageHeader, Panel } from "../components/CmsPage";
 import { cn } from "cn";
 import { useAuth } from "../context/AuthContext";
 import { timeAgo } from "../lib/dates";
-import { initials } from "../lib/initials";
 import { axisTicks, weekFigures } from "../lib/summary";
 
 const DRAFTS = "/admin/articles?status=draft";
@@ -137,17 +136,6 @@ function Task({ to, icon: Icon, tone, title, children }) {
   );
 }
 
-function Cover({ url }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary text-muted-foreground">
-      {url && !failed
-        ? <img className="size-full object-cover" src={url} alt="" onError={() => setFailed(true)} />
-        : <ImageIcon className="size-4" aria-hidden="true" />}
-    </span>
-  );
-}
-
 const ACTIONS = {
   "article-created": "started an article",
   "article-edited": "edited an article",
@@ -212,7 +200,7 @@ function Summary({ summary }) {
             const name = entry.by ?? "Deleted account";
             return (
               <li key={index} className={ROW}>
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-person text-xs font-semibold text-person-foreground" aria-hidden="true">{initials(name)}</span>
+                <Avatar name={name} />
                 <RowText title={`${name} ${ACTIONS[entry.action] ?? "made a change"}`}>{[timeAgo(entry.at), entry.target?.name].filter(Boolean).join(", ")}</RowText>
               </li>
             );

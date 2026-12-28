@@ -3,6 +3,7 @@ import { articleBodyHtml } from "./articleHtml.js";
 
 // CMS articles (T2.10 API, T2.11 editor). Shapes follow CmsArticle in server/docs/openapi.yaml.
 const PATH = "/api/admin/articles";
+const LIMIT = 20;
 
 export const CONTENT_LIMIT = 50000;
 
@@ -15,9 +16,30 @@ export const EMPTY_FORM = {
   isBreaking: false,
 };
 
-// Search matches titles and summaries. The API refuses an empty search, so it is left out.
-export function listArticles({ search, ...query }) {
-  return apiGet(`${PATH}?${new URLSearchParams({ ...query, ...(search && { search }) })}`);
+// Name, badge colour and words for a count of each status.
+export const STATUSES = {
+  draft: { name: "Draft", tone: "grey", nouns: ["draft", "drafts"] },
+  scheduled: { name: "Scheduled", tone: "blue", nouns: ["scheduled article", "scheduled articles"] },
+  published: { name: "Published", tone: "green", nouns: ["published article", "published articles"] },
+  unpublished: { name: "Unpublished", tone: "amber", nouns: ["unpublished article", "unpublished articles"] },
+};
+
+// The filters of the article list in the page address. What the API would refuse counts as not set.
+export function readFilters(params) {
+  const get = (name) => params.get(name) ?? "";
+  const page = /^\d{1,4}$/.test(get("page")) ? Number(get("page")) : 1;
+  return {
+    status: Object.hasOwn(STATUSES, get("status")) ? get("status") : "",
+    category: /^[a-f\d]{24}$/i.test(get("category")) ? get("category") : "",
+    search: get("search").trim().slice(0, 100).trim(),
+    page: page >= 1 && page <= 1000 ? page : 1,
+  };
+}
+
+// Search matches titles and summaries. The API refuses empty filters, so they are left out.
+export function listArticles({ page, ...filters }) {
+  const used = Object.entries(filters).filter(([, value]) => value);
+  return apiGet(`${PATH}?${new URLSearchParams([...used, ["page", page], ["limit", LIMIT]])}`);
 }
 
 export function getArticle(id) {

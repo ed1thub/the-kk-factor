@@ -95,7 +95,7 @@ const checks = {
     const page = await open(browser, { url: "/admin" });
     await page.getByRole("navigation", { name: "CMS" }).getByRole("link", { name: "Live updates" }).click();
     await status(page, "1 active story");
-    await page.getByText("Open a new live story").click();
+    await button(page, "New live story").click();
     await page.getByLabel("Title").fill("Fire near the harbour");
     await page.getByLabel(/Linked article/).selectOption("Storm warning issued");
     await button(page, "Open story").click();
@@ -173,7 +173,7 @@ const checks = {
     await box(page).fill("Too late");
     await button(page, "Post update").click();
     await alert(page, "This story was closed");
-    await page.getByText("Status: closed").waitFor();
+    await page.getByText("Closed", { exact: true }).waitFor();
     assert.equal(await box(page).inputValue(), "Too late");
     assert.equal(await button(page, "Post update").count(), 0);
     await button(page, "Reopen story").click();
@@ -198,17 +198,17 @@ const checks = {
 
   async "an edit that meets a colleague's change keeps both"(browser) {
     const page = await open(browser);
-    await page.getByText("Edit title and article").click();
+    await button(page, "Edit details").click();
     await button(page, "Save changes").click();
     await alert(page, "Nothing has changed.");
     await page.getByLabel(/Linked article/).selectOption("Trains stop");
     Object.assign(page.stories[0], { title: "Storm moves inland", updatedAt: at(8) });
     await button(page, "Save changes").click();
     await alert(page, "Someone else changed this story");
-    await page.getByRole("heading", { level: 1, name: "Storm moves inland" }).waitFor();
     assert.equal(await page.getByLabel("Title").inputValue(), "Storm moves inland");
     await button(page, "Save changes").click();
     await status(page, "Changes saved.");
+    await page.getByRole("heading", { level: 1, name: "Storm moves inland" }).waitFor();
     assert.deepEqual(page.sent.at(-1)[2], { article: "a2", updatedAt: at(8) });
     assert.equal(page.stories[0].title, "Storm moves inland");
   },
@@ -246,9 +246,9 @@ const checks = {
     assert.equal(await page.getByRole("link", { name: "Election night" }).count(), 0);
     await button(page, "Next").click();
     await status(page, "page 2 of 2");
-    await page.getByLabel("Show").selectOption("Closed stories");
+    await page.getByRole("tab", { name: "Closed" }).click();
     await page.getByRole("link", { name: "Election night" }).waitFor();
-    await page.getByLabel("Show").selectOption("All stories");
+    await page.getByRole("tab", { name: "All" }).click();
     await status(page, "2 stories");
     assert.deepEqual(page.lists, [
       { page: "1", limit: "20", status: "active" }, { page: "2", limit: "20", status: "active" },
@@ -277,20 +277,25 @@ const checks = {
 
   async "layouts and axe"(browser) {
     for (const width of [320, 360, 768, 1280]) {
-      for (const [name, url, summary] of [["list", "/admin/live", "Open a new live story"], ["story", "/admin/live/s1", "Edit title and article"]]) {
+      for (const [name, url, opener] of [["list", "/admin/live", "New live story"], ["story", "/admin/live/s1", "Edit details"]]) {
         const page = await open(browser, { width, url, updates: 3 });
-        await page.getByText(summary).click();
-        await page.getByLabel("Title").waitFor();
+        const check = async (part) => {
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          assert.ok(overflow <= 0, `${part} ${width} px: scrolls sideways by ${overflow} px`);
+          await page.evaluate(axeSource);
+          const found = await page.evaluate(async () => (await window.axe.run(document)).violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`));
+          assert.deepEqual(found, [], `${part} ${width} px: axe`);
+          if (process.env.LIVE_SHOTS) await page.screenshot({ path: path.join(process.env.LIVE_SHOTS, `live-${part}-${width}.png`), fullPage: true });
+        };
         if (name === "story") {
           await button(page, "Post update").click();
           await alert(page, "Write the update first.");
         } else await page.getByRole("link", { name: "Storm crosses the coast" }).waitFor();
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-        assert.ok(overflow <= 0, `${name} ${width} px: scrolls sideways by ${overflow} px`);
-        await page.evaluate(axeSource);
-        const found = await page.evaluate(async () => (await window.axe.run(document)).violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`));
-        assert.deepEqual(found, [], `${name} ${width} px: axe`);
-        if (process.env.LIVE_SHOTS) await page.screenshot({ path: path.join(process.env.LIVE_SHOTS, `live-${name}-${width}.png`), fullPage: true });
+        await check(name);
+        await button(page, opener).click();
+        await page.getByLabel("Title").waitFor();
+        await page.waitForTimeout(250); // the window has faded in, so its contrast can be measured
+        await check(`${name}-window`);
         await page.close();
       }
     }

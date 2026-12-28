@@ -4,7 +4,7 @@ body:has(.cms-shell)::before { display: none; }
 @media (min-width: 768px) { body:has(.cms-shell) .now-playing { left: 268px; } }
 .cms-content { min-width: 0; overflow-wrap: anywhere; outline: none; }
 .cms-content > * > h1 { margin: 0 0 16px; font: 400 32px/1.25 var(--serif); }
-/* The screens that still have their old markup (steps 2 to 4) share the sizes of the new components:
+/* The screens that still have their old markup (step 4) share the sizes of the new components:
    controls 36 px high (44 px under a finger) with 6 px corners, content in white panels with 8 px corners. */
 .cms-shell { --line: #e6e3db; --field: #8f8d86; --control: 36px; background: #f7f6f2; }
 @media (pointer: coarse) { .cms-shell { --control: 44px; } }
@@ -17,10 +17,10 @@ body:has(.cms-shell)::before { display: none; }
 
 /* Articles and article editor (T2.11) */
 .cms-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.cms-actions button, .cms-content .cms-search button { min-height: var(--control); padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: scale 120ms ease-out; }
-.cms-actions button:hover:not(:disabled, .cms-primary, .cms-danger), .cms-content .cms-search button:hover { background: #efede7; }
-.cms-actions button:active, .cms-content .cms-search button:active { scale: .97; }
-@media (prefers-reduced-motion: reduce) { .cms-actions button:active, .cms-content .cms-search button:active { scale: none; } }
+.cms-actions button { min-height: var(--control); padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: scale 120ms ease-out; }
+.cms-actions button:hover:not(:disabled, .cms-primary) { background: #efede7; }
+.cms-actions button:active { scale: .97; }
+@media (prefers-reduced-motion: reduce) { .cms-actions button:active { scale: none; } }
 .cms-actions .cms-primary { background: var(--ink); color: white; }
 .cms-actions button:disabled, .cms-actions button[aria-disabled="true"] { opacity: .5; cursor: default; }
 .cms-editor fieldset { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -32,42 +32,6 @@ body:has(.cms-shell)::before { display: none; }
 .cms-preview { margin-top: 24px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .cms-dialog { max-width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line, #e6e3db); border-radius: 8px; }
 .cms-dialog h2 { margin-top: 0; }
-.cms-article-list { margin: 16px 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: white; list-style: none; }
-.cms-article-list:empty { display: none; }
-.cms-article-list li { padding: 12px 16px; }
-.cms-article-list li + li { border-top: 1px solid var(--line); }
-.cms-article-list a { font-weight: 700; }
-.cms-article-list p { margin: 4px 0 0; font-size: 14px; }
-
-/* Users and roles (T2.28) */
-.cms-user { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.cms-user > div:first-child { flex: 1 1 220px; min-width: 0; }
-.cms-user h2 { margin: 0; font-size: 16px; }
-.cms-user-controls { align-items: center; }
-.cms-user-controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.cms-user select, .cms-days input { min-height: var(--control); padding: 6px 12px; border: 1px solid var(--field); border-radius: 6px; background: white; color: inherit; font: inherit; font-size: 16px; }
-.cms-user-confirm { flex: 1 1 100%; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: #f7f6f2; }
-.cms-article-list .cms-user-confirm p { margin: 0 0 12px; }
-.cms-article-list .cms-suspended { color: #a3201b; font-weight: 600; }
-.cms-actions .cms-delete { border-color: #a3201b; color: #a3201b; }
-.cms-actions .cms-danger { border-color: #a3201b; background: #a3201b; color: white; }
-.cms-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.cms-choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
-.cms-days { align-items: center; margin: 4px 0 16px; }
-.cms-days button { min-width: 44px; }
-.cms-days label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.cms-days input { width: 96px; }
-.cms-tabs { display: flex; width: fit-content; margin: 16px 0 0; padding: 3px; border-radius: 6px; background: #efede7; }
-.cms-tabs button { min-height: calc(var(--control) - 6px); padding: 2px 12px; border: 0; border-radius: 4px; background: none; color: #5f5e59; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.cms-tabs button[aria-selected="true"] { background: white; color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
-
-/* Live updates (T3.28) */
-.cms-details { max-width: 700px; margin: 16px 0; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: white; }
-.cms-details[open] { padding-bottom: 12px; }
-.cms-details summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
-.cms-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cms-filter select { min-height: var(--control); padding: 6px 12px; border: 1px solid var(--field); border-radius: 6px; background: white; color: inherit; font: inherit; }
-.cms-article-list .cms-update p { margin: 8px 0 0; font-size: 16px; }
 
 /* Confirmation pop-up (T2.27). At the top, so a phone keyboard never covers it; clicks go through it. */
 .cms-toast { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 40; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 12px 20px 12px 14px; border-radius: 12px; background: var(--ink); color: white; box-shadow: 0 8px 24px rgb(0 0 0 / .25); overflow-wrap: anywhere; pointer-events: none; transform: translateX(-50%); animation: cms-toast 4s both; }
@@ -81,8 +45,3 @@ body:has(.cms-shell)::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .cms-toast { animation-name: cms-toast-fade; } }
 @keyframes cms-toast-fade { from, to { opacity: 0; } 6%, 95% { opacity: 1; } }
-
-/* Search rows of the old screens: one line, the field as wide as in the new toolbar. */
-.cms-content .cms-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
-.cms-content .cms-search label { flex: 1 1 100%; font-weight: 600; }
-.cms-content .cms-search input { flex: 0 1 288px; min-width: 0; min-height: var(--control); padding: 6px 12px; border: 1px solid var(--field); border-radius: 6px; background: white; color: inherit; font: inherit; }

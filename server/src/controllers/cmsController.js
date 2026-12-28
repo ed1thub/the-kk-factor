@@ -1,4 +1,5 @@
 const Article = require('../models/Article')
+const { getImageUrls } = require('../services/mediaUrls')
 const { buildPagination, escapeRegex } = require('../utils/listQuery')
 
 const NEWEST_FIRST = {
@@ -91,7 +92,7 @@ async function listCmsArticles(req, res) {
     ]
   }
 
-  const [articles, total] = await Promise.all([
+  const [articles, ...numbers] = await Promise.all([
     populateForCms(
       Article.find(filter)
         .sort(NEWEST_FIRST)
@@ -99,13 +100,22 @@ async function listCmsArticles(req, res) {
         .limit(limit),
     ),
 
-    Article.countDocuments(filter),
+    // One number for each status tab, with the same category and search (T3.29).
+    ...Article.STATUSES.map(name => Article.countDocuments({ ...filter, status: { $eq: name } })),
   ])
+
+  const counts = Object.fromEntries(Article.STATUSES.map((name, index) => [name, numbers[index]]))
+  const total = status ? counts[status] : numbers.reduce((sum, number) => sum + number, 0)
+  const imageUrls = await getImageUrls(articles.map(article => article.image))
 
   res.set('Cache-Control', 'no-store')
 
   return res.json({
-    articles: articles.map(toCmsArticleResponse),
+    articles: articles.map(article => ({
+      ...toCmsArticleResponse(article),
+      imageUrl: imageUrls.get(String(article.image)) ?? null,
+    })),
+    counts,
     pagination: buildPagination(
       page,
       limit,

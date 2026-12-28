@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { changedFields } from "../lib/articles";
 import { listPublishedArticles } from "../lib/live";
 
@@ -16,6 +20,7 @@ export default function LiveStoryForm({ story, label, onSave }) {
   const stored = { title: story?.title ?? "", article: story?.article?.id ?? null };
   const form = { ...stored, ...edits };
   const linked = story?.article;
+  const id = useId();
 
   useEffect(() => {
     listPublishedArticles().then(setArticles).catch(() => setFailed(true));
@@ -42,25 +47,24 @@ export default function LiveStoryForm({ story, label, onSave }) {
   const set = (field, value) => setEdits((current) => ({ ...current, [field]: value }));
 
   return (
-    <form onSubmit={submit}>
-      <fieldset>
-        <legend className="visually-hidden">Live story</legend>
-        <label>Title
-          <input required maxLength={200} value={form.title} onChange={(event) => set("title", event.target.value)} />
-        </label>
-        <label>Linked article (optional, published articles only)
-          <select value={form.article ?? ""} onChange={(event) => set("article", event.target.value || null)}>
-            <option value="">No article</option>
-            {linked && !articles.some(({ id }) => id === linked.id) && <option value={linked.id}>{linked.title}</option>}
-            {articles.map((article) => <option key={article.id} value={article.id}>{article.title}</option>)}
-          </select>
-        </label>
-      </fieldset>
-      {failed && <p>The list of articles could not be loaded. Reload the page to link one.</p>}
-      <p role="alert" className="cms-media-error">{error}</p>
-      <div className="cms-actions">
-        <button type="submit" className="cms-primary" aria-disabled={busy}>{busy ? "Saving..." : label}</button>
+    <form onSubmit={submit} className="cms-ui grid min-w-0 gap-4">
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-title`}>Title</Label>
+        <Input id={`${id}-title`} required maxLength={200} value={form.title} onChange={(event) => set("title", event.target.value)} />
       </div>
+      <div className="grid min-w-0 gap-1.5">
+        <Label htmlFor={`${id}-article`}>Linked article</Label>
+        <NativeSelect id={`${id}-article`} aria-describedby={`${id}-hint`} value={form.article ?? ""} onChange={(event) => set("article", event.target.value || null)}>
+          <option value="">No article</option>
+          {linked && !articles.some((article) => article.id === linked.id) && <option value={linked.id}>{linked.title}</option>}
+          {articles.map((article) => <option key={article.id} value={article.id}>{article.title}</option>)}
+        </NativeSelect>
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          {failed ? "The list of articles could not be loaded. Reload the page to link one." : "Optional, published articles only."}
+        </p>
+      </div>
+      <p role="alert" className="text-sm font-semibold text-destructive empty:hidden">{error}</p>
+      <Button type="submit" className="justify-self-end aria-disabled:opacity-50" aria-disabled={busy}>{busy ? "Saving..." : label}</Button>
     </form>
   );
 }

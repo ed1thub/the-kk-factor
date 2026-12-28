@@ -14,8 +14,13 @@
 @source "./components/CmsPage.jsx";
 @source "./components/MediaPreview.jsx";
 @source "./components/MediaUpload.jsx";
+@source "./components/LiveStoryForm.jsx";
+@source "./pages/ArticleList.jsx";
 @source "./pages/Dashboard.jsx";
+@source "./pages/LiveStories.jsx";
+@source "./pages/LiveStory.jsx";
 @source "./pages/MediaLibrary.jsx";
+@source "./pages/Users.jsx";
 
 /* The CMS is always light. The components have dark: styles, and this class is never set. */
 @custom-variant dark (&:is(.dark *));
@@ -57,6 +62,8 @@
   --color-audio-foreground: #5b3fa0;
   --color-chart: #2463a6;
   --color-chart-strong: #143f6e;
+  --color-success: #e2f1e8;
+  --color-success-foreground: #1b6640;
   --color-warning: #fbeec9;
   --color-warning-foreground: #7a4d00;
   --color-live: #fbe3e1;
@@ -94,7 +101,7 @@
   :where([data-slot], .cms-ui *):where(ul) { list-style: none; }
   :where([data-slot], .cms-ui *):where(a) { text-decoration: none; }
   :where([data-slot], .cms-ui *):where(img, svg) { display: block; }
-  :where([data-slot], .cms-ui *):where(button, input),
+  :where([data-slot], .cms-ui *):where(button, input, select, textarea),
   :where([data-slot], .cms-ui *)::file-selector-button {
     border-radius: 0;
     background: transparent;
@@ -107,7 +114,7 @@
 
 /* Less motion: the menu and the dialog only fade, and loading blocks stand still. */
 @media (prefers-reduced-motion: reduce) {
-  [data-slot="alert-dialog-content"], [data-slot="dialog-content"] { --tw-enter-scale: 1 !important; --tw-exit-scale: 1 !important; }
+  [data-slot="alert-dialog-content"], [data-slot="dialog-content"], [data-slot="dropdown-menu-content"] { --tw-enter-scale: 1 !important; --tw-exit-scale: 1 !important; }
   [data-slot="sidebar"][data-mobile] { transition-property: opacity; }
   [data-slot="button"]:active { scale: none; }
   [data-slot="tabs-indicator"] { transition: none; }

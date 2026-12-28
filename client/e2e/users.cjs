@@ -15,12 +15,12 @@ const people = () => [
 ];
 
 // `patch` answers a role change; by default it works.
-async function open(browser, { width = 1280, role = "admin", patch, listStatus = 200, pages = 1, tab: start } = {}) {
+async function open(browser, { width = 1280, role: signedIn = "admin", patch, listStatus = 200, pages = 1, tab: start } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
   const users = people();
   page.changes = [];
   page.lists = [];
-  let me = { ...users[0], role };
+  let me = { ...users[0], role: signedIn };
   await page.route((url) => url.origin !== BASE, (route) => route.abort());
   await page.route("**/api/**", (route) => {
     const request = route.request();
@@ -32,7 +32,8 @@ async function open(browser, { width = 1280, role = "admin", patch, listStatus =
       if (listStatus !== 200) return route.fulfill({ status: listStatus, json: { error: "x" } });
       const search = url.searchParams.get("search");
       const found = users.filter((user) => user.role === url.searchParams.get("role") && (!search || user.name.toLowerCase().includes(search.toLowerCase())));
-      return route.fulfill({ json: { users: found, pagination: { page: Number(url.searchParams.get("page")), limit: 20, total: found.length, totalPages: pages } } });
+      const counts = Object.fromEntries(["admin", "editor", "reader"].map((name) => [name, users.filter(({ role: is }) => is === name).length]));
+      return route.fulfill({ json: { users: found, counts, pagination: { page: Number(url.searchParams.get("page")), limit: 20, total: found.length, totalPages: pages } } });
     }
     if (request.method() === "PATCH") {
       const user = users.find(({ id }) => url.pathname.endsWith(`/${id}`));
@@ -62,8 +63,15 @@ async function open(browser, { width = 1280, role = "admin", patch, listStatus =
   return page;
 }
 
-const tab = (page, name) => page.getByRole("tab", { name, exact: true });
-const row = (page, name) => page.getByRole("listitem").filter({ hasText: name });
+const tab = (page, name) => page.getByRole("tab", { name: `${name}s` });
+const row = (page, name) => page.getByRole("row").filter({ hasText: name });
+const role = (page, name) => page.getByLabel(`Role of ${name}`);
+const dialog = (page, name) => page.getByRole("alertdialog", { name });
+async function choose(page, name, action) {
+  await page.getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+const hasFocus = (locator) => locator.evaluate((element) => element === document.activeElement);
 const status = (page, text) => page.locator("main [role=status]").filter({ hasText: text }).waitFor({ timeout: 5000 });
 
 const checks = {
@@ -76,15 +84,15 @@ const checks = {
     await page.getByLabel("Search by name or email").fill("ben");
     await page.keyboard.press("Enter");
     await status(page, '1 reader matching "ben"');
-    await row(page, "Ben Reader").getByLabel("Role").selectOption("Editor");
+    await role(page, "Ben Reader").selectOption("Editor");
     assert.equal(page.changes.length, 0, "nothing is saved before the confirmation");
-    const confirm = page.getByRole("group", { name: "Change Ben Reader from Reader to Editor?" });
+    const confirm = dialog(page, "Change Ben Reader from Reader to Editor?");
     await confirm.getByRole("button", { name: "Change role" }).click();
     await status(page, "Ben Reader is now an Editor");
     assert.deepEqual(page.changes, [["u2", { role: "editor" }]]);
     await row(page, "Ben Reader").waitFor({ state: "detached" });
     await tab(page, "Editor").click();
-    assert.equal(await row(page, "Ben Reader").getByLabel("Role").inputValue(), "editor");
+    assert.equal(await role(page, "Ben Reader").inputValue(), "editor");
     await tab(page, "Reader").click();
     await status(page, '0 readers matching "ben"');
   },
@@ -92,7 +100,7 @@ const checks = {
   async "tabs show one role each and work with the arrow keys"(browser) {
     const page = await open(browser);
     await row(page, "Ada Admin").waitFor();
-    assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Admin", "Editor", "Reader"]);
+    assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Admins1", "Editors0", "Readers2"]);
     assert.equal(await row(page, "Ben Reader").count(), 0);
     await tab(page, "Admin").focus();
     await page.keyboard.press("ArrowLeft");
@@ -105,8 +113,9 @@ const checks = {
   async "an Admin suspends for some days, changes the days, and lifts it"(browser) {
     const page = await open(browser, { tab: "Reader" });
     const ben = row(page, "Ben Reader");
-    await ben.getByRole("button", { name: "Suspend Ben Reader" }).click();
-    const panel = ben.getByRole("group", { name: "Suspend Ben Reader" });
+    await choose(page, "Ben Reader", "Suspend");
+    const panel = dialog(page, "Suspend Ben Reader");
+    await panel.getByText("will be logged out at once").waitFor();
     await panel.getByLabel("For a number of days").check();
     const days = panel.getByLabel("Days", { exact: true });
     assert.equal(await days.inputValue(), "7");
@@ -121,16 +130,16 @@ const checks = {
     await days.fill("8");
     await panel.getByRole("button", { name: "Suspend", exact: true }).click();
     await status(page, "Ben Reader is suspended");
-    await ben.getByText(/^Suspended until \d/).waitFor();
+    await ben.getByText(/^Suspended until \d/).filter({ visible: true }).waitFor();
 
-    await ben.getByRole("button", { name: "Change suspension of Ben Reader" }).click();
+    await choose(page, "Ben Reader", "Change suspension");
     assert.equal(await days.inputValue(), "8", "the days that are left can be added to or taken from");
-    await ben.getByLabel("Indefinitely").check();
-    await ben.getByRole("button", { name: "Save", exact: true }).click();
-    await ben.getByText("Suspended indefinitely").waitFor();
+    await panel.getByLabel("Indefinitely").check();
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    await ben.getByText("Suspended indefinitely").filter({ visible: true }).waitFor();
 
-    await ben.getByRole("button", { name: "Change suspension of Ben Reader" }).click();
-    await ben.getByRole("button", { name: "Lift suspension" }).click();
+    await choose(page, "Ben Reader", "Change suspension");
+    await panel.getByRole("button", { name: "Lift suspension" }).click();
     await status(page, "Ben Reader is no longer suspended");
     assert.deepEqual(page.changes, [
       ["PUT", "u2/suspension", { days: 8 }], ["PUT", "u2/suspension", { days: null }], ["DELETE", "u2/suspension", null],
@@ -139,14 +148,14 @@ const checks = {
 
   async "an Admin deletes an account only after confirming"(browser) {
     const page = await open(browser, { tab: "Reader" });
-    const remove = row(page, "Ben Reader").getByRole("button", { name: "Delete Ben Reader" });
-    await remove.click();
+    await choose(page, "Ben Reader", "Delete");
     await page.getByText("This cannot be undone").waitFor();
+    assert.ok(await hasFocus(page.getByRole("button", { name: "Cancel" })), "Enter twice must not delete");
     await page.keyboard.press("Escape");
     await page.getByText("This cannot be undone").waitFor({ state: "detached", timeout: 3000 });
-    assert.ok(await remove.evaluate((element) => element === document.activeElement));
+    assert.ok(await hasFocus(page.getByRole("button", { name: "Actions for Ben Reader" })));
     assert.equal(page.changes.length, 0);
-    await remove.click();
+    await choose(page, "Ben Reader", "Delete");
     await page.getByRole("button", { name: "Delete permanently" }).click();
     await status(page, "Ben Reader was deleted");
     await row(page, "Ben Reader").waitFor({ state: "detached" });
@@ -178,22 +187,24 @@ const checks = {
 
   async "Escape or Cancel leaves the role as it was"(browser) {
     const page = await open(browser, { tab: "Reader" });
-    const select = row(page, "Ben Reader").getByLabel("Role");
+    const select = role(page, "Ben Reader");
     await select.selectOption("Admin");
     await page.getByText("Admins can change every account").waitFor();
     await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("alertdialog").waitFor({ state: "detached" });
     assert.equal(await select.inputValue(), "reader");
-    assert.ok(await select.evaluate((element) => element === document.activeElement));
+    assert.ok(await hasFocus(select));
     await select.selectOption("Admin");
     await page.getByRole("button", { name: "Change role" }).focus();
     await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog").waitFor({ state: "detached" });
     assert.equal(await select.inputValue(), "reader");
     assert.equal(page.changes.length, 0);
   },
 
   async "the last Admin is told why nothing changed"(browser) {
     const page = await open(browser, { patch: { status: 409, json: { error: "x" } } });
-    await row(page, "Ada Admin").getByLabel("Role").selectOption("Reader");
+    await role(page, "Ada Admin").selectOption("Reader");
     await page.getByText("This is your own account").waitFor();
     await page.getByRole("button", { name: "Change role" }).click();
     await page.getByRole("alert").filter({ hasText: "There must be at least one Admin" }).waitFor();
@@ -201,7 +212,7 @@ const checks = {
 
   async "an Admin who gives up the role leaves the page at once"(browser) {
     const page = await open(browser);
-    await row(page, "Ada Admin").getByLabel("Role").selectOption("Editor");
+    await role(page, "Ada Admin").selectOption("Editor");
     await page.getByRole("button", { name: "Change role" }).click();
     await page.getByText("Only Admins can manage users").waitFor();
   },
@@ -228,15 +239,25 @@ const checks = {
   async "layouts and axe"(browser) {
     for (const width of [320, 360, 768, 1280]) {
       const page = await open(browser, { width, tab: "Reader" });
-      await row(page, "Ben Reader").getByRole("button", { name: "Suspend Ben Reader" }).click();
+      const check = async (name) => {
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        assert.ok(overflow <= 0, `${name} ${width} px: scrolls sideways by ${overflow} px`);
+        await page.evaluate(axeSource);
+        // An open menu lies outside the page regions on purpose; it holds the focus until it closes.
+        const found = await page.evaluate(async (menu) => (await window.axe.run(document, { rules: { region: { enabled: !menu } } })).violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`), name === "menu");
+        assert.deepEqual(found, [], `${name} ${width} px: axe`);
+        if (process.env.USERS_SHOTS) await page.screenshot({ path: path.join(process.env.USERS_SHOTS, `users-${name}-${width}.png`) });
+      };
+      await row(page, "Ben Reader").waitFor();
+      await check("list");
+      await page.getByRole("button", { name: "Actions for Ben Reader" }).click();
+      await page.getByRole("menu").waitFor();
+      await page.waitForTimeout(250); // the menu has faded in, so its contrast can be measured
+      await check("menu");
+      await page.getByRole("menuitem", { name: "Suspend" }).click();
       await page.getByLabel("For a number of days").check();
-      await row(page, "Cat Reader").getByRole("button", { name: "Delete Cat Reader" }).click();
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      assert.ok(overflow <= 0, `${width} px: scrolls sideways by ${overflow} px`);
-      await page.evaluate(axeSource);
-      const found = await page.evaluate(async () => (await window.axe.run(document)).violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 120)}`));
-      assert.deepEqual(found, [], `${width} px: axe`);
-      if (process.env.USERS_SHOTS) await page.screenshot({ path: path.join(process.env.USERS_SHOTS, `users-${width}.png`) });
+      await page.waitForTimeout(250);
+      await check("suspend");
       await page.close();
     }
   },

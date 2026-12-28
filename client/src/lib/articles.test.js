@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 // DOMPurify needs a DOM before it is loaded.
 globalThis.window = new JSDOM("").window;
 globalThis.document = window.document;
-const { changedFields, EMPTY_FORM, listArticles, saveArticle, setPublished, toForm } = await import("./articles.js");
+const { changedFields, EMPTY_FORM, listArticles, readFilters, saveArticle, setPublished, toForm } = await import("./articles.js");
 
 const ID = "507f1f77bcf86cd799439013";
 
@@ -18,11 +18,19 @@ function fakeFetch(status, body) {
   return calls;
 }
 
-test("listArticles sends search text encoded, and leaves out an empty search", async () => {
+test("listArticles sends search text encoded, and leaves out empty filters", async () => {
   const calls = fakeFetch(200, {});
   await listArticles({ search: "a&b", page: 2 });
-  await listArticles({ search: "", page: 1 });
-  assert.deepEqual(calls.map(({ url }) => url), ["/api/admin/articles?page=2&search=a%26b", "/api/admin/articles?page=1"]);
+  await listArticles({ status: "draft", category: "", search: "", page: 1 });
+  assert.deepEqual(calls.map(({ url }) => url), ["/api/admin/articles?search=a%26b&page=2&limit=20", "/api/admin/articles?status=draft&page=1&limit=20"]);
+});
+
+test("readFilters takes the filters from the address and drops what the API would refuse", () => {
+  const read = (query) => readFilters(new URLSearchParams(query));
+  assert.deepEqual(read(`status=draft&category=${ID}&search=+a+b+&page=3`), { status: "draft", category: ID, search: "a b", page: 3 });
+  const none = { status: "", category: "", search: "", page: 1 };
+  for (const query of ["", "status=constructor&category=sports&page=0", "page=-1", "page=1001", "page=1.5"]) assert.deepEqual(read(query), none, query);
+  assert.equal(read(`search=${"x".repeat(150)}`).search.length, 100);
 });
 
 test("a new article is created, an existing one is updated", async () => {
