@@ -7,7 +7,7 @@ import "../markets.css";
 
 const TABS = [...Object.keys(INDEX_TABS), "FX", "RATES"];
 
-// The theme is an attribute of <html> (ThemeToggle.jsx); the widget has to be told about it.
+// The theme is an attribute of <html> (useTheme.js); the widget has to be told about it.
 const isDark = () => document.documentElement.dataset.theme === "dark";
 function watchTheme(onChange) {
   const observer = new MutationObserver(onChange);

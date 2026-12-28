@@ -434,7 +434,7 @@ article:hover .article-image img {
 
 .top-toolbar {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
+  grid-template-columns: auto 32px 1fr auto; /* the theme column stays when signed in, so the title never jumps */
   grid-template-areas: "menu theme brand search";
   align-items: center;
   gap: 15px;
@@ -921,6 +921,139 @@ input:focus-visible {
   }
 }
 
+/* Appearance: a row that expands to the two themes. */
+
+.appearance-arrow {
+  margin-left: auto;
+  transition: transform 220ms var(--ease-in-out);
+}
+
+[aria-expanded="true"] > .appearance-arrow {
+  transform: rotate(180deg);
+}
+
+/* The row height has to move the rows below it. The panel is out of the page flow, so only its few rows are laid out. */
+.appearance {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden; /* closed: out of the tab order */
+  clip-path: inset(0); /* hides what does not fit yet */
+  transition: grid-template-rows 220ms var(--ease-in-out), visibility 220ms;
+}
+
+.appearance[data-open="true"] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  clip-path: inset(0 0 -40px); /* once open: room below for the names */
+  transition: grid-template-rows 220ms var(--ease-in-out), visibility 220ms, clip-path 0s 220ms;
+}
+
+.appearance-inner {
+  min-height: 0;
+  opacity: 0;
+  transition: opacity 220ms var(--ease-in-out);
+}
+
+[data-open="true"] > .appearance-inner {
+  opacity: 1;
+}
+
+.appearance-options {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 4px 10px 10px;
+}
+
+/* The ring around the theme in use slides to the other one. */
+.appearance-options::before {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 0;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  pointer-events: none;
+  transition: transform 220ms var(--ease-in-out);
+}
+
+.appearance-options[data-theme-choice="light"]::before {
+  transform: translateX(100%);
+}
+
+.appearance-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 36px;
+  margin: 4px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.appearance-option:active {
+  transform: scale(.97);
+}
+
+/* Each option shows its own theme, whichever one is in use. */
+.appearance-dark {
+  background: #3a3a3a;
+  color: #fff;
+}
+
+.appearance-light {
+  background: #faf9f6;
+  color: #171717;
+}
+
+.appearance-name {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 11px var(--sans);
+  opacity: 0;
+  transform: translateX(-50%) translateY(-3px) scale(.97);
+  transform-origin: top;
+  pointer-events: none;
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.appearance-option:focus-visible .appearance-name {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .appearance-option:hover .appearance-name {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appearance,
+  .appearance[data-open="true"],
+  .appearance-arrow,
+  .appearance-options::before,
+  .appearance-option {
+    transition: none;
+  }
+
+  .appearance-option:active {
+    transform: none;
+  }
+
+  .appearance-name {
+    transform: translateX(-50%);
+  }
+}
+
 .account-panel .account-error {
   margin: 4px 10px 6px;
 }
@@ -1167,7 +1300,7 @@ input:focus-visible {
 
   /* Menu, theme and search share the first row; the brand title gets its own row. */
   .top-toolbar {
-    grid-template-columns: auto auto 1fr;
+    grid-template-columns: auto 32px 1fr;
     grid-template-areas:
       "menu theme search"
       "brand brand brand";
@@ -1780,7 +1913,7 @@ body::before {
   opacity: .025;
 }
 
-/* DARK MODE: ThemeToggle.jsx sets data-theme. The CMS has no toggle and stays light. */
+/* DARK MODE: useTheme.js sets data-theme. The CMS has no site header and stays light. */
 
 :root[data-theme="dark"] {
   color-scheme: dark;

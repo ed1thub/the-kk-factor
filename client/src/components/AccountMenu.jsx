@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import Appearance from "./Appearance";
 import { initials } from "../lib/initials";
 
 // Avatar button with a disclosure panel (not an ARIA menu: it holds a link and a button, read in order).
-export default function AccountMenu() {
+export default function AccountMenu({ theme, onThemeChange }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -14,6 +15,8 @@ export default function AccountMenu() {
   // The panel is open only on the page it was opened on, so any route change closes it.
   const [openOn, setOpenOn] = useState(null);
   const open = openOn === location.key;
+  // A new key on each opening, so Appearance always starts closed.
+  const [visit, setVisit] = useState(0);
   const [logoutError, setLogoutError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -66,7 +69,10 @@ export default function AccountMenu() {
         aria-controls={panelId}
         onClick={() => {
           // An old failed-logout message should not greet the next visit.
-          if (!open) setLogoutError("");
+          if (!open) {
+            setLogoutError("");
+            setVisit(visit + 1);
+          }
           setOpenOn(open ? null : location.key);
         }}
       >
@@ -81,6 +87,9 @@ export default function AccountMenu() {
             <span>{user.email} · {role}</span>
           </div>
         </div>
+
+        <hr className="account-rule" />
+        <Appearance key={visit} theme={theme} onChange={onThemeChange} />
 
         {["admin", "editor"].includes(user.role) && (
           <>
