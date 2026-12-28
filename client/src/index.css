@@ -1716,6 +1716,7 @@ input:focus-visible {
 
 .category-hero-image {
   display: block;
+  width: 100%; /* or a tall row would widen the picture through its aspect ratio */
   min-width: 0;
   aspect-ratio: 3 / 2;
 }

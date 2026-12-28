@@ -156,11 +156,15 @@ const checks = {
   },
 
   async "the featured story keeps its summary and byline, and its picture opens it"(browser) {
-    for (const width of [360, 1280]) {
+    for (const width of [360, 800, 1280]) {
       const page = await open(browser, "/category/sports", { width });
       const hero = page.locator(".category-hero");
       await hero.getByText("Summary 3").waitFor();
       await hero.getByText("By Test Reporter").waitFor();
+      // Long text makes the row taller than the picture; the picture must not grow past its column.
+      await hero.locator(".story-summary").evaluate((node) => { node.textContent = "A long summary of the story. ".repeat(12); });
+      const [column, picture] = [await hero.boundingBox(), await hero.locator(".category-hero-image").boundingBox()];
+      assert.ok(picture.x + picture.width <= column.x + column.width + 1, `picture inside the page column at ${width}`);
       assert.equal(await hero.getByRole("link").count(), 1, "one link for keyboards and screen readers");
       assert.equal(await page.locator(".article-grid article").count(), 2, "the featured story is not repeated");
       await shot(page, `category-${width}`);
