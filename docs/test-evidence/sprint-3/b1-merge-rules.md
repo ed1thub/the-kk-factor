@@ -47,3 +47,4 @@ Every merge made without a prior approval is added here.
 | #184 | 28/12/2026 | CMS dashboard with content figures (T3.29), merged as d96e1bd by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
 | #185 | 28/12/2026 | CMS articles, users and live updates (T3.29), merged as 17c0b9b by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
 | #186 | 28/12/2026 | Fix for lost letters and tabs in the CMS search (T3.29), merged as f6352e0 by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
+| #187 | 28/12/2026 | New article editor with a cover picture window (T3.29), merged as d5b9d33 by the team lead without an approval. All required checks had passed; review requested from dakshh805, Anas Delowar and Gagan | Open |
