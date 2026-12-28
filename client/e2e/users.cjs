@@ -236,6 +236,17 @@ const checks = {
     assert.equal(paged.lists.at(-1).get("page"), "2");
   },
 
+  async "a tab chosen right after typing stays"(browser) {
+    const page = await open(browser);
+    await row(page, "Ada Admin").waitFor();
+    await page.getByRole("searchbox").fill("ben");
+    await tab(page, "Reader").click();
+    await page.waitForTimeout(600); // the delayed search must not bring the old tab back
+    assert.equal(await tab(page, "Reader").getAttribute("aria-selected"), "true");
+    assert.equal(page.lists.at(-1).get("role"), "reader");
+    assert.equal(page.lists.at(-1).get("search"), "ben");
+  },
+
   async "layouts and axe"(browser) {
     for (const width of [320, 360, 768, 1280]) {
       const page = await open(browser, { width, tab: "Reader" });
