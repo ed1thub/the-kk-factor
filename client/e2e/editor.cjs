@@ -46,7 +46,7 @@ async function open(browser, width, api, route) {
     if (pathname === "/api/media") {
       const search = new URL(request.url()).searchParams.get("search");
       const media = [["a", "city.png"], ["d", "beach.png"]].filter(([, name]) => name.includes(search)).map(([id, originalName]) => ({ id: id.repeat(24), originalName, url: PNG }));
-      return handler.fulfill({ json: { media, pagination: { page: 1, limit: 12, total: media.length, totalPages: Math.min(media.length, 1) } } });
+      return handler.fulfill({ json: { media, counts: { image: media.length, audio: 0 }, pagination: { page: 1, limit: 12, total: media.length, totalPages: Math.min(media.length, 1) } } });
     }
     if (pathname === "/api/admin/summary") return handler.fulfill({ status: 503, json: { error: "x" } }); // The CMS menu then shows no numbers (T3.29).
     if (!pathname.startsWith("/api/admin/articles")) return handler.fulfill({ json: { articles: [], items: [] } });
@@ -63,7 +63,7 @@ async function open(browser, width, api, route) {
     api.writes.push({ method, action, body: request.postDataJSON() });
     const refused = api.refuse?.(method, action);
     if (refused) return handler.fulfill({ status: refused, json: { error: "Refused" } });
-    if (method === "PATCH") assert.equal(request.postDataJSON().updatedAt, api.article.updatedAt, "the save names the copy it started from");
+    if (method === "PATCH" || action === "publish" || action === "unpublish") assert.equal(request.postDataJSON().updatedAt, api.article.updatedAt, "the change names the copy it started from");
     if (action === "publish" || action === "unpublish") api.article = { ...api.article, status: `${action}ed` };
     else api.article = stored({ ...api.article, ...request.postDataJSON(), category: CATEGORY });
     return handler.fulfill({ status: method === "POST" && action === "articles" ? 201 : 200, json: api.article });

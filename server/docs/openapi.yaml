@@ -1422,6 +1422,8 @@ paths:
         Publication updates publishedAt, clears scheduledFor and records
         the editorial action. Scheduled and already published articles
         cannot be published through this operation.
+        Send updatedAt from the copy on screen: when someone else has saved
+        the article since, the request is refused with 409 and nothing changes.
         The request must include an allowed Origin.
       operationId: publishCmsArticle
       security:
@@ -1436,6 +1438,12 @@ paths:
           schema:
             type: string
             pattern: '^[a-fA-F0-9]{24}$'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsArticleVersionRequest'
       responses:
         '200':
           description: Article published successfully
@@ -1459,7 +1467,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Invalid article status transition
+          description: Invalid article status transition, or someone else changed the article since updatedAt
           content:
             application/json:
               schema:
@@ -1483,6 +1491,8 @@ paths:
         through the public article API. Preserves the previous publication
         timestamp, original author, article content and image reference.
         Records the editorial action and updates lastEditedBy.
+        Send updatedAt from the copy on screen: when someone else has saved
+        the article since, the request is refused with 409 and nothing changes.
       operationId: unpublishCmsArticle
       security:
         - accessCookie: []
@@ -1496,6 +1506,12 @@ paths:
           schema:
             type: string
             pattern: '^[a-fA-F0-9]{24}$'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsArticleVersionRequest'
       responses:
         '200':
           description: Article unpublished successfully
@@ -1521,7 +1537,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Article is not currently published
+          description: Article is not currently published, or someone else changed it since updatedAt
           content:
             application/json:
               schema:
@@ -3031,12 +3047,23 @@ components:
 
     MediaList:
       type: object
-      required: [media, pagination]
+      required: [media, counts, pagination]
       properties:
         media:
           type: array
           items:
             $ref: '#/components/schemas/Media'
+        counts:
+          type: object
+          description: Number of files of each kind, with the same search as the list (T3.24)
+          required: [image, audio]
+          properties:
+            image:
+              type: integer
+              minimum: 0
+            audio:
+              type: integer
+              minimum: 0
         pagination:
           type: object
           required: [page, limit, total, totalPages]
@@ -3111,6 +3138,15 @@ components:
           description: >
             Updates only. CmsArticle.updatedAt of the copy that was edited.
             It is not a change by itself: at least one other field is needed.
+
+    CmsArticleVersionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        updatedAt:
+          type: string
+          format: date-time
+          description: CmsArticle.updatedAt of the copy on the editor's screen.
 
     CmsArticle:
       type: object

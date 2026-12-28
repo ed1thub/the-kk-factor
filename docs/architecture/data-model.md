@@ -176,16 +176,16 @@ write guard within a MongoDB transaction. Replacement protects
 both the previous and new image references. Failed operations roll
 back article changes, editorial history and media guard updates.
 
-Permanent article deletion releases the image reference in the
-same transaction without deleting the Media record or Blob Storage
-file.
+Permanent article deletion is one atomic delete (T3.24). It frees the
+image reference without deleting the Media record or Blob Storage
+file, so it needs neither the guard nor a transaction.
 
 The referenceVersion field is a concurrency guard, not a reference
 counter. MongoDB transactions require a replica set or another
 transaction-capable deployment.
 
 A missing or invalid existing Media reference may prevent image
-replacement, image removal or article deletion. Such legacy
+replacement or image removal, but not article deletion. Such legacy
 records require controlled repair.
 
 #### Deletion audit logging

@@ -59,7 +59,7 @@ async function open(browser, route, { width = 1280, theme = null, role = null, h
     if (pathname === "/api/weather") return json({ temperatureC: 22, weatherCode: 0, isDay: true, source: "Open-Meteo" });
     if (pathname === "/api/tracks") return json([track]);
     if (pathname.startsWith("/api/radio/")) return json({ items: [station] });
-    if (pathname === "/api/media") return json({ media: [file], pagination: { ...pagination, total: 1, totalPages: 1 } });
+    if (pathname === "/api/media") return json({ media: [file], counts: { image: 1, audio: 0 }, pagination: { ...pagination, total: 1, totalPages: 1 } });
     return json([]);
   });
   await page.goto(BASE + route);

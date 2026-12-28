@@ -113,10 +113,6 @@ async function listMedia(req, res) {
   // be pressed again. Hidden, they would stay in storage for good.
   const filter = {}
 
- if (kind) {
-  filter.kind = { $eq: kind }
-}
-
   if (search) {
     filter.originalName = {
       $regex: escapeRegex(search),
@@ -124,16 +120,20 @@ async function listMedia(req, res) {
     }
   }
 
-  const [items, total] = await Promise.all([
-    Media.find(filter)
+  const [items, ...numbers] = await Promise.all([
+    Media.find(kind ? { ...filter, kind: { $eq: kind } } : filter)
       .select('+deletionState')
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
 
-    Media.countDocuments(filter),
+    // One number for each kind, with the same search (T3.24).
+    ...Media.MEDIA_KINDS.map(name => Media.countDocuments({ ...filter, kind: { $eq: name } })),
   ])
+
+  const counts = Object.fromEntries(Media.MEDIA_KINDS.map((name, index) => [name, numbers[index]]))
+  const total = kind ? counts[kind] : numbers.reduce((sum, number) => sum + number, 0)
 
   // Generate URLs in small batches to limit simultaneous
   // requests to the storage service.
@@ -154,6 +154,7 @@ async function listMedia(req, res) {
 
   return res.json({
     media,
+    counts,
     pagination: buildPagination(
       page,
       limit,

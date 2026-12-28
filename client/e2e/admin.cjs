@@ -82,7 +82,7 @@ const EMPTY = {
         if (url.pathname.endsWith("/auth/me")) return route.fulfill({json:{user:{name:"Nur Hasan",role:"admin"}}});
         if (url.pathname === "/api/admin/summary") { query = url.searchParams; return route.fulfill(answer); }
         if (url.pathname === "/api/admin/articles") return route.fulfill({json:{articles:[],pagination:{page:1,limit:10,total:0,totalPages:0},asked:url.search}});
-        if (url.pathname === "/api/media") return route.fulfill({json:{media:[],pagination:{page:1,limit:12,total:0,totalPages:0}}});
+        if (url.pathname === "/api/media") return route.fulfill({json:{media:[],counts:{image:0,audio:0},pagination:{page:1,limit:12,total:0,totalPages:0}}});
         return route.fulfill({json:[]});
       });
       const scan = async label => {

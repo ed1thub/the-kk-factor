@@ -13,7 +13,7 @@ import { EmptyList, FilterTabs, LoadError, PageHeader, Pager, Panel, SearchField
 import MediaPreview from "../components/MediaPreview";
 import MediaUpload from "../components/MediaUpload";
 import Toast from "../components/Toast";
-import { countMedia, deleteMedia, formatSize, listMedia, typeName } from "../lib/media";
+import { deleteMedia, formatSize, listMedia, typeName } from "../lib/media";
 
 const TABS = [["", "All"], ["image", "Pictures"], ["audio", "Audio"]];
 const NOUNS = { "": ["file", "files"], image: ["picture", "pictures"], audio: ["audio file", "audio files"] };
@@ -144,8 +144,9 @@ export default function MediaLibrary() {
   useEffect(() => {
     let active = true;
     listMedia(request)
-      .then(({ media, pagination }) => {
+      .then(({ media, counts: found, pagination }) => {
         if (!active) return;
+        setCounts({ "": found.image + found.audio, ...found });
         // The last file of the last page was deleted: show the page before it.
         if (pagination.totalPages && request.page > pagination.totalPages) {
           setRequest({ ...request, page: pagination.totalPages });
@@ -157,11 +158,10 @@ export default function MediaLibrary() {
       .catch(() => {
         if (!active) return;
         setResult(null);
+        setCounts(null); // the tabs also work without their numbers
         setFailed(true);
         setLoading(false);
       });
-    // The tabs also work without their numbers.
-    countMedia(request.search).then((next) => { if (active) setCounts(next); }, () => { if (active) setCounts(null); });
     return () => { active = false; };
   }, [request]);
 

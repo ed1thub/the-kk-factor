@@ -70,6 +70,7 @@ async function applyArticleTransition(
   action,
   transition,
   now,
+  version,
 ) {
   return Article.db.transaction(
     async session => {
@@ -94,6 +95,18 @@ async function applyArticleTransition(
         throw httpError(
           409,
           'Invalid article status transition',
+        )
+      }
+
+      // Someone else saved since this editor opened the article, so the text that would
+      // change its status is not the text on their screen (as in articleEditing.js).
+      if (
+        version &&
+        version.getTime() !== article.updatedAt.getTime()
+      ) {
+        throw httpError(
+          409,
+          'Article changed since it was opened',
         )
       }
 
@@ -154,6 +167,7 @@ async function publishArticle(
   articleId,
   userId,
   now = new Date(),
+  version,
 ) {
   return applyArticleTransition(
     articleId,
@@ -161,6 +175,7 @@ async function publishArticle(
     'published',
     buildPublishTransition(now),
     now,
+    version,
   )
 }
 
@@ -168,6 +183,7 @@ async function unpublishArticle(
   articleId,
   userId,
   now = new Date(),
+  version,
 ) {
   return applyArticleTransition(
     articleId,
@@ -175,6 +191,7 @@ async function unpublishArticle(
     'unpublished',
     buildUnpublishTransition(),
     now,
+    version,
   )
 }
 

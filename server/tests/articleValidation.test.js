@@ -1,5 +1,6 @@
 const {
   validateArticleBody,
+  validateArticleVersion,
   validateCreateArticle,
   validateUpdateArticle,
 } = require('../src/middleware/validateArticle')
@@ -292,5 +293,23 @@ describe('Article validation middleware (T2.10)', () => {
     expect(() => validateArticleBody({ title: 'New', updatedAt: 'yesterday' }, true)).toThrow('Invalid updatedAt')
     expect(() => validateArticleBody({ title: 'New', updatedAt: null }, true)).toThrow('Invalid updatedAt')
     expect(() => validateArticleBody({ title: 'New', updatedAt })).toThrow('Unknown article field: updatedAt')
+  })
+
+  test('publish and unpublish take updatedAt or no body at all (T3.24)', () => {
+    const run = body => {
+      const res = { locals: {} }
+      const next = jest.fn()
+      validateArticleVersion({ body }, res, next)
+      return [res.locals.articleVersion, next.mock.calls[0][0]?.status]
+    }
+
+    expect(run(undefined)).toEqual([undefined, undefined])
+    expect(run({})).toEqual([undefined, undefined])
+    expect(run({ updatedAt: '2026-12-23T01:02:03.456Z' }))
+      .toEqual([new Date('2026-12-23T01:02:03.456Z'), undefined])
+
+    for (const body of [{ updatedAt: null }, { updatedAt: 'yesterday' }, { title: 'New' }, []]) {
+      expect(run(body)).toEqual([undefined, 400])
+    }
   })
 })

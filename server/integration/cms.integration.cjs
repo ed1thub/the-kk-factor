@@ -1465,6 +1465,44 @@ test('Rejects invalid publication transitions and missing articles', async () =>
   }
 })
 
+test('Publish and unpublish refuse a copy that someone else has changed since (T3.24)', async () => {
+  const opened = await persistSanitisedDraft(
+    validDraftBody(),
+    users.editor,
+  )
+  const post = (action, updatedAt) => authenticatedWrite(
+    'post',
+    `${basePath}/${opened._id}/${action}`,
+    'admin',
+  ).send({ updatedAt })
+
+  try {
+    const saved = await updateSanitisedArticle(
+      opened._id,
+      { title: 'Title by another editor' },
+      users.admin,
+    )
+
+    const stale = await post('publish', opened.updatedAt)
+    assert.equal(stale.status, 409)
+    assert.equal(
+      (await Article.findById(opened._id).lean()).status,
+      'draft',
+    )
+
+    const published = await post('publish', saved.updatedAt)
+    assert.equal(published.status, 200)
+
+    assert.equal((await post('unpublish', saved.updatedAt)).status, 409)
+    assert.equal(
+      (await post('unpublish', published.body.updatedAt)).status,
+      200,
+    )
+  } finally {
+    await Article.deleteOne({ _id: opened._id })
+  }
+})
+
 test('Concurrent publication attempts produce only one successful transition', async () => {
   const article = await persistSanitisedDraft(
     validDraftBody(),
@@ -1560,7 +1598,7 @@ test('Permanently deletes draft, scheduled and unpublished articles', async () =
   }
 })
 
-test('Article deletion releases the image reference without deleting media', async () => {
+test('Article deletion frees the image without deleting media', async () => {
   const media = await createTestMedia()
 
   const article = await persistSanitisedDraft(
@@ -1571,10 +1609,6 @@ test('Article deletion releases the image reference without deleting media', asy
   )
 
   try {
-    const versionBefore = await readReferenceVersion(
-      media._id,
-    )
-
     await deleteArticle(
       article._id,
       users.admin,
@@ -1592,11 +1626,6 @@ test('Article deletion releases the image reference without deleting media', asy
     assert.equal(
       await Article.exists({ image: media._id }),
       null,
-    )
-
-    assert.equal(
-      await readReferenceVersion(media._id),
-      versionBefore + 1,
     )
   } finally {
     await Article.deleteOne({ _id: article._id })
@@ -2243,7 +2272,7 @@ test('Deleting one article preserves an image referenced by another article', as
   }
 })
 
-test('Article deletion safely rejects an unavailable legacy image reference', async t => {
+test('An article whose image no longer exists can be deleted (T3.24)', async t => {
   const article = await Article.create(
     buildDraftArticle(
       validDraftBody({
@@ -2260,23 +2289,13 @@ test('Article deletion safely rejects an unavailable legacy image reference', as
   )
 
   try {
-    await assert.rejects(
-      deleteArticle(article._id, users.admin),
-      {
-        status: 400,
-        message: 'Invalid or unavailable media reference',
-      },
+    await deleteArticle(article._id, users.admin)
+
+    assert.equal(
+      await Article.exists({ _id: article._id }),
+      null,
     )
-
-    const stored = await Article.findById(
-      article._id,
-    ).lean()
-
-    assert.ok(stored)
-    assert.equal(stored.status, 'draft')
-    assert.equal(stored.editHistory.length, 1)
-
-    assert.equal(logger.mock.callCount(), 0)
+    assert.equal(logger.mock.callCount(), 1)
   } finally {
     logger.mock.restore()
     await Article.deleteOne({ _id: article._id })
