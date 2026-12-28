@@ -305,6 +305,17 @@ describe('GET /api/admin/articles/:id (T2.10)', () => {
       .toHaveBeenCalledWith('category', 'name slug')
   })
 
+  test('gives the article a link to its cover, or null when the image is gone', async () => {
+    expect((await cmsGet(`${basePath}/${articleId}`)).body.imageUrl).toBeNull()
+
+    Media.find.mockReturnValue({
+      select: () => ({ lean: async () => [{ _id: imageId, blobName: 'cover' }] }),
+    })
+    jest.spyOn(storage, 'generateReadUrl').mockResolvedValue('https://storage.invalid/cover')
+
+    expect((await cmsGet(`${basePath}/${articleId}`)).body.imageUrl).toBe('https://storage.invalid/cover')
+  })
+
   test('returns 404 for a missing article', async () => {
     Article.findOne.mockReturnValue(fakeQuery(null))
 

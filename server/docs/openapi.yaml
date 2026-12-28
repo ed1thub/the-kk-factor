@@ -1275,7 +1275,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CmsArticle'
+                $ref: '#/components/schemas/CmsArticleWithCover'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3253,6 +3253,18 @@ components:
           type: string
           format: date-time
           nullable: true
+    CmsArticleWithCover:
+      description: A CMS article as it is read, in the list or alone. The answers to a change have no imageUrl (T3.29)
+      allOf:
+        - $ref: '#/components/schemas/CmsArticle'
+        - type: object
+          required: [imageUrl]
+          properties:
+            imageUrl:
+              type: string
+              format: uri
+              nullable: true
+              description: Short-lived link to the cover image, or null without one
     CmsArticleList:
       type: object
       required:
@@ -3263,16 +3275,7 @@ components:
         articles:
           type: array
           items:
-            allOf:
-              - $ref: '#/components/schemas/CmsArticle'
-              - type: object
-                required: [imageUrl]
-                properties:
-                  imageUrl:
-                    type: string
-                    format: uri
-                    nullable: true
-                    description: Short-lived link to the cover image, or null without one. Only in this list (T3.29)
+            $ref: '#/components/schemas/CmsArticleWithCover'
         counts:
           type: object
           description: Number of articles in each status, with the same category and search as the list (T3.29)

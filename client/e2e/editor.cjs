@@ -43,7 +43,11 @@ async function open(browser, width, api, route) {
       if (api.uploadStatus) return handler.fulfill({ status: api.uploadStatus, json: { error: "Refused" } });
       return handler.fulfill({ status: 201, json: { id: "c".repeat(24), originalName: "new-cover.png", url: PNG } });
     }
-    if (pathname === "/api/media") return handler.fulfill({ json: { media: [{ id: "a".repeat(24), originalName: "city.png", url: PNG }], pagination: {} } });
+    if (pathname === "/api/media") {
+      const search = new URL(request.url()).searchParams.get("search");
+      const media = [["a", "city.png"], ["d", "beach.png"]].filter(([, name]) => name.includes(search)).map(([id, originalName]) => ({ id: id.repeat(24), originalName, url: PNG }));
+      return handler.fulfill({ json: { media, pagination: { page: 1, limit: 12, total: media.length, totalPages: Math.min(media.length, 1) } } });
+    }
     if (pathname === "/api/admin/summary") return handler.fulfill({ status: 503, json: { error: "x" } }); // The CMS menu then shows no numbers (T3.29).
     if (!pathname.startsWith("/api/admin/articles")) return handler.fulfill({ json: { articles: [], items: [] } });
     if (method === "GET") {
@@ -53,7 +57,7 @@ async function open(browser, width, api, route) {
         const articles = api.article?.title.toLowerCase().includes(search.toLowerCase()) ? [api.article] : [];
         return handler.fulfill({ json: { articles, pagination: { page: 1, limit: 10, total: articles.length, totalPages: articles.length } } });
       }
-      return api.article && pathname.endsWith(ID) ? handler.fulfill({ json: api.article }) : handler.fulfill({ status: 404, json: { error: "Not found" } });
+      return api.article && pathname.endsWith(ID) ? handler.fulfill({ json: { ...api.article, imageUrl: api.article.image && PNG } }) : handler.fulfill({ status: 404, json: { error: "Not found" } });
     }
     const action = pathname.split("/").pop();
     api.writes.push({ method, action, body: request.postDataJSON() });
@@ -70,6 +74,8 @@ async function open(browser, width, api, route) {
 
 const axeSource = fs.readFileSync(require.resolve("axe-core"), "utf8");
 async function scan(page, label) {
+  // A control half under the fixed phone header would count as too small.
+  await page.evaluate(() => scrollTo(0, 0));
   // A menu that is still fading out has too little contrast, so wait for the short animations.
   await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < 1000).map((a) => a.finished)));
   // Through the debugger, because the page's own policy blocks injected scripts.
@@ -106,7 +112,19 @@ async function scan(page, label) {
       await page.getByLabel("Title").fill("First title");
       await page.getByLabel("Summary").fill("Short summary");
       await page.getByLabel("Category").selectOption(CATEGORY.id);
-      await page.getByLabel("Cover image").selectOption({ label: "city.png" });
+
+      // The cover is chosen from pictures (T3.29). A search in the window never saves the article.
+      const covers = page.getByRole("dialog", { name: "Choose a cover picture" });
+      await button("Choose picture").click();
+      await covers.getByText("2 pictures").waitFor();
+      await scan(page, `cover window at ${width}`);
+      await covers.getByRole("searchbox").fill("city");
+      await page.keyboard.press("Enter");
+      await covers.getByText('1 picture matching "city"').waitFor();
+      await shot("covers");
+      await covers.getByRole("button", { name: "city.png" }).click();
+      await covers.waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), "Change picture", "focus returns to the button");
       await button("Save draft").click();
       await says("Write the article body first.");
       assert.equal(api.writes.length, 0);
@@ -123,6 +141,7 @@ async function scan(page, label) {
 
       // Links: needs a selection, https only, and Enter in the box never saves the article.
       const link = page.getByLabel("Link URL");
+      await button("Link").click();
       await link.fill("https://example.com/story");
       await link.press("Enter");
       await page.getByText("Select the text to link first.").waitFor();
@@ -147,6 +166,8 @@ async function scan(page, label) {
       assert.match(await body.innerText(), /Link me/);
       assert.equal(await toast.count(), 0, "no confirmation after a failure");
       api.refuse = null;
+      // The page scrolls to the message first; a click during that scroll can miss the button in WebKit.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       await button("Publish now").click();
       await says("Published.");
       await pops("Published.");
@@ -189,63 +210,69 @@ async function scan(page, label) {
       await fits();
       await shot("preview");
 
-      // Upload a cover without leaving the article (T2.26). A chosen image cannot be forgotten by
-      // saving too early, a failed upload does not stop saving, and Enter uploads instead of saving.
+      // Upload a cover without leaving the article (T2.26): a failure leaves the window open, Enter
+      // uploads, and the window cannot be closed while the file is on its way.
       const picker = page.getByLabel("Image file");
-      const blocked = () => picker.evaluate((input) => input.validationMessage);
-      const cover = page.getByLabel("Cover image");
+      const file = (name) => ({ name, mimeType: "image/png", buffer: Buffer.from(PNG.split(",")[1], "base64") });
+      const openUpload = async () => {
+        await page.getByRole("button", { name: /^(Choose|Change) picture$/ }).click();
+        await covers.getByRole("tab", { name: "Upload" }).click();
+      };
       const writes = api.writes.length;
-      await picker.setInputFiles({ name: "new-cover.png", mimeType: "image/png", buffer: Buffer.from(PNG.split(",")[1], "base64") });
-      await button("Save changes").click();
-      assert.equal(await blocked(), "Press Upload to add this file first.");
-      assert.equal(api.writes.length, writes);
+      await openUpload();
+      await picker.setInputFiles(file("new-cover.png"));
       api.uploadStatus = 503;
       await button("Upload").click();
       await page.getByText("The file could not be uploaded.").waitFor();
-      assert.equal(await blocked(), "");
       await scan(page, `failed upload at ${width}`);
+      await shot("upload");
       api.uploadStatus = 0;
       let release;
       api.hold = new Promise((resolve) => { release = resolve; });
       await page.getByLabel("Alt text").fill("New cover");
       await page.keyboard.press("Enter");
       await page.getByText("Uploading...").waitFor();
-      await button("Save changes").click();
-      assert.equal(await blocked(), "Wait for the upload to finish.");
-      assert.equal(api.writes.length, writes);
+      await page.keyboard.press("Escape");
+      await button("Close").click();
+      assert.ok(await covers.isVisible(), "the window waits for the upload");
       release();
-      await page.getByText("new-cover.png uploaded and set as the cover image.").waitFor();
-      assert.equal(await cover.inputValue(), "c".repeat(24));
+      await covers.waitFor({ state: "hidden" });
+      assert.equal(api.writes.length, writes);
       await says("Unsaved changes");
       await preview.locator("img").waitFor();
       await scan(page, `uploaded cover at ${width}`);
-      await shot("upload");
       await fits();
       await button("Save changes").click();
       await says("Changes saved.");
       assert.deepEqual(api.writes.at(-1).body, { image: "c".repeat(24), updatedAt: api.article.updatedAt });
 
+      // Remove leaves the article without a cover.
+      await button("Remove").click();
+      await button("Choose picture").waitFor();
+      assert.equal(await preview.locator("img").count(), 0);
+      await button("Save changes").click();
+      await says("Changes saved.");
+      assert.deepEqual(api.writes.at(-1).body, { image: null, updatedAt: api.article.updatedAt });
+
       // An upload that finishes after moving to another article does not change that article.
-      api.hold = new Promise((resolve) => { release = resolve; });
-      await picker.setInputFiles({ name: "late.png", mimeType: "image/png", buffer: Buffer.from(PNG.split(",")[1], "base64") });
-      await button("Upload").click();
-      await page.getByText("Uploading...").waitFor();
-      // The new page gets its categories at once, so its loading message may never be drawn.
-      await page.evaluate((category) => {
-        const real = window.fetch;
-        window.fetch = (url, options) => (String(url).endsWith("/api/categories")
-          ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([category]) })
-          : real(url, options));
-      }, CATEGORY);
       await openMenu();
       await page.getByRole("navigation", { name: "CMS" }).getByRole("link", { name: "New article" }).click();
       await page.getByRole("heading", { name: "New article" }).waitFor();
-      await cover.waitFor();
+      await page.goBack();
+      await page.getByRole("heading", { name: "Edit article" }).waitFor();
+      api.hold = new Promise((resolve) => { release = resolve; });
+      await openUpload();
+      await picker.setInputFiles(file("late.png"));
+      await button("Upload").click();
+      await page.getByText("Uploading...").waitFor();
+      await page.goForward();
+      await page.getByRole("heading", { name: "New article" }).waitFor();
+      await button("Choose picture").waitFor();
       const answered = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/media"));
       release();
       await answered;
       await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
-      assert.equal(await cover.inputValue(), "");
+      assert.equal(await button("Change picture").count(), 0);
       await page.goBack();
       await page.getByRole("heading", { name: "Edit article" }).waitFor();
       await page.getByLabel("Title").waitFor();
@@ -255,7 +282,7 @@ async function scan(page, label) {
       const menu = page.getByRole("navigation", { name: "CMS" });
       await openMenu();
       await menu.getByRole("link", { name: "Articles" }).click();
-      const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
+      const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" });
       await dialog.waitFor();
       await scan(page, `leave question at ${width}`);
       await page.keyboard.press("Escape");
@@ -294,8 +321,8 @@ async function scan(page, label) {
       await openMenu();
       await menu.getByRole("link", { name: "New article" }).click();
       await page.getByRole("heading", { name: "New article" }).waitFor();
-      await page.getByLabel("Title").waitFor();
-      assert.equal(await page.getByLabel("Title").inputValue(), "");
+      // For a moment the old article is still drawn, in WebKit long enough to be read.
+      await page.waitForFunction(() => document.getElementById("article-title")?.value === "");
       await shot("new");
 
       // Older plain text keeps its paragraphs; stored attack HTML never runs; an Admin can unpublish.

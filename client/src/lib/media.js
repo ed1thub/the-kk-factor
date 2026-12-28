@@ -15,12 +15,6 @@ export async function countMedia(search) {
   return { "": image + audio, image, audio };
 }
 
-// Images for the article editor's cover picker, newest first.
-// shortcut: only the newest 50 (the API's page limit); add a search box when editors need older ones.
-export function listImages() {
-  return apiGet("/api/media?kind=image&limit=50").then(({ media }) => media.filter((item) => !item.deleting));
-}
-
 const MB = 1024 * 1024;
 const UPLOAD_ERRORS = {
   400: "The file name or alt text was not accepted. Rename the file or change the text, then try again.",

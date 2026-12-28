@@ -46,3 +46,4 @@ Every merge made without a prior approval is added here.
 | #183 | 28/12/2026 | New CMS menu, common style and media library (T3.29), merged as c85c5f9 by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
 | #184 | 28/12/2026 | CMS dashboard with content figures (T3.29), merged as d96e1bd by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
 | #185 | 28/12/2026 | CMS articles, users and live updates (T3.29), merged as 17c0b9b by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |
+| #186 | 28/12/2026 | Fix for lost letters and tabs in the CMS search (T3.29), merged as f6352e0 by the team lead without an approval. All required checks had passed; review requested from dakshh805 and Anas Delowar | Open |

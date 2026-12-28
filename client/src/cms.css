@@ -12,9 +12,12 @@
 @source "./components/reui";
 @source "./components/AdminShell.jsx";
 @source "./components/CmsPage.jsx";
+@source "./components/CoverPicker.jsx";
 @source "./components/MediaPreview.jsx";
 @source "./components/MediaUpload.jsx";
 @source "./components/LiveStoryForm.jsx";
+@source "./components/RichTextEditor.jsx";
+@source "./pages/ArticleEditor.jsx";
 @source "./pages/ArticleList.jsx";
 @source "./pages/Dashboard.jsx";
 @source "./pages/LiveStories.jsx";

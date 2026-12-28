@@ -228,7 +228,7 @@ const checks = {
     const page = await open(browser);
     await box(page).fill("Half a sentence");
     await page.getByRole("link", { name: "Back to live updates" }).click();
-    const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
+    const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" });
     await dialog.getByRole("button", { name: "Keep editing" }).click();
     assert.equal(await box(page).inputValue(), "Half a sentence");
     await page.getByRole("link", { name: "Back to live updates" }).click();

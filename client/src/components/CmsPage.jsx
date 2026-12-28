@@ -166,10 +166,10 @@ export const Avatar = ({ name }) => (
 );
 
 // Small cover picture beside a title, so it needs no text of its own.
-export function Cover({ url }) {
+export function Cover({ url, className }) {
   const [failed, setFailed] = useState(false);
   return (
-    <span className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary text-muted-foreground">
+    <span className={cn("flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary text-muted-foreground", className)}>
       {url && !failed
         ? <img className="size-full object-cover" src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
         : <ImageIcon className="size-4" aria-hidden="true" />}
