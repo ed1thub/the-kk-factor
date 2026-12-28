@@ -280,7 +280,7 @@ async function scan(page, label) {
       await page.getByText('1 article matching "SECOND"').waitFor();
       await shot("list");
       await fits();
-      await page.getByRole("link", { name: "Second title" }).click();
+      await page.getByRole("link", { name: "Second title", exact: true }).click();
       await page.getByRole("heading", { name: "Edit article" }).waitFor(); // the list has a search box labelled "title" too
       await page.getByLabel("Title").waitFor();
       assert.equal(await page.getByLabel("Title").inputValue(), "Second title");

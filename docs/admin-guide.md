@@ -57,9 +57,9 @@ The dashboard does not show how many people read an article, because the site do
 
 | Status | Can readers see it? |
 | --- | --- |
-| draft | No |
-| published | Yes |
-| unpublished | No; it was online before |
+| Draft | No |
+| Published | Yes |
+| Unpublished | No; it was online before |
 
 ### Write and publish
 
@@ -79,8 +79,9 @@ The dashboard does not show how many people read an article, because the site do
 ### Find and change an article
 
 1. Select **Articles**. The article changed last is at the top.
-2. Search by title or summary, or select a title to open it.
-3. Make the changes and select **Save changes**.
+2. Use the tabs for one status, choose a category, or type part of the title or summary. The filters can be used together, and they stay in the address of the page, so you can send a colleague the link to a list.
+3. Select a title to open the article. The arrow button beside a published article shows it on the website.
+4. Make the changes and select **Save changes**.
 
 Changes to a published article go live as soon as they are saved.
 
@@ -129,7 +130,7 @@ Use a live story for news that is still developing, with short posts as things h
 
 ### Open a story
 
-1. Select **Live updates**, then **Open a new live story**.
+1. Select **Live updates**, then **New live story**.
 2. Type a **Title**. If there is a full article, choose it under **Linked article**. Only published articles are listed.
 3. Select **Open story**. The story is public from this moment.
 
@@ -150,36 +151,36 @@ If you see "No answer from the server", look in the list of updates before you p
 ### Close or change a story
 
 - **Close story** ends it: no more updates can be posted. **Reopen story** starts it again.
-- **Edit title and article** changes the title or the linked article.
-- Closed stories are under **Show**, **Closed stories**.
+- **Edit details** changes the title or the linked article.
+- Closed stories are under the tab **Closed**.
 
 The public page where readers follow live stories is not built yet (T3.02).
 
 ## 6. Users
 
-Only Admins see **Users**. The tabs **Admin**, **Editor** and **Reader** each show the accounts with that role. Search by name or email inside a tab.
+Only Admins see **Users**. The tabs **Admins**, **Editors** and **Readers** each show the accounts with that role, with their number. Search by name or email; the numbers then show how many match in each tab.
 
 ![Users page with the three role tabs](images/admin-guide/users.png)
 
 ### Add an Editor or Admin
 
 1. Ask the person to register on the site. Accounts cannot be made in the CMS.
-2. In the **Reader** tab, find the person.
+2. In the **Readers** tab, find the person.
 3. Choose the new **Role**, then select **Change role**.
 
 The new role works straight away. Give the Admin role to few people: an Admin can change every account, including yours.
 
 ### Suspend an account
 
-1. Select **Suspend** beside the person.
+1. Select the button with three dots beside the person, then **Suspend**.
 2. Choose **Indefinitely** or **For a number of days** (1 to 3650).
 3. Select **Suspend**.
 
-The person is logged out at once and cannot log in until the suspension ends. **Change suspension** changes the days or offers **Lift suspension**.
+The person is logged out at once and cannot log in until the suspension ends. **Change suspension**, in the same menu, changes the days or offers **Lift suspension**.
 
 ### Delete an account
 
-Select **Delete**, then **Delete permanently**. This cannot be undone. The account and its playlists are removed. Articles, live updates and uploads stay, with the person's name on the articles and updates. If you are not sure, suspend the account instead.
+Select the button with three dots beside the person, then **Delete** and **Delete permanently**. This cannot be undone. The account and its playlists are removed. Articles, live updates and uploads stay, with the person's name on the articles and updates. If you are not sure, suspend the account instead.
 
 You cannot suspend or delete your own account, and there must always be at least one Admin.
 

@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { AudioLinesIcon, CircleAlertIcon, ImageOffIcon, ImagesIcon, Trash2Icon, UploadIcon } from "lucide-react";
-import { Alert, AlertAction, AlertDescription } from "@/components/reui/alert";
+import { Alert, AlertDescription } from "@/components/reui/alert";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FilterTabs, PageHeader, Pager, Panel, SearchField, Toolbar } from "../components/CmsPage";
+import { EmptyList, FilterTabs, LoadError, PageHeader, Pager, Panel, SearchField, Toolbar } from "../components/CmsPage";
 import MediaPreview from "../components/MediaPreview";
 import MediaUpload from "../components/MediaUpload";
 import Toast from "../components/Toast";
@@ -233,29 +232,20 @@ export default function MediaLibrary() {
           <FilterTabs label="Type of file" tabs={TABS} counts={counts} value={request.kind} onChange={(kind) => load({ kind, search: query.trim() })} />
           <SearchField label="Search file name" value={query} onChange={setQuery} onSearch={(text) => { if (text.trim() !== request.search) load({ search: text.trim() }); }} />
         </Toolbar>
-        {failed && (
-          <div className="p-4">
-            <Alert variant="destructive">
-              <CircleAlertIcon aria-hidden="true" />
-              <AlertDescription>The media library could not be loaded.</AlertDescription>
-              <AlertAction><Button variant="outline" onClick={() => loadAndFocus({ page: request.page })}>Try again</Button></AlertAction>
-            </Alert>
-          </div>
-        )}
+        {failed && <LoadError onRetry={() => loadAndFocus({ page: request.page })}>The media library could not be loaded.</LoadError>}
         {!result && !failed && (
           <div className={GRID} aria-hidden="true">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((number) => <Skeleton key={number} className="aspect-6/5 rounded-xl" />)}
           </div>
         )}
         {result && !media.length && (
-          <Empty className="py-16">
-            <EmptyHeader>
-              <EmptyMedia variant="icon"><ImagesIcon aria-hidden="true" /></EmptyMedia>
-              <EmptyTitle>{result.search ? "No matching files" : "No files"}</EmptyTitle>
-              <EmptyDescription>{result.search ? "Try another file name." : `No ${result.kind ? NOUNS[result.kind][1] : "media"} ${result.kind ? "have" : "has"} been uploaded yet.`}</EmptyDescription>
-            </EmptyHeader>
+          <EmptyList
+            icon={ImagesIcon}
+            title={result.search ? "No matching files" : "No files"}
+            text={result.search ? "Try another file name." : `No ${result.kind ? NOUNS[result.kind][1] : "media"} ${result.kind ? "have" : "has"} been uploaded yet.`}
+          >
             {result.search && <Button variant="outline" onClick={clearSearch}>Show all files</Button>}
-          </Empty>
+          </EmptyList>
         )}
         {media.length > 0 && (
           // role: Safari drops the list meaning of a list without bullets.

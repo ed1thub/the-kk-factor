@@ -869,12 +869,23 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [users, pagination]
+                required: [users, counts, pagination]
                 properties:
                   users:
                     type: array
                     items:
                       $ref: '#/components/schemas/ManagedUser'
+                  counts:
+                    type: object
+                    description: Number of accounts of each role, with the same search as the list (T3.29)
+                    required: [admin, editor, reader]
+                    properties:
+                      admin:
+                        type: integer
+                      editor:
+                        type: integer
+                      reader:
+                        type: integer
                   pagination:
                     type: object
                     required: [page, limit, total, totalPages]
@@ -3246,12 +3257,35 @@ components:
       type: object
       required:
         - articles
+        - counts
         - pagination
       properties:
         articles:
           type: array
           items:
-            $ref: '#/components/schemas/CmsArticle'
+            allOf:
+              - $ref: '#/components/schemas/CmsArticle'
+              - type: object
+                required: [imageUrl]
+                properties:
+                  imageUrl:
+                    type: string
+                    format: uri
+                    nullable: true
+                    description: Short-lived link to the cover image, or null without one. Only in this list (T3.29)
+        counts:
+          type: object
+          description: Number of articles in each status, with the same category and search as the list (T3.29)
+          required: [draft, scheduled, published, unpublished]
+          properties:
+            draft:
+              type: integer
+            scheduled:
+              type: integer
+            published:
+              type: integer
+            unpublished:
+              type: integer
         pagination:
           type: object
           required:

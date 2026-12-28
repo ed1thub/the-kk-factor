@@ -24,6 +24,8 @@ jest.mock('../src/middleware/authenticate', () => {
 
 const app = require('../src/app')
 const Article = require('../src/models/Article')
+const Media = require('../src/models/Media')
+const storage = require('../src/services/blobStorage')
 
 const articleId = '507f1f77bcf86cd799439013'
 const categoryId = '507f1f77bcf86cd799439012'
@@ -88,6 +90,10 @@ function cmsGet(path = basePath, role = 'editor') {
 }
 
 beforeEach(() => {
+  // No cover is found unless a test says so.
+  jest.spyOn(Media, 'find')
+    .mockReturnValue({ select: () => ({ lean: async () => [] }) })
+
   jest.spyOn(Article, 'find')
     .mockReturnValue(fakeQuery([makeArticle()]))
 
@@ -187,6 +193,10 @@ describe('GET /api/admin/articles (T2.10)', () => {
     expect(query.skip).toHaveBeenCalledWith(5)
     expect(query.limit).toHaveBeenCalledWith(5)
 
+    // The other tabs keep the category and the search.
+    expect(Article.countDocuments)
+      .toHaveBeenCalledWith({ ...expectedFilter, status: { $eq: 'published' } })
+
     expect(response.body.pagination).toEqual({
       page: 2,
       limit: 5,
@@ -205,6 +215,7 @@ describe('GET /api/admin/articles (T2.10)', () => {
 
     expect(response.body).toEqual({
       articles: [],
+      counts: { draft: 0, scheduled: 0, published: 0, unpublished: 0 },
       pagination: {
         page: 1,
         limit: 10,
@@ -212,6 +223,20 @@ describe('GET /api/admin/articles (T2.10)', () => {
         totalPages: 0,
       },
     })
+  })
+
+  test('gives each article a link to its cover, or null', async () => {
+    const image = '507f1f77bcf86cd799439077'
+    Article.find.mockReturnValue(fakeQuery([makeArticle({ image }), makeArticle()]))
+    Media.find.mockReturnValue({
+      select: () => ({ lean: async () => [{ _id: image, blobName: 'cover' }] }),
+    })
+    jest.spyOn(storage, 'generateReadUrl').mockResolvedValue('https://storage.invalid/cover')
+
+    const response = await cmsGet()
+
+    expect(response.body.articles.map(({ imageUrl }) => imageUrl))
+      .toEqual(['https://storage.invalid/cover', null])
   })
 
   test('rejects invalid listing queries', async () => {

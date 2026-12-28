@@ -92,7 +92,8 @@ test('lists name, email and role only, by name, and never caches (TC-16-01)', as
     users: [{
       id: otherId, name: 'Ana', email: 'ana@example.com', role: 'reader', suspended: true, suspendedUntil: '2999-01-01T00:00:00.000Z',
     }],
-    pagination: { page: 2, limit: 5, total: 1, totalPages: 1 },
+    counts: { admin: 1, editor: 1, reader: 1 }, // the mock gives 1 for each role
+    pagination: { page: 2, limit: 5, total: 3, totalPages: 1 },
   })
   expect(query.sort).toHaveBeenCalledWith({ name: 1, _id: 1 })
   expect(query.skip).toHaveBeenCalledWith(5)
@@ -107,6 +108,7 @@ test('lists one role at a time, and a suspension that ran out as not suspended',
 
   expect(User.find).toHaveBeenCalledWith({ role: 'editor' })
   expect(User.countDocuments).toHaveBeenCalledWith({ role: 'editor' })
+  expect(res.body.pagination.total).toBe(1) // the tab that is open, not every account
   expect(res.body.users[0]).toMatchObject({ suspended: false, suspendedUntil: null })
 })
 
@@ -117,6 +119,7 @@ test('searches names and emails as plain text', async () => {
 
   const pattern = { $regex: 'ana\\.\\+\\*', $options: 'i' }
   expect(User.find).toHaveBeenCalledWith({ $or: [{ name: pattern }, { email: pattern }] })
+  expect(User.countDocuments).toHaveBeenCalledWith({ role: 'reader', $or: [{ name: pattern }, { email: pattern }] })
 })
 
 test.each(['search=', 'search[$ne]=x', 'page=0', 'limit=101', 'role=owner', 'role[$ne]=admin', 'role=admin&role=reader', 'status=draft'])(

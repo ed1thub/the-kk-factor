@@ -332,6 +332,7 @@ test('CMS pagination returns distinct article records', async () => {
     totalPages: 2,
   })
 
+  assert.deepEqual(first.body.counts, { draft: 1, scheduled: 1, published: 1, unpublished: 1 })
   assert.equal(first.body.articles.length, 2)
   assert.equal(second.body.articles.length, 2)
 
