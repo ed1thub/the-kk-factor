@@ -206,5 +206,4 @@ module.exports = {
   listMedia,
   getMedia,
   deleteMedia,
-  toMediaResponse,
 }

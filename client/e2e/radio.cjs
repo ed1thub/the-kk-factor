@@ -289,10 +289,12 @@ const newState = () => ({ streams: [], searches: [], clicks: [], nowPlaying: [],
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByText("No stations found. Try another name or genre.").waitFor();
     // The page was opened twice. One request per region visit: a region loaded on hover is not asked for again on click.
-    assert.deepEqual(state.searches, [
+    // Compared without order: a region loads on pointerenter, so when Playwright scrolls the region row into view under
+    // the pointer, World can be warmed before the pointer reaches US. The counts still catch a repeated request.
+    assert.deepEqual([...state.searches].sort(), [
       "?country=AU&limit=30", "?country=AU&limit=30", "?country=US&limit=30", "?limit=50", "?country=AU&limit=30",
       "?tag=jazz&country=AU&limit=30", "?q=nothing&tag=jazz&country=AU&limit=30",
-    ]);
+    ].sort());
 
     // Directory down: a note, and the featured stations are still there.
     state.directoryDown = true;
