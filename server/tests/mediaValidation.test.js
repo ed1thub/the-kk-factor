@@ -152,6 +152,14 @@ describe('Media validation (T2.12)', () => {
     })
   })
 
+  test.each([
+    ['image.png', 'image/png', MAX_IMAGE_BYTES, detectPng],
+    ['audio.mp3', 'audio/mpeg', MAX_AUDIO_BYTES, detectMp3],
+  ])('accepts %s at its exact size limit', async (originalname, mimetype, sizeBytes, detect) => {
+    const file = { originalname, mimetype, buffer: Buffer.alloc(sizeBytes) }
+    await expect(validateMediaFile(file, {}, detect)).resolves.toMatchObject({ sizeBytes })
+  })
+
   test('rejects oversized images', async () => {
     await expect(
       validateMediaFile(
@@ -331,6 +339,18 @@ describe('Multipart upload middleware (T2.12)', () => {
 
     expect(response.status).toBe(400)
   })
+
+  test.each([MAX_AUDIO_BYTES - 1, MAX_AUDIO_BYTES])(
+    'accepts a multipart file of %i bytes without truncation',
+    async (sizeBytes) => {
+      const response = await request(app)
+        .post('/upload-test')
+        .attach('file', Buffer.alloc(sizeBytes), 'large.mp3')
+
+      expect(response.status).toBe(200)
+      expect(response.body.sizeBytes).toBe(sizeBytes)
+    },
+  )
 
   test('rejects oversized multipart files', async () => {
     const response = await request(app)

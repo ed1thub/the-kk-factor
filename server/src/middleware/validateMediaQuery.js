@@ -113,5 +113,4 @@ module.exports = {
   DEFAULT_PAGE,
   DEFAULT_LIMIT,
   MAX_LIMIT,
-  MAX_PAGE,
 }
