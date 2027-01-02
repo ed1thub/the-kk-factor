@@ -4,9 +4,6 @@ const assert = require('node:assert/strict');
 const base = 'https://blue-plant-05f65f500.4.azurestaticapps.net';
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'];
 const report = (record) => console.log('T2.21 ' + JSON.stringify(record));
-const summarise = (results) => results.map(rule => ({
-  id: rule.id, impact: rule.impact, nodes: rule.nodes.length
-}));
 async function run() {
   const browser = await chromium.launch({ headless: true });
   try {
