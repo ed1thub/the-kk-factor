@@ -47,7 +47,7 @@ tags:
   - name: Users
     description: User accounts and roles, for Admins (T2.28)
   - name: Live updates
-    description: Developing stories and their feed of short updates (T3.01)
+    description: Developing stories and their feed of short updates (T3.01), and the real-time events (T3.05)
 
 paths:
   /weather:
@@ -1685,6 +1685,101 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+
+  /socket.io:
+    get:
+      tags:
+        - Live updates
+      summary: Real-time events (Socket.IO over HTTPS long-polling)
+      description: |
+        Connect with the Socket.IO 4 client, path /api/socket.io and transports ["polling"]. WebSocket is
+        refused, because Static Web Apps does not carry it (T1.17). No login is needed.
+
+        Readers only listen. The server sends the events in x-socket-events to every connected client and
+        ignores every event a client sends. Publishing stays on the authenticated REST endpoints.
+        One message from a client may have at most 1,024 bytes.
+
+        An event is sent after the change is saved. Sending can fail without the request failing, and events
+        of changes made at the same moment can arrive in either order. So treat an event as news about the
+        REST data, not as a replacement: keep updates in the order of their id, ignore an id that is already
+        shown, and ignore a live-story event whose updatedAt is older than the one shown.
+
+        A handler gets the payload first. Socket.IO adds its own recovery position as a second argument;
+        ignore it.
+
+        Connection state recovery: a client that reconnects within 2 minutes gets the events it missed, and
+        socket.recovered is true. It works only if the client has received an event before, and the server
+        still has that event (it keeps events for 2 to 3 minutes). Otherwise, and after an API restart,
+        socket.recovered is false: load the data again from the REST API, for updates with
+        GET /live-stories/{id}/updates?after=<last update id> (T3.03).
+
+        The Socket.IO client makes the requests. The same path also takes its POST requests, which must come
+        from an allowed Origin.
+      operationId: connectRealtime
+      parameters:
+        - name: EIO
+          in: query
+          required: true
+          description: Engine.IO protocol version, set by the client
+          schema:
+            type: string
+            enum: ['4']
+        - name: transport
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [polling]
+        - name: sid
+          in: query
+          required: false
+          description: Connection ID from the first answer, set by the client
+          schema:
+            type: string
+      x-socket-events:
+        breaking-news:
+          description: |
+            An article flagged as breaking was published. Sent again if it is unpublished and then published.
+            Not sent when the flag is set on an article that is already published.
+          payload:
+            $ref: '#/components/schemas/BreakingNewsEvent'
+        live-update:
+          description: An update was posted to a live story.
+          payload:
+            $ref: '#/components/schemas/LiveUpdate'
+        live-story:
+          description: |
+            A live story was opened, closed, reopened or edited. Show the LIVE badge while status is active.
+            Posting an update does not send it.
+          payload:
+            $ref: '#/components/schemas/LiveStory'
+      responses:
+        '200':
+          description: Engine.IO packets, read by the Socket.IO client
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            text/plain:
+              schema:
+                type: string
+        '400':
+          description: Unknown transport, protocol version or connection ID; the client then connects again
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message]
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                    example: Session ID unknown
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /admin/live-stories:
     post:
@@ -3606,6 +3701,27 @@ components:
           type: string
           example: News Editor
         createdAt:
+          type: string
+          format: date-time
+
+    BreakingNewsEvent:
+      type: object
+      description: Payload of the breaking-news event (T3.05). Read the article itself for its text and picture.
+      additionalProperties: false
+      required: [id, title, summary, category, publishedAt]
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439013
+        title:
+          type: string
+          example: Latest Technology News
+        summary:
+          type: string
+          example: Latest developments in technology.
+        category:
+          $ref: '#/components/schemas/Category'
+        publishedAt:
           type: string
           format: date-time
 

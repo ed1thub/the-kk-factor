@@ -18,6 +18,10 @@ const {
 } = require('../services/articleWorkflow')
 
 const {
+  announceBreakingNews,
+} = require('../services/realtime')
+
+const {
   deleteArticle,
 } = require('../services/articleDeletion')
 
@@ -102,9 +106,10 @@ async function publishCmsArticle(req, res) {
     res.locals.articleVersion,
   )
 
-  return res.status(200).json(
-    await populateCmsResponse(article),
-  )
+  const response = await populateCmsResponse(article)
+  announceBreakingNews(response)
+
+  return res.status(200).json(response)
 }
 // POST /api/admin/articles/:id/unpublish
 async function unpublishCmsArticle(req, res) {

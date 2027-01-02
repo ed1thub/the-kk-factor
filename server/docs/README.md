@@ -25,6 +25,7 @@ portal (T1.22), extended as later endpoints are implemented.
 - External news (T2.22), weather (T2.25) and market figures (T2.24)
 - User accounts, roles and suspension (T2.28)
 - Live stories and updates (T3.01)
+- Real-time events over Socket.IO (T3.05), in the contract under `/socket.io`
 
 ## Implementation status
 
@@ -56,6 +57,7 @@ portal (T1.22), extended as later endpoints are implemented.
 | GET /api/markets | T2.24 | Implemented |
 | GET /api/live-stories, GET /api/live-stories/{id}, GET .../updates | T3.01 | Implemented (public) |
 | POST /api/admin/live-stories; PATCH /api/admin/live-stories/{id}; POST .../updates | T3.01 | Implemented (Admin/Editor) |
+| /api/socket.io (events breaking-news, live-update, live-story) | T3.05 | Implemented (public, listen only) |
 | POST /api/media | T2.12 | Implemented (Admin/Editor) |
 | GET /api/media | T2.12 | Implemented (Admin/Editor) |
 | GET /api/media/{id} | T2.12 | Implemented (Admin/Editor) |

@@ -218,8 +218,8 @@ Public endpoints return only articles whose status is published.
 Editorial history and lastEditedBy are not exposed through
 the public article contract.
 
-The breaking=true filter was introduced in T1.21. Real-time
-breaking-news events remain within T3.05.
+The breaking=true filter was introduced in T1.21. The real-time
+breaking-news event (T3.05) is in server/docs/openapi.yaml.
 
 #### Protected CMS API mapping
 

@@ -1,18 +1,22 @@
 const { test, before, beforeEach, after } = require('node:test')
 const assert = require('node:assert/strict')
+const http = require('node:http')
 const crypto = require('node:crypto')
 const mongoose = require('mongoose')
 const request = require('supertest')
+const { io: connect } = require('socket.io-client')
 
 process.env.NODE_ENV = 'test'
 
 const app = require('../src/app')
 const env = require('../src/config/env')
 const Article = require('../src/models/Article')
+const Category = require('../src/models/Category')
 const LiveStory = require('../src/models/LiveStory')
 const LiveUpdate = require('../src/models/LiveUpdate')
 const RefreshSession = require('../src/models/RefreshSession')
 const User = require('../src/models/User')
+const { io } = require('../src/services/realtime')
 const { deleteUser } = require('../src/services/userAccounts')
 const { generateAccessToken } = require('../src/utils/tokens')
 
@@ -22,7 +26,7 @@ env.jwtRefreshSecret = crypto.randomBytes(64).toString('hex')
 
 const dbName = `kkfactor_live_test_${crypto.randomUUID().replaceAll('-', '')}`
 const mongoUri = 'mongodb://127.0.0.1:27018/?replicaSet=kkfactor-rs&directConnection=true'
-const models = [User, RefreshSession, Article, LiveStory, LiveUpdate]
+const models = [User, RefreshSession, Article, Category, LiveStory, LiveUpdate]
 
 const STORIES = '/api/live-stories'
 const ADMIN = '/api/admin/live-stories'
@@ -214,4 +218,49 @@ test('updates keep the name of an Editor whose account is deleted', async () => 
   await deleteUser(admin.user._id, editor.user._id)
 
   assert.equal((await read(`${STORIES}/${story.id}/updates`)).body.updates[0].author, 'eve')
+})
+
+test('a listening reader gets each event once, and only when the change can be read (T3.05)', async () => {
+  const server = http.createServer(app)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const reader = connect(`http://127.0.0.1:${server.address().port}`, {
+    path: '/api/socket.io', transports: ['polling'], extraHeaders: { Origin: env.clientOrigins[0] },
+  })
+  const received = []
+  const checks = []
+  reader.onAny((name, payload) => {
+    received.push([name, payload])
+    const path = { 'live-story': `${STORIES}/${payload.id}`, 'breaking-news': `/api/articles/${payload.id}` }[name]
+      ?? `${STORIES}/${payload.storyId}/updates`
+    checks.push(read(path).then((res) => {
+      assert.equal(res.status, 200)
+      if (name === 'live-update') assert.ok(res.body.updates.some((update) => update.id === payload.id))
+    }))
+  })
+
+  try {
+    await new Promise((resolve, reject) => reader.once('connect', resolve).once('connect_error', reject))
+
+    const story = await open()
+    const posted = (await post(story.id, '<p>One</p>')).body
+    const category = await Category.create({ name: 'Travel', slug: 'travel' })
+    const draft = (await write('post', '/api/admin/articles', {
+      title: 'Storm', summary: 's', content: '<p>c</p>', category: String(category._id), isBreaking: true,
+    })).body
+    assert.equal((await write('post', `/api/admin/articles/${draft.id}/publish`)).status, 200)
+    const closed = (await write('patch', `${ADMIN}/${story.id}`, { status: 'closed' })).body
+    assert.equal((await post(story.id, 'Late')).status, 409)
+
+    const deadline = Date.now() + 5000
+    while (received.length < 4 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+
+    assert.deepEqual(received.map(([name]) => name), ['live-story', 'live-update', 'breaking-news', 'live-story'])
+    assert.deepEqual([received[0][1], received[1][1], received[3][1]], [story, posted, closed])
+    assert.deepEqual(Object.keys(received[2][1]), ['id', 'title', 'summary', 'category', 'publishedAt'])
+    await Promise.all(checks)
+  } finally {
+    reader.disconnect()
+    io.engine.close()
+    await new Promise((resolve) => server.close(resolve))
+  }
 })
