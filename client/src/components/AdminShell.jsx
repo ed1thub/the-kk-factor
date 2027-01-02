@@ -105,7 +105,12 @@ export default function AdminShell() {
     );
   }, []);
 
-  useEffect(() => { content.current?.focus(); }, [pathname]);
+  const previousPath = useRef(pathname);
+  useEffect(() => {
+    // Let the first Tab reach the skip link on initial load; restore focus to main only after navigation.
+    if (previousPath.current !== pathname) content.current?.focus();
+    previousPath.current = pathname;
+  }, [pathname]);
   // Loaded again on every screen, so the menu follows what was just saved or deleted.
   useEffect(load, [load, pathname]);
 
