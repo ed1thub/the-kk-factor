@@ -5,6 +5,12 @@ const request = (url, opts = {}) => fetch(url, {
   ...opts, redirect: 'error', signal: AbortSignal.timeout(20000)
 });
 async function run() {
+  for (const path of ['/api/admin/access', '/api/admin/articles', '/api/media']) {
+    const response = await request(base + path);
+    report({check:'unauthenticated protected GET', path, status:response.status});
+    assert.equal(response.status, 401);
+    await response.body?.cancel();
+  }
   const response = await request(base + '/api/tracks');
   report({check:'public catalogue', status:response.status});
   assert.equal(response.status, 200);
