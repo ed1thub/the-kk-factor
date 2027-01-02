@@ -2,13 +2,16 @@
 
 Task T3.14 (US-14). This document says how the production environment is set up and released. It contains no secrets: passwords, keys and connection strings live only in Azure App Service settings and in the GitHub `production` environment.
 
-**Status (28/12/2026):** the third release (`f695366`, #181) is live. Run [52215031257](https://github.com/ed1thub/the-kk-factor/actions/runs/52215031257) passed all its deployment steps.
+**Status (02/01/2027):** the fourth release (`e8ef72c`, #190) is live. Run [53225854900](https://github.com/ed1thub/the-kk-factor/actions/runs/53225854900) passed all its deployment steps.
 
 | Release | Commit | Checks |
 | --- | --- | --- |
 | 1, 27/12/2026 | `a79a35f` (#165) | All checks in Section 6 pass. Results: [T3.14 evidence](test-evidence/sprint-3/t3.14-production.md) |
 | 2, 28/12/2026 | `ba25a8b` (#177) | Health, HTTP redirect, live updates routes, refused requests without a login, pasting in the article editor (login simulated), and the home, category and article pages at 360, 768 and 1280 px in Chromium, Firefox and WebKit. The other checks in Section 6 were not repeated |
 | 3, 28/12/2026 | `f695366` (#181) | Health, HTTP redirect, live updates routes, refused requests without a login, the Appearance menu (login simulated), the featured picture on the six category pages, and the home, Technology, music, radio and login pages in both themes at 360, 768 and 1280 px, with no accessibility violations (axe, embedded frames not scanned), in Chromium, Firefox and WebKit. Music and radio were checked without tracks or featured stations, because production has none yet. The other checks in Section 6 were not repeated |
+| 4, 02/01/2027 | `e8ef72c` (#190) | The new CMS (T3.29) and the code audit fixes (T3.24). Health, HTTP redirect, direct API request refused, live updates routes, requests without a login refused. The scripts for the CMS screens (login and API answers simulated) pass in Chromium, Firefox and WebKit, with one limit in WebKit described below. A real radio station, its sound paused from outside the player, shows "Paused" and plays again in the three browsers. Home, Technology, music, radio and login pages in both themes at 360, 768 and 1280 px: no accessibility violations (axe, embedded frames not scanned). The other checks in Section 6, and the CMS with a real login, were not repeated |
+
+**WebKit in release 4.** The live updates script opens 15 pages at once. On production it failed in 2 of 4 such runs in WebKit, because steps, mostly clicks, waited too long. One at a time, all 15 checks passed twice. In Firefox the editor script ran without the paste check, because Firefox gives a simulated paste no data.
 
 | Resource | Name |
 | --- | --- |
