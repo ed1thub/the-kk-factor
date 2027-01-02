@@ -41,6 +41,16 @@ const EMPTY = {
       for (const path of ["/admin","/admin/articles","/admin/edit","/admin/media","/ADMIN/articles"]) {
         await page.goto("http://localhost:4173"+path);
         if (role === "admin" || role === "editor") {
+          if (path === "/admin" && role === "admin") {
+            // The skip link is first in the keyboard order and moves focus to the main landmark.
+            await page.evaluate(() => document.activeElement?.blur());
+            await page.keyboard.press("Tab");
+            assert.equal(await page.locator(":focus").getAttribute("class"), "cms-skip");
+            assert.equal(await page.locator(":focus").innerText(), "Skip to content");
+            assert.equal(await page.locator(":focus").evaluate(el => getComputedStyle(el).top), "12px");
+            await page.keyboard.press("Enter");
+            await page.waitForFunction(() => document.activeElement.id === "main-content");
+          }
           // On a phone the menu is behind a button (T3.29).
           await page.getByRole("button",{name:"Open the CMS menu"}).click();
           const menu = page.getByRole("navigation",{name:"CMS",exact:true});
