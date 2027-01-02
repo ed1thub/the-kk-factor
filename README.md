@@ -29,7 +29,7 @@ From the project proposal:
 ## Technology stack
 
 - Front end: React, built with Vite
-- Back end: Node.js and Express, with Socket.IO for real-time updates (planned for Sprint 3, not built yet). Spike T1.17 found that WebSocket does not pass through Static Web Apps, and the client approved Socket.IO over HTTPS long-polling through `/api` instead of WSS (see [docs/requirements.md](docs/requirements.md))
+- Back end: Node.js and Express, with Socket.IO for real-time updates (the API sends events since T3.05; no page listens yet: T3.02, T3.06). Spike T1.17 found that WebSocket does not pass through Static Web Apps, and the client approved Socket.IO over HTTPS long-polling through `/api` instead of WSS (see [docs/requirements.md](docs/requirements.md))
 - Database: MongoDB Atlas (a local MongoDB in Docker for development)
 - Streaming: radio stations from the Radio Browser API, searched through the server (T2.01); Icecast/SHOUTcast streams played through the HTML5 Audio API (radio page and player from T2.02 and T2.04)
 - External news: The Guardian Open Platform Content API, called only from the server (T2.22)
@@ -65,7 +65,7 @@ docs/       Requirements, architecture diagrams, wireframes, threat model, test 
 | [docs/spikes/](docs/spikes/) | Technical spike reports: T1.16 live radio streaming, T1.17 real-time messaging |
 | [docs/test-evidence/sprint-1/](docs/test-evidence/sprint-1/) | Sprint 1 test results by user story (US-01 to US-04), with the T1.09 trusted proxy and T1.11 RBAC evidence, the T1.26 responsive and performance report and the T1.27 security test summary |
 | [docs/test-evidence/sprint-2/](docs/test-evidence/sprint-2/) | Sprint 2 test results: T2.22 external news, T2.01 radio stations, T2.15 security hardening, T2.16 dependency and code scanning, T2.03 stream proxy, T2.18 wireframes, T2.12 media storage on staging, T2.13 media library, T2.23 real news and reading, T2.05 demo tracks, T2.02 radio page, T2.04 radio reconnect, T2.06 music player, T2.07 background playback, T2.08 playlists, T2.10 CMS API on staging, T2.11 article editor, T2.17 CMS and media integration tests, T2.19 security tests, T2.20 security summary, T2.21 staging regression and axe fixes, T2.14 search, T2.24 markets panel, T2.26 media upload, T2.27 CMS pop-up and T2.28 user and role management |
-| [docs/test-evidence/sprint-3/](docs/test-evidence/sprint-3/) | Sprint 3 test results so far: merge rules and the record of bypassed merges (action B1), T3.01 live updates API, T3.14 production, T3.16 admin guide, T3.28 live updates screen and the T3.24 repository audit |
+| [docs/test-evidence/sprint-3/](docs/test-evidence/sprint-3/) | Sprint 3 test results so far: merge rules and the record of bypassed merges (action B1), T3.01 live updates API, T3.05 Socket.IO server, T3.14 production, T3.16 admin guide, T3.28 live updates screen and the T3.24 repository audit |
 | [docs/wireframes/index.html](docs/wireframes/index.html) | Low-fidelity clickable wireframes of the Home, Category, Article, Login and Registration screens (T1.07). Download the file and open it in a browser |
 | [docs/wireframes/sprint-2.html](docs/wireframes/sprint-2.html) | Low-fidelity clickable wireframes of the radio, music player, home page, Business market panel and CMS screens (T2.18). Download the file and open it in a browser |
 
@@ -131,7 +131,7 @@ server/
     controllers/    Request handlers (health, auth, admin, users, news, external news, radio, media, CMS articles and live updates; tracks, playlists, weather and markets are handled in their route files)
     middleware/     Error handling, JWT authentication, role-based authorisation, input validation, Origin validation and per-IP rate limits
     models/         Mongoose schemas (User, UserChange, RefreshSession, LoginAttempt, Category, Article, ExternalArticle, Station, Media, Track, Playlist, LiveStory and LiveUpdate)
-    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); song titles (T2.02); CMS article workflow (T2.10); weather client (T2.25); blob storage and media reference/removal services (T2.12); market figures from central banks and treasuries (T2.24); user accounts, roles and suspension (T2.28); live stories and updates (T3.01)
+    services/       External news client and scheduled refresh (T2.22); Radio Browser client (T2.01); stream proxy (T2.03); song titles (T2.02); CMS article workflow (T2.10); weather client (T2.25); blob storage and media reference/removal services (T2.12); market figures from central banks and treasuries (T2.24); user accounts, roles and suspension (T2.28); live stories and updates (T3.01); real-time events (T3.05)
     utils/          JWT tokens, cookies, refresh sessions, login throttling, client IP normalisation, HTML sanitising and news search parameters (T2.14)
   scripts/          One-off scripts such as the database seed
   integration/      Tests against a real MongoDB (and Azurite) run in CI: authentication and security (T1.12/T1.24), CMS, CMS and media, news search (T2.14), user accounts (T2.28) and live updates (T3.01)
@@ -249,7 +249,7 @@ Core API for authorised Admins and Editors; storage defaults to disabled until c
 
 ### Live updates (T3.01)
 
-Short updates on a developing story, posted in the CMS (T3.28). Readers fetch them; they are not pushed yet (T3.04, T3.05).
+Short updates on a developing story, posted in the CMS (T3.28). Readers fetch them, and the API also sends them as real-time events (T3.05): `breaking-news`, `live-update` and `live-story`, with Socket.IO over HTTPS long-polling at `/api/socket.io`. Readers only listen. The events are described in [openapi.yaml](server/docs/openapi.yaml) under `/socket.io`. No page uses them yet (T3.02, T3.06).
 
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |

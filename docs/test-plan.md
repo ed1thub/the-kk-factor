@@ -202,9 +202,9 @@ One case per acceptance criterion of the Sprint 3 plan. "Not built" and "Not run
 
 | ID | Story | Acceptance criterion | Result on 28/12/2026 | Task or evidence |
 | --- | --- | --- | --- | --- |
-| TC-11-01 | US-11 | Ticker shown within 2 s of publishing | Not built | T3.05, T3.06 |
+| TC-11-01 | US-11 | Ticker shown within 2 s of publishing | Not built. 03/01/2027: the API sends the event; the ticker does not use it yet | [T3.05](test-evidence/sprint-3/t3.05-socket-io-server.md), T3.06 |
 | TC-11-02 | US-11 | Live updates page with a LIVE badge | In part: stories and updates can be posted and read through the API and the CMS; the public page is not built | [T3.01](test-evidence/sprint-3/t3.01-live-updates-api.md), [T3.28](test-evidence/sprint-3/t3.28-live-updates-screen.md), T3.02 |
-| TC-11-03 | US-11 | Real-time delivery with automatic reconnection and replay of missed updates | In part: the API returns the updates after a given one (pass in CI); delivery and reconnection are not built | [T3.01](test-evidence/sprint-3/t3.01-live-updates-api.md), T3.03, T3.04, T3.05 |
+| TC-11-03 | US-11 | Real-time delivery with automatic reconnection and replay of missed updates | In part: the API returns the updates after a given one (pass in CI); delivery and reconnection are not built. 03/01/2027: delivery and recovery after a short drop pass locally; the page is not built | [T3.01](test-evidence/sprint-3/t3.01-live-updates-api.md), [T3.05](test-evidence/sprint-3/t3.05-socket-io-server.md), T3.03, T3.04 |
 | TC-12-01 | US-12 | Overlapping slots rejected | Not built | T3.07, T3.08 |
 | TC-12-02 | US-12 | Scheduled items publish within 1 min | Not built | T3.07 |
 | TC-13-01 | US-13 | 200 concurrent users with 95th-percentile response under 500 ms | Not run | T3.12 |

@@ -2,6 +2,7 @@ const LiveStory = require('../models/LiveStory')
 const LiveUpdate = require('../models/LiveUpdate')
 const { BODY_LENGTH } = require('../middleware/validateLive')
 const { ARTICLE_LINK, createStory, updateStory, postUpdate } = require('../services/liveStories')
+const { broadcast } = require('../services/realtime')
 const httpError = require('../utils/httpError')
 const { buildPagination } = require('../utils/listQuery')
 const { sanitizeCmsContent } = require('../utils/sanitizeCmsContent')
@@ -63,27 +64,32 @@ async function listUpdates(req, res) {
 
 // POST /api/admin/live-stories
 async function createLiveStory(req, res) {
-  const story = await createStory(res.locals.liveBody, req.user._id)
+  const story = toLiveStoryResponse(await createStory(res.locals.liveBody, req.user._id))
+  broadcast('live-story', story)
 
   res.set('Cache-Control', 'no-store')
-  return res.status(201).json(toLiveStoryResponse(story))
+  return res.status(201).json(story)
 }
 
 // PATCH /api/admin/live-stories/:id
 async function updateLiveStory(req, res) {
-  const story = await updateStory(req.params.id, res.locals.liveBody)
+  const story = toLiveStoryResponse(await updateStory(req.params.id, res.locals.liveBody))
+  // Closing sends no update, so without this event an open page would keep its LIVE badge (T3.02).
+  broadcast('live-story', story)
 
   res.set('Cache-Control', 'no-store')
-  return res.json(toLiveStoryResponse(story))
+  return res.json(story)
 }
 
 // POST /api/admin/live-stories/:id/updates
 async function createLiveUpdate(req, res) {
   const body = sanitizeCmsContent(res.locals.liveBody.body, { name: 'Update', maximum: BODY_LENGTH })
-  const update = await postUpdate(req.params.id, body, req.user)
+  // Sent only after postUpdate has returned, so a reader never hears of an update that was not saved.
+  const update = toLiveUpdateResponse(await postUpdate(req.params.id, body, req.user))
+  broadcast('live-update', update)
 
   res.set('Cache-Control', 'no-store')
-  return res.status(201).json(toLiveUpdateResponse(update))
+  return res.status(201).json(update)
 }
 
 module.exports = { listStories, getStory, listUpdates, createLiveStory, updateLiveStory, createLiveUpdate }
